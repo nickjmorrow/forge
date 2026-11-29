@@ -178,7 +178,7 @@ private struct ElapsedHeader: View {
             HStack(spacing: 6) {
                 Image(systemName: "clock")
                 Text(Units.clock(seconds: elapsed)).monospacedDigit().contentTransition(.numericText())
-                    .accessibilityLabel("Elapsed")
+                    .accessibilityLabel("Elapsed").accessibilityValue(Units.clock(seconds: elapsed))
                 Spacer()
                 Button(action: toggleOffDay) {
                     Label(offDay ? "Off day · 80%" : "Off day", systemImage: offDay ? "moon.fill" : "moon")
@@ -188,7 +188,7 @@ private struct ElapsedHeader: View {
                         .background(Capsule().fill(offDay ? Theme.accent : Theme.field).frame(height: 30))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableStyle())
                 .accessibilityLabel("Off day")
                 .accessibilityValue(offDay ? "On, weights at 80 percent" : "Off")
                 .accessibilityHint("Lighter weights today. Your routine and next time's numbers stay as they are.")
@@ -294,7 +294,7 @@ private struct ExerciseCard: View, Equatable {
                             .background(Capsule().fill(Theme.field).frame(height: 30))
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
                     .accessibilityLabel("Do \(choice.name) instead")
                 }
             }

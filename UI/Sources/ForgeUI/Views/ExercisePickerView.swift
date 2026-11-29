@@ -37,6 +37,8 @@ struct ExercisePickerView: View {
                             Text([e.primaryMuscle.map(Muscles.title), e.equipment.map(Muscles.title)].compactMap { $0 }.joined(separator: " · "))
                                 .font(.caption).foregroundStyle(Theme.dim)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(Theme.card)
@@ -74,6 +76,6 @@ struct ExercisePickerView: View {
                 .background(Capsule().fill(selected ? Theme.accent : Theme.field))
                 .foregroundStyle(selected ? Theme.background : Theme.text)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
     }
 }

@@ -111,9 +111,14 @@ struct BlocksEditor: View {
                 .frame(width: 70)
             }
             if showsCompletion {
-                Image(systemName: blocks[i].sets[j].completed ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(blocks[i].sets[j].completed ? Theme.done : Theme.dim)
-                    .onTapGesture { blocks[i].sets[j].completed.toggle(); revision += 1 }
+                Button { blocks[i].sets[j].completed.toggle(); revision += 1 } label: {
+                    Image(systemName: blocks[i].sets[j].completed ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(blocks[i].sets[j].completed ? Theme.done : Theme.dim)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(blocks[i].sets[j].completed ? "Set \(j + 1) done" : "Mark set \(j + 1) done")
             }
         }
         .swipeActions(edge: .trailing) {

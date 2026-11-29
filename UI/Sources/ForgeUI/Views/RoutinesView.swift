@@ -385,7 +385,7 @@ private struct ExerciseRow: View {
                         Image(systemName: "plus").font(.caption.weight(.bold)).frame(width: 30, height: 30)
                             .background(Circle().fill(Theme.field))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
                     .foregroundStyle(Theme.accent)
                     .help("Add Set")
                     .accessibilityLabel("Add Set")

@@ -99,6 +99,16 @@ struct QuietButtonStyle: ButtonStyle {
     }
 }
 
+/// For pills and chips that draw themselves: the press is felt, the look stays the label's own.
+struct PressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
 extension View {
     /// The app's window-level look: dark, vermilion tint, oxblood ground.
     func forgeTheme() -> some View {
