@@ -125,6 +125,7 @@ private func exercisesFixture(_ f: Forge) throws {
         let loaded = try f.workouts(limit: 1000)
         let elapsed = ContinuousClock.now - start
         #expect(loaded.count == 1000)
-        #expect(elapsed < .milliseconds(120))          // debug build; the one-query-per-workout version took ~270 ms
+        // Debug build: ~40 ms on an M-series Mac, ~130 ms on a shared CI runner; the one-query-per-workout version took ~270 ms here.
+        #expect(elapsed < .milliseconds(200))
     }
 }
