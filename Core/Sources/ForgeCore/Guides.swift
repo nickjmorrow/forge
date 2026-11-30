@@ -47,7 +47,7 @@ extension Forge {
     @discardableResult
     public func putGuide(_ input: GuideInput, author: Author) throws -> Guide {
         let now = clock()
-        let existing = try input.id.flatMap { try guide(id: $0) }
+        let existing = try input.id.flatMap { try self.guide(id: $0) }   // self.: Swift 6.3 reads `guide` as the local below
         let guide = try Guide(id: input.id ?? UUID().uuidString, title: input.title, notes: input.notes,
                               position: try input.position ?? existing?.position ?? guides().count,
                               sections: input.sections.map { s in GuideSection(title: s.title ?? "", steps: s.steps.map { GuideStep(name: $0.name, cue: $0.cue, figure: $0.figure) }) },
