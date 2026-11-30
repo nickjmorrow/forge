@@ -58,7 +58,7 @@ private final class SpyHealth: HealthService, @unchecked Sendable {
         if failExport { throw ForgeError.invalid("health said no") }
         exported.append(workout)
     }
-    func recoveryRows(days: Int) async throws -> [Recovery] { rows }
+    func recoveryRows(days _: Int) async throws -> [Recovery] { rows }
 }
 
 @MainActor @Suite struct AppModelHealthTests {
@@ -111,7 +111,7 @@ private final class SpyHealth: HealthService, @unchecked Sendable {
         #expect(m.workouts.count == 1)                        // the workout itself is safe
     }
 
-    @Test func recoveryIsReadFromTheDatabaseForAWorkout() async throws {
+    @Test func recoveryIsReadFromTheDatabaseForAWorkout() throws {
         let m = try model(SpyHealth())
         try m.forge.putRecoveries([Recovery(date: "2026-10-20", source: "eight_sleep", sleepScore: 77)], author: .importer)
         let w = Workout(title: "x", startedAt: Int64(ISO8601DateFormatter().date(from: "2026-10-20T17:00:00Z")!.timeIntervalSince1970 * 1000))
@@ -126,8 +126,8 @@ private struct HubTransport: SyncTransport {
 }
 
 private struct BrokenTransport: SyncTransport {
-    func pull(since: Int64) async throws -> [RemoteOp] { throw SyncHTTPError.status(401, "unauthorized") }
-    func push(device: String, ops: [OutgoingOp]) async throws -> [SeqAssignment] { throw SyncHTTPError.status(401, "unauthorized") }
+    func pull(since _: Int64) async throws -> [RemoteOp] { throw SyncHTTPError.status(401, "unauthorized") }
+    func push(device _: String, ops _: [OutgoingOp]) async throws -> [SeqAssignment] { throw SyncHTTPError.status(401, "unauthorized") }
 }
 
 @MainActor @Suite struct AppModelSyncTests {

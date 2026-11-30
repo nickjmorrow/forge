@@ -161,7 +161,7 @@ private func routine(_ id: String, _ title: String) -> Routine { Routine(id: id,
         #expect(try w.hub.head() == 1)
     }
 
-    @Test func retryingAPushIsIdempotent() async throws {
+    @Test func retryingAPushIsIdempotent() throws {
         let w = try World()
         try w.a.perform([.putRoutine(routine("r", "x"))], author: .me)
         let op = try #require(try w.a.outgoingOps().first)
@@ -279,7 +279,6 @@ private func routine(_ id: String, _ title: String) -> Routine { Routine(id: id,
     }
 }
 
-
 @Suite struct SyncRobustnessTests {
     private func world() throws -> (hub: SyncHub, a: Forge, b: Forge, clockA: TestClock, clockB: TestClock) {
         let ca = TestClock(1_000_000), cb = TestClock(1_000_000)
@@ -357,7 +356,7 @@ private func routine(_ id: String, _ title: String) -> Routine { Routine(id: id,
         #expect(try one.routines().count == 160)
     }
 
-    @Test func firstOpensRacingEachOtherAllSucceed() throws {
+    @Test func firstOpensRacingEachOtherAllSucceed() {
         let path = NSTemporaryDirectory() + "forge-first-\(UUID().uuidString)/forge.sqlite"
         let lock = NSLock()
         nonisolated(unsafe) var failures = 0
@@ -390,7 +389,7 @@ private func routine(_ id: String, _ title: String) -> Routine { Routine(id: id,
 
 private final class CapturingProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var last: URLRequest?
-    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canInit(with _: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         Self.last = request

@@ -126,7 +126,6 @@ public struct SettingsView: View {
     }
 }
 
-
 /// The export as a file the system's save dialog can write.
 struct ForgeExportDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.json] }
@@ -134,5 +133,5 @@ struct ForgeExportDocument: FileDocument {
 
     init(data: Data) { self.data = data }
     init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+    func fileWrapper(configuration _: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }

@@ -387,7 +387,6 @@ struct ImportHevy: AsyncParsableCommand {
     }
 }
 
-
 struct RecoveryGroup: ParsableCommand {
     static let configuration = CommandConfiguration(commandName: "recovery", abstract: "Sleep and recovery per morning (Apple Health, Eight Sleep).",
                                                     subcommands: [Put.self, List.self])
@@ -412,7 +411,6 @@ struct RecoveryGroup: ParsableCommand {
         func run() throws { try Output.json(try global.open().recoveries(from: from, to: to)) }
     }
 }
-
 
 struct ExportCommand: ParsableCommand {
     static let configuration = CommandConfiguration(commandName: "export", abstract: "Everything as one JSON document (a backup you can read). Prints it, or writes it with --out.")

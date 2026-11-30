@@ -1,5 +1,5 @@
-import Foundation
 import ForgeCore
+import Foundation
 import Testing
 @testable import ForgeUI
 
@@ -274,7 +274,6 @@ private func done(_ w: Double, _ r: Int) -> SetEntry { SetEntry(weightKg: w, rep
     }
 }
 
-
 @Suite struct TitleAndFormatTests {
     private func date(hour: Int) -> Date {
         Calendar.current.date(bySettingHour: hour, minute: 30, second: 0, of: Date(timeIntervalSince1970: 1_800_000_000))!
@@ -425,7 +424,6 @@ private final class SpyAlerts: RestAlerting {
         #expect(RestOptions.choices == RestOptions.choices.sorted())
     }
 }
-
 
 private final class RecordingStore: DraftStore, @unchecked Sendable {
     private let lock = NSLock()

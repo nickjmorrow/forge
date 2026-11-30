@@ -37,7 +37,7 @@ struct GuideEditor: View {
     }
 
     /// A grouped form on the phone. On the Mac a list, where rows can be dragged to reorder (as the routine screen does).
-    @ViewBuilder private func container<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    private func container<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         #if os(macOS)
         List { content() }.listStyle(.inset)
         #else

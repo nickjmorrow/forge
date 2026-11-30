@@ -45,13 +45,13 @@ public final class AppModel {
         self.syncTransport = syncTransport ?? databasePath.flatMap { SyncConfig.load(besideDatabaseAt: $0)?.transport() }
         self.restAlerts = restAlerts
         self.health = health
-        self.healthEnabled = health != nil && defaults.bool(forKey: "healthEnabled")
+        healthEnabled = health != nil && defaults.bool(forKey: "healthEnabled")
         self.forge = forge
         self.draftStore = draftStore
         self.defaults = defaults
-        self.unit = WeightUnit(rawValue: defaults.string(forKey: "weightUnit") ?? "") ?? .lb
+        unit = WeightUnit(rawValue: defaults.string(forKey: "weightUnit") ?? "") ?? .lb
         let savedRest = defaults.integer(forKey: "defaultRestSeconds")
-        self.defaultRestSeconds = savedRest > 0 ? savedRest : 90
+        defaultRestSeconds = savedRest > 0 ? savedRest : 90
         if let draftStore { session = WorkoutSession.restore(forge: forge, store: draftStore, defaultRestSeconds: defaultRestSeconds, restAlerts: restAlerts, weightStepKg: weightStepKg) }
         if self.syncTransport != nil { syncStatus = "Ready" }
         reload()
@@ -356,7 +356,7 @@ public final class AppModel {
         let templates = try await client.fetchAllTemplates()
         let routines = try await client.fetchAllRoutines()
         let workouts = try await client.fetchAllWorkouts()
-        let forge = self.forge
+        let forge = forge
         let report = try await Task.detached {
             try HevyImporter(forge: forge).importAll(templates: templates, routines: routines, workouts: workouts)
         }.value
@@ -373,10 +373,10 @@ public final class AppModel {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
                 guard let self else { return }
-                let version = (try? self.forge.dataVersion()) ?? last
+                let version = (try? forge.dataVersion()) ?? last
                 if version != last {
                     last = version
-                    self.reload()
+                    reload()
                 }
             }
         }

@@ -1,6 +1,6 @@
+import ForgeCore
 import Foundation
 import Testing
-import ForgeCore
 @testable import forge
 
 private func tempDB() -> String {
@@ -257,7 +257,7 @@ private func json(_ s: String) throws -> [String: Any] {
         #expect(try Forge.open(path: a, device: "x").routine(id: "r1")?.exercises.isEmpty == true)
     }
 
-    @Test func syncNeedsSetupFirst() async throws {
+    @Test func syncNeedsSetupFirst() async {
         let r = await Runner.run(["sync", "--db", tempDB()])
         #expect(r.code == 1 && r.err.contains("sync-setup"))
     }

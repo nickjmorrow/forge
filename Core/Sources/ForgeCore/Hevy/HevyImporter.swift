@@ -137,7 +137,7 @@ public struct HevyImporter: Sendable {
 
     /// Reads `templates.json`, `routines.json` and `workouts.json` from a folder; each holds one page or an array of pages.
     public static func load(directory: URL) throws -> (templates: [HevyTemplate], routines: [HevyRoutine], workouts: [HevyWorkout]) {
-        func items<P: HevyPage>(_ name: String, _ type: P.Type) throws -> [P.Item] {
+        func items<P: HevyPage>(_ name: String, _: P.Type) throws -> [P.Item] {
             let url = directory.appendingPathComponent(name)
             guard FileManager.default.fileExists(atPath: url.path) else { return [] }
             let data = try Data(contentsOf: url)

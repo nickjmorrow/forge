@@ -7,7 +7,7 @@ import UIKit
 extension View {
     func numericKeyboard() -> some View {
         #if os(iOS)
-        return self.keyboardType(.decimalPad)
+        return keyboardType(.decimalPad)
         #else
         return self
         #endif
@@ -15,7 +15,7 @@ extension View {
 
     func inlineTitle() -> some View {
         #if os(iOS)
-        return self.navigationBarTitleDisplayMode(.inline)
+        return navigationBarTitleDisplayMode(.inline)
         #else
         return self
         #endif

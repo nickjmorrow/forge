@@ -57,7 +57,7 @@ private func sample(_ id: String = "g1", _ title: String = "Warm-up", position: 
         #expect(try f.guides().map(\.id) == ["b", "c", "a"])
     }
 
-    @Test func changeSummariesNameTheGuide() throws {
+    @Test func changeSummariesNameTheGuide() {
         #expect(Op.putGuide(sample()).summary == "Saved guide “Warm-up”")
         #expect(Op.deleteGuide(id: "g1").summary == "Deleted a guide")
         #expect(Op.batch([.putGuide(sample("a")), .putGuide(sample("b"))]).summary == "Saved 2 guides")

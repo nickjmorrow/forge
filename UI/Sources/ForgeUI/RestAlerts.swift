@@ -1,6 +1,6 @@
+import AVFoundation
 import Foundation
 import UserNotifications
-import AVFoundation
 
 /// Told whenever the rest timer starts, changes or stops, so something outside the app (a notification, a Live Activity) can follow it.
 public protocol RestAlerting {
@@ -17,14 +17,14 @@ public final class LocalNotificationRestAlerts: NSObject, RestAlerting, UNUserNo
     private var keepAlive: AVAudioPlayer?
     private var ringTask: Task<Void, Never>?
 
-    public override init() {
+    override public init() {
         super.init()
         center.delegate = self
         // Ask up front so the prompt isn't left unanswered behind a workout screen.
         center.requestAuthorization(options: [.alert]) { _, _ in }
     }
 
-    public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+    public func userNotificationCenter(_: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         notification.request.identifier == identifier ? [] : [.banner, .sound]
     }
 
@@ -81,7 +81,7 @@ public final class LocalNotificationRestAlerts: NSObject, RestAlerting, UNUserNo
         if bellPlayer?.play() != true { releaseSession() }
     }
 
-    public func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+    public func audioPlayerDidFinishPlaying(_: AVAudioPlayer, successfully _: Bool) {
         center.removeDeliveredNotifications(withIdentifiers: [identifier])     // the banner has done its job once the bell has rung
         Task { @MainActor [weak self] in self?.bellPlayer = nil; self?.releaseSession() }
     }

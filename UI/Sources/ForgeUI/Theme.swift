@@ -112,13 +112,13 @@ struct PressableStyle: ButtonStyle {
 extension View {
     /// The app's window-level look: dark, vermilion tint, oxblood ground.
     func forgeTheme() -> some View {
-        self.preferredColorScheme(.dark)
+        preferredColorScheme(.dark)
             .tint(Theme.accent)                       // buttons and links take the tint; a root foregroundStyle would flatten them to text color
             .background(Theme.background.ignoresSafeArea())
     }
 
     /// For a `List` or `Form`: oxblood ground instead of the system gray.
     func themedList() -> some View {
-        self.scrollContentBackground(.hidden).background(Theme.background.ignoresSafeArea())
+        scrollContentBackground(.hidden).background(Theme.background.ignoresSafeArea())
     }
 }

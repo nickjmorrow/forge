@@ -63,9 +63,9 @@ public final class WorkoutSession {
         self.weightStepKg = weightStepKg
         self.forge = forge
         self.workout = workout
-        self.blockIDs = workout.exercises.map { _ in UUID() }
-        self.setIDs = workout.exercises.map { $0.sets.map { _ in UUID() } }
-        self.saver = store.map { DraftSaver(store: $0) }
+        blockIDs = workout.exercises.map { _ in UUID() }
+        setIDs = workout.exercises.map { $0.sets.map { _ in UUID() } }
+        saver = store.map { DraftSaver(store: $0) }
         self.defaultRestSeconds = defaultRestSeconds
         for block in workout.exercises { loadPrevious(block.exerciseID) }
     }

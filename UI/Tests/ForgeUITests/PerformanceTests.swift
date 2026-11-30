@@ -44,7 +44,7 @@ import Testing
         let f = try Self.bigDatabase(workouts: 5)
         final class CountingStore: DraftStore, @unchecked Sendable {
             var saves = 0
-            func save(_ draft: WorkoutDraft) { saves += 1; Thread.sleep(forTimeInterval: 0.002) }   // a draft write costs a couple of ms
+            func save(_: WorkoutDraft) { saves += 1; Thread.sleep(forTimeInterval: 0.002) }   // a draft write costs a couple of ms
             func load() -> WorkoutDraft? { nil }
             func clear() {}
         }

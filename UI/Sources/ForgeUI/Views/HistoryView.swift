@@ -48,7 +48,7 @@ public struct HistoryView: View {
         })
     }
 
-    @ViewBuilder private var workoutRows: some View {
+    private var workoutRows: some View {
                 Section {
                     ForEach(rows) { w in
                         NavigationLink(value: w.id) { WorkoutRow(workout: w) }
@@ -76,7 +76,7 @@ public struct HistoryView: View {
     }
 
     /// On the phone the calendar scrolls with the list; a Mac window has the width to keep it beside the list instead.
-    @ViewBuilder private var layout: some View {
+    private var layout: some View {
         #if os(macOS)
         HStack(alignment: .top, spacing: 0) {
             calendarCard.frame(width: 380).padding(.leading, 20).padding(.top, 12)

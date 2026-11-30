@@ -1,5 +1,5 @@
-import Foundation
 import ForgeCore
+import Foundation
 import Testing
 @testable import ForgeUI
 
@@ -204,7 +204,6 @@ private final class Flag: @unchecked Sendable { var raised = false }
         #expect(a.exercises.count == StarterLibrary.exercises.count)
     }
 }
-
 
 @MainActor @Suite struct AppModelBasicsTests {
     @Test func bodyweightIsStoredInKilogramsListedAndDeletable() throws {

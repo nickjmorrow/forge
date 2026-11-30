@@ -15,7 +15,7 @@ public struct HevyClient: Sendable {
     public func fetchAllRoutines() async throws -> [HevyRoutine] { try await fetchAll(HevyRoutinesPage.self, "/v1/routines", pageSize: 10) }
     public func fetchAllWorkouts() async throws -> [HevyWorkout] { try await fetchAll(HevyWorkoutsPage.self, "/v1/workouts", pageSize: 10) }
 
-    func fetchAll<P: HevyPage>(_ type: P.Type, _ path: String, pageSize: Int) async throws -> [P.Item] {
+    func fetchAll<P: HevyPage>(_: P.Type, _ path: String, pageSize: Int) async throws -> [P.Item] {
         var items: [P.Item] = []
         var page = 1
         var pageCount = 1
