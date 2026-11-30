@@ -32,6 +32,13 @@ public final class Forge: Sendable {
                 try db.execute(sql: "PRAGMA journal_mode = WAL")
             }
         }
+        // Processes opening a new file at the same moment (the app, the CLI, the hub) otherwise race: switching to WAL
+        // fails with "database is locked", and two migrations both create the first tables. Opening one at a time fixes both.
+        let lockPath = path + ".lock"
+        let lockFile = Darwin.open(lockPath, O_CREAT | O_RDWR, 0o644)
+        guard lockFile >= 0 else { throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: lockPath]) }
+        defer { close(lockFile) }   // closing releases the lock
+        flock(lockFile, LOCK_EX)
         let queue = try DatabaseQueue(path: path, configuration: config)
         return try Forge(db: queue, device: device, clock: clock)
     }
