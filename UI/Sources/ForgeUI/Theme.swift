@@ -1,3 +1,4 @@
+import SharedUI
 import SwiftUI
 
 /// Plate: the app icon's engraved plate. Oxblood ground, a vermilion ring, brass line work and a cream flame.
@@ -111,11 +112,8 @@ struct PressableStyle: ButtonStyle {
 
 extension View {
     /// The app's window-level look: dark, vermilion tint, oxblood ground.
-    func forgeTheme() -> some View {
-        preferredColorScheme(.dark)
-            .tint(Theme.accent)                       // buttons and links take the tint; a root foregroundStyle would flatten them to text color
-            .background(Theme.background.ignoresSafeArea())
-    }
+    /// SharedUI's Forge theme carries the same colors as `Theme`, so screens on either look the same while they move over.
+    func forgeTheme() -> some View { sharedTheme(.forge) }
 
     /// For a `List` or `Form`: oxblood ground instead of the system gray.
     func themedList() -> some View {

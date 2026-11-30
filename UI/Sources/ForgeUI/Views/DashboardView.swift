@@ -1,5 +1,6 @@
 import Charts
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 /// Mac home: this week at a glance, training calendar, recent records, sleep against training.
@@ -21,9 +22,9 @@ public struct DashboardView: View {
         NavigationStack {
             ScrollView {
                 DashboardContent(records: records, recoveries: recoveries, now: now, calendar: calendar)
-                    .padding(.horizontal, 28).padding(.vertical, 24)
+                    .padding(Space.xl)
             }
-            .background(Color.screenBackground)
+            .screenSurface()
             .navigationTitle("Dashboard")
             .task(id: model.workouts.count) { load() }
         }
@@ -46,18 +47,19 @@ struct DashboardContent: View {
     private var week: WeekSummary { DashboardStats.thisWeek(workouts: model.workouts, now: now, calendar: calendar) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("This week").font(.title2.bold())
-                StatLine(parts: ["\(week.workouts) \(week.workouts == 1 ? "workout" : "workouts")", "\(week.sets) sets",
-                                 Format.volume(kg: week.volumeKg, unit: model.unit)])
+        VStack(alignment: .leading, spacing: Space.xl) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text("This week").textRole(.title).foregroundStyle(ThemeColor.text).accessibilityAddTraits(.isHeader)
+                Text(DisplayFormat.summary(["\(week.workouts) \(week.workouts == 1 ? "workout" : "workouts")", "\(week.sets) sets",
+                                            Format.volume(kg: week.volumeKg, unit: model.unit)]))
+                    .textRole(.secondary).monospacedDigit().foregroundStyle(ThemeColor.dim)
             }
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 20) {
+                HStack(alignment: .top, spacing: Space.l) {
                     card("Training") { TrainingCalendar(now: now, calendar: calendar) }.fixedSize(horizontal: true, vertical: false)
                     card("Recent records") { recordList }.frame(minWidth: 280)
                 }
-                VStack(spacing: 20) {
+                VStack(spacing: Space.l) {
                     card("Training") { TrainingCalendar(now: now, calendar: calendar) }
                     card("Recent records") { recordList }
                 }
@@ -70,31 +72,32 @@ struct DashboardContent: View {
 
     @ViewBuilder private var recordList: some View {
         if records.isEmpty {
-            Text("No new records in the last 30 days.").foregroundStyle(Theme.dim)
+            Text("No new records in the last 30 days.").foregroundStyle(ThemeColor.dim)
         } else {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 ForEach(records) { r in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: "trophy.fill").font(.caption).foregroundStyle(Theme.gold).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(r.name).lineLimit(1)
-                            Text("1RM ≈ " + Format.volume(kg: r.e1RMKg, unit: model.unit) + "  ·  " + r.date.formatted(.dateTime.month(.abbreviated).day()))
-                                .font(.caption.monospacedDigit()).foregroundStyle(Theme.dim)
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                        Image(systemName: "trophy.fill").font(.caption).foregroundStyle(ThemeColor.record).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: Space.xxs) {
+                            Text(r.name).lineLimit(1).foregroundStyle(ThemeColor.text)
+                            Text(DisplayFormat.summary(["1RM ≈ " + Format.volume(kg: r.e1RMKg, unit: model.unit),
+                                                        DisplayFormat.day(r.date, now: now, calendar: calendar)]))
+                                .textRole(.caption).monospacedDigit().foregroundStyle(ThemeColor.dim)
                         }
                     }
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
     }
 
     private func card<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(title).font(.headline)
+        VStack(alignment: .leading, spacing: Space.m) {
+            Text(title).textRole(.headline).foregroundStyle(ThemeColor.text).accessibilityAddTraits(.isHeader)
             content()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(20)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
+        .cardSurface()
     }
 }
 
@@ -107,19 +110,20 @@ private struct TrainingCalendar: View {
     var body: some View {
         let days = DashboardStats.calendarDays(weeks: weeks, now: now, calendar: calendar)
         let counts = DashboardStats.workoutDays(workouts: model.workouts, weeks: weeks, now: now, calendar: calendar)
-        HStack(alignment: .top, spacing: 4) {
-            VStack(spacing: 4) {
+        HStack(alignment: .top, spacing: Space.xs) {
+            VStack(spacing: Space.xs) {
                 ForEach(["M", "T", "W", "T", "F", "S", "S"].indices, id: \.self) { i in
-                    Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.caption2).foregroundStyle(Theme.dim).frame(width: 14, height: 18)
+                    Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.caption2).foregroundStyle(ThemeColor.dim).frame(width: 14, height: 18)
                 }
             }
             ForEach(0..<weeks, id: \.self) { w in
-                VStack(spacing: 4) {
+                VStack(spacing: Space.xs) {
                     ForEach(0..<7, id: \.self) { d in
                         let day = days[w * 7 + d]
                         let n = counts[day] ?? 0
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(n == 0 ? Theme.field.opacity(day > now ? 0.4 : 1) : (n > 1 ? Theme.flameTop : Theme.accent))   // hotter with more workouts
+                        RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
+                            .fill(n == 0 ? AnyShapeStyle(ThemeColor.field.opacity(day > now ? 0.4 : 1))
+                                : AnyShapeStyle(n > 1 ? ThemeColor.accentBright : ThemeColor.accent))   // hotter with more workouts
                             .frame(width: 18, height: 18)
                     }
                 }
@@ -157,10 +161,10 @@ private struct SleepChart: View {
     var body: some View {
         Chart(nights) {
             BarMark(x: .value("Day", $0.date, unit: .day), y: .value("Hours", $0.hours))
-                .foregroundStyle($0.trained ? Theme.accent : Theme.dim.opacity(0.5))
+                .foregroundStyle($0.trained ? AnyShapeStyle(ThemeColor.accent) : AnyShapeStyle(ThemeColor.dim.opacity(0.5)))
         }
         .chartYScale(domain: 0...10)
         .frame(height: 140)
-        Text("Orange bars are mornings you trained that day.").font(.caption).foregroundStyle(Theme.dim)
+        Text("Orange bars are mornings you trained that day.").textRole(.caption).foregroundStyle(ThemeColor.dim)
     }
 }
