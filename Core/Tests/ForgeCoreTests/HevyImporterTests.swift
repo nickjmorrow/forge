@@ -13,14 +13,14 @@ private let templatesJSON = """
 
 private let routinesJSON = """
 {"page":1,"page_count":1,"routines":[
- {"id":"rt1","title":"Upper Body","folder_id":null,"updated_at":"2026-10-13T20:26:39.637Z","created_at":"2026-04-20T16:12:44.396Z","exercises":[
+ {"id":"rt1","title":"Upper Body","folder_id":null,"updated_at":"2026-01-02T12:00:00.000Z","created_at":"2026-01-01T12:00:00.000Z","exercises":[
   {"index":0,"title":"Cycling","notes":null,"exercise_template_id":"D8F7F851","superset_id":null,"rest_seconds":0,
    "sets":[{"index":0,"type":"normal","weight_kg":null,"reps":null,"distance_meters":null,"duration_seconds":null,"custom_metric":null}]},
   {"index":1,"title":"Bench Press (Barbell)","notes":"pause","exercise_template_id":"79D0BB3A","superset_id":null,"rest_seconds":120,
    "sets":[{"index":0,"type":"warmup","weight_kg":43.09127515,"reps":12,"distance_meters":null,"duration_seconds":null,"custom_metric":null},
            {"index":1,"type":"normal","weight_kg":61.23496995,"reps":6,"distance_meters":null,"duration_seconds":null,"custom_metric":null}]}
  ]},
- {"id":"rt2","title":"Mystery","updated_at":"2026-10-13T20:26:39.637Z","created_at":"2026-04-20T16:12:44.396Z","exercises":[
+ {"id":"rt2","title":"Mystery","updated_at":"2026-01-02T12:00:00.000Z","created_at":"2026-01-01T12:00:00.000Z","exercises":[
   {"index":0,"title":"Odd Machine Fly","notes":null,"exercise_template_id":"ZZZ","superset_id":null,"rest_seconds":60,
    "sets":[{"index":0,"type":"dropset","weight_kg":20,"reps":15}]}
  ]}
