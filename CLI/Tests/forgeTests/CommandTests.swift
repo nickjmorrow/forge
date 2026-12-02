@@ -204,9 +204,9 @@ private func json(_ s: String) throws -> [String: Any] {
     @Test func bodyweightSetListAndSchema() async throws {
         let path = tempDB()
         _ = try seed(path)
-        #expect(await Runner.run(["bodyweight", "set", "2026-10-20", "--lb", "165", "--db", path]).code == 0)
+        #expect(await Runner.run(["bodyweight", "set", "2026-10-20", "--lb", "170", "--db", path]).code == 0)
         let list = await Runner.run(["bodyweight", "list", "--db", path])
-        #expect(list.out.contains("2026-10-20") && list.out.contains("74.8"))
+        #expect(list.out.contains("2026-10-20") && list.out.contains("77.1"))
         let schema = await Runner.run(["schema", "--db", path])
         #expect(schema.code == 0 && schema.out.contains("workout_sets") && schema.out.contains("CREATE TABLE"))
     }
