@@ -81,6 +81,7 @@ struct GuideRow: View {
 
     var body: some View {
         HStack(spacing: Space.m) {
+            IconTile(systemImage: "figure.flexibility").accessibilityHidden(true)
             Text(guide.title).textRole(.headline).foregroundStyle(ThemeColor.text)
             Spacer(minLength: 8)
             Text(GuideEdits.stepsLabel(guide.stepCount)).textRole(.secondary).foregroundStyle(ThemeColor.dim)

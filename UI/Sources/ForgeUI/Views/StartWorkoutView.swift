@@ -36,7 +36,10 @@ public struct StartWorkoutView: View {
                                         .textRole(.caption).foregroundStyle(ThemeColor.dim).lineLimit(2)
                                 }
                                 Spacer(minLength: 8)
-                                Image(systemName: "play.fill").textRole(.footnote).foregroundStyle(ThemeColor.accent).accessibilityHidden(true)
+                                Text("Start").textRole(.caption).foregroundStyle(ThemeColor.onAccent)
+                                    .padding(.horizontal, Space.m).padding(.vertical, Space.xs)
+                                    .background(Capsule().fill(ThemeColor.accent))
+                                    .accessibilityHidden(true)
                             }
                             .contentShape(Rectangle())
                         }

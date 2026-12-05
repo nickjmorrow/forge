@@ -293,7 +293,12 @@ private struct ExerciseCard: View, Equatable {
                 VStack(alignment: .leading, spacing: Space.xxs) {
                     Text(name).textRole(.headline)
                     if !caption.isEmpty { Text(caption).textRole(.caption).foregroundStyle(ThemeColor.dim) }
-                    if let aim { Label(aim, systemImage: "arrow.up.right").textRole(.columnHeader).foregroundStyle(ThemeColor.accent) }
+                    if let aim {
+                        Label(aim, systemImage: "arrow.up.right").textRole(.columnHeader).foregroundStyle(ThemeColor.accent)
+                            .padding(.horizontal, Space.s).padding(.vertical, Space.xxs)
+                            .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ThemeColor.accent.soft(.callout)))
+                            .padding(.top, Space.xxs)
+                    }
                 }
                 .longPressDims { onReorder?() }
                 Spacer(minLength: 4)
