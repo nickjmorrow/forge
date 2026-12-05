@@ -412,6 +412,61 @@ fig("toe-flexion", parts(("line", "top an"), ("line", "an heel ball"), ("line", 
     dict(top=(34, 6), an=(34, 60), heel=(26, 80), ball=(64, 82), tip=(77, 93)),
 ], 2.4)
 
+# ---- Far-side limbs ---------------------------------------------------------------------------------------------------------
+# Side-view figures draw only the near arm and leg; this adds the far ones (tone "dim") behind them, each a copy of the near limb
+# turned a little about its joint (or, for feet planted on the floor, shifted), so it follows the pose in every frame.
+
+
+def turned(p, c, deg):
+    """p turned about c by deg, so that something hanging straight down swings forward (to the right) for positive deg."""
+    a = math.radians(deg)
+    x, y = p[0] - c[0], p[1] - c[1]
+    return (c[0] + x * math.cos(a) + y * math.sin(a), c[1] - x * math.sin(a) + y * math.cos(a))
+
+
+LEG_NAMES = [("kn", "kn2"), ("an", "an2"), ("toe", "toe2")]
+ARM_NAMES = [("el", "el2"), ("ha", "ha2")]
+
+
+def add_far(name, leg=None, arm=None, leg_names=LEG_NAMES, arm_names=ARM_NAMES, hip="hip", sh="sh"):
+    """leg / arm: degrees to turn the near limb about hip / sh, or (dx, dy) to shift it. A leg's ankle and toe stay on the floor line they were on."""
+    f = FIGS[name]
+    assert not any(fr.get("back") for fr in f["frames"]), name
+    first = f["frames"][0]["points"]
+    fulls = [dict(first, **fr["points"]) for fr in f["frames"]]
+    new_parts = []
+    for spec, names, joint, is_leg in ((leg, leg_names, hip, True), (arm, arm_names, sh, False)):
+        if spec is None:
+            continue
+        names = [(n, m) for n, m in names if n in first]
+        new_parts.append({"kind": "line", "points": [joint] + [m for _, m in names], "tone": "dim"})
+        for pts in fulls:
+            for n, m in names:
+                q = pts[n]
+                if isinstance(spec, tuple):
+                    pts[m] = [q[0] + spec[0], q[1] + spec[1]]
+                else:
+                    r = turned(q, pts[joint], spec)
+                    pts[m] = [r[0], q[1] if is_leg and n in ("an", "toe") and q[1] >= 83 else r[1]]
+    for pts in fulls:
+        for k in list(pts):
+            pts[k] = [round(pts[k][0], 1), round(pts[k][1], 1)]
+    at = next(i for i, part in enumerate(f["parts"]) if part["kind"] in ("line", "curve"))
+    f["parts"][at:at] = new_parts
+    f["frames"] = [{"points": fulls[0]}] + [{"points": {k: v for k, v in pts.items() if fulls[0].get(k) != v}} for pts in fulls[1:]]
+
+
+STAND = dict(leg=5, arm=9)
+for _name in ("forward-back-bends", "standing-forward-fold", "arm-circles", "shoulder-circles", "pelvic-tilt", "band-dislocates", "standing-lat-stretch",
+              "deep-squat"):
+    add_far(_name, **STAND)
+add_far("kneeling-quad-stretch", leg=5, arm=9)
+add_far("low-lunge", arm=9)
+add_far("cobra", leg=-4, arm=9)
+add_far("cat-camel", leg=5, arm=7)
+add_far("glute-bridge", leg=(4, 0), arm=-8)
+add_far("seated-chest-opener", leg=(4, 0), arm=9)
+
 if __name__ == "__main__":
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures.json")
     with open(out, "w") as f:
