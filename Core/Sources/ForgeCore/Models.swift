@@ -53,6 +53,13 @@ public struct ExerciseBlock: Codable, Sendable, Equatable {
         guard let low = repsMin, let high = repsMax, low >= 1, low <= high else { return nil }
         return low...high
     }
+
+    /// A new slot in a routine, as the editors add it: 90 seconds of rest and three empty sets, or one set for an exercise
+    /// tracked by distance (a run or a ride is one effort, not three).
+    public static func planned(exerciseID: String, tracking: TrackingType) -> ExerciseBlock {
+        let isOneEffort = tracking == .distance || tracking == .distanceDuration
+        return ExerciseBlock(exerciseID: exerciseID, restSeconds: 90, sets: Array(repeating: SetEntry(), count: isOneEffort ? 1 : 3))
+    }
 }
 
 public struct Exercise: Codable, Sendable, Equatable, Identifiable {

@@ -19,6 +19,14 @@ import Testing
         #expect(try JSONDecoder().decode(Routine.self, from: data) == routine)
     }
 
+    @Test func aNewRoutineSlotHasThreeSetsButARunHasOne() {
+        #expect(ExerciseBlock.planned(exerciseID: "press", tracking: .weightReps).sets.count == 3)
+        #expect(ExerciseBlock.planned(exerciseID: "plank", tracking: .duration).sets.count == 3)
+        #expect(ExerciseBlock.planned(exerciseID: "run", tracking: .distanceDuration).sets.count == 1)
+        #expect(ExerciseBlock.planned(exerciseID: "walk", tracking: .distance).sets.count == 1)
+        #expect(ExerciseBlock.planned(exerciseID: "run", tracking: .distanceDuration).restSeconds == 90)
+    }
+
     @Test func inMemoryStoreRunsMigrations() throws {
         let forge = try Forge.inMemory()
         let names = try forge.db.read { try String.fetchAll($0, sql: "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'grdb_%'") }

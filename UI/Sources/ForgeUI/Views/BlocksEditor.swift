@@ -47,7 +47,7 @@ struct BlocksEditor: View {
                 Button { showPicker = true } label: { Label("Add Exercise", systemImage: "plus") }
                     .sheet(isPresented: $showPicker) {
                         ExercisePickerView { id in
-                            blocks.append(ExerciseBlock(exerciseID: id, restSeconds: 90, sets: showsCompletion ? [SetEntry(completed: true)] : [SetEntry(), SetEntry(), SetEntry()]))
+                            blocks.append(showsCompletion ? ExerciseBlock(exerciseID: id, restSeconds: 90, sets: [SetEntry(completed: true)]) : .planned(exerciseID: id, tracking: tracking(id)))
                             revision += 1
                         }
                     }

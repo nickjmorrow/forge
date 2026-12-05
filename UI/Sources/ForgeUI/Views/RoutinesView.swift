@@ -172,7 +172,7 @@ private struct RoutineDetail: View {
         .animate(value: reordering)
         .sheet(isPresented: $showPicker) {
             ExercisePickerView { id in
-                draft.exercises.append(ExerciseBlock(exerciseID: id, restSeconds: 90, sets: [SetEntry(), SetEntry(), SetEntry()]))
+                draft.exercises.append(.planned(exerciseID: id, tracking: model.exercise(for: id)?.tracking ?? .weightReps))
             }
             .sharedTheme(.forge)
         }
