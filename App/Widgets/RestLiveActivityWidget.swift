@@ -1,4 +1,5 @@
 import ActivityKit
+import SharedUI
 import SwiftUI
 import WidgetKit
 
@@ -7,11 +8,11 @@ struct ForgeWidgets: WidgetBundle {
     var body: some Widget { RestLiveActivityWidget() }
 }
 
-/// The app icon's plate: vermilion flame on the oxblood fire tile, cream figures (the widget doesn't link ForgeUI's Theme).
-private let accent = Color(red: 0xCF / 255, green: 0x6F / 255, blue: 0x45 / 255)
-private let ink = Color(red: 0x2A / 255, green: 0x15 / 255, blue: 0x18 / 255)
-private let bone = Color(red: 0xE8 / 255, green: 0xDC / 255, blue: 0xC0 / 255)
-private let brass = Color(red: 0xC9 / 255, green: 0xA8 / 255, blue: 0x5C / 255)
+/// The app icon's plate: vermilion flame on the oxblood fire tile, cream figures, from the Forge theme's plate extras.
+private let accent = SharedTheme.forge.color(extra: "ember")
+private let ink = SharedTheme.forge.color(extra: "plateInk")
+private let bone = SharedTheme.forge.color(extra: "bone")
+private let brass = SharedTheme.forge.color(extra: "brass")
 
 struct RestLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
@@ -21,7 +22,7 @@ struct RestLiveActivityWidget: Widget {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Rest").font(.subheadline).foregroundStyle(brass)
                     Text(timerInterval: Date.now...max(Date.now, context.state.endsAt), countsDown: true)
-                        .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                        .font(.drawing(size: 34, weight: .bold, design: .rounded).monospacedDigit())
                         .foregroundStyle(bone)
                 }
                 Spacer()
@@ -35,7 +36,7 @@ struct RestLiveActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.leading) { Image(systemName: "flame.fill").foregroundStyle(accent) }
                 DynamicIslandExpandedRegion(.center) {
                     Text(timerInterval: Date.now...max(Date.now, context.state.endsAt), countsDown: true)
-                        .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
+                        .font(.drawing(size: 30, weight: .bold, design: .rounded).monospacedDigit())
                 }
                 DynamicIslandExpandedRegion(.bottom) { Text("Rest — back to the bar when it hits zero").font(.caption).foregroundStyle(.secondary) }
             } compactLeading: {

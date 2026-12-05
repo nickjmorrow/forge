@@ -25,8 +25,8 @@ struct ExercisePickerView: View {
                 if !muscles.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack {
-                            chip("All", selected: muscle == nil) { muscle = nil }
-                            ForEach(muscles, id: \.self) { m in chip(Muscles.title(m), selected: muscle == m) { muscle = m } }
+                            FilterChip("All", isOn: muscle == nil) { muscle = nil }
+                            ForEach(muscles, id: \.self) { m in FilterChip(Muscles.title(m), isOn: muscle == m) { muscle = m } }
                         }
                     }
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 0)).listRowBackground(Color.clear)
@@ -68,15 +68,5 @@ struct ExercisePickerView: View {
         .frame(minWidth: 420, minHeight: 520)
         #endif
         .sharedTheme(.forge)   // a sheet root
-    }
-
-    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.subheadline.weight(selected ? .semibold : .regular))
-                .padding(.horizontal, Space.l).frame(minHeight: Target.minimum)
-                .background(Capsule().fill(selected ? ThemeColor.accent : ThemeColor.field))
-                .foregroundStyle(selected ? ThemeColor.onAccent : ThemeColor.text)
-        }
-        .buttonStyle(.pressable)
     }
 }

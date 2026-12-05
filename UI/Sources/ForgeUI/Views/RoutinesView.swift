@@ -187,7 +187,7 @@ private struct RoutineDetail: View {
                 Image(systemName: "line.3.horizontal").font(.body.weight(.medium)).foregroundStyle(ThemeColor.dim).accessibilityHidden(true)
                 Text(model.name(for: shown.exercises[i].exerciseID)).textRole(.headline).lineLimit(1)
                 Spacer(minLength: 8)
-                Text(RoutineMath.sets(shown.exercises[i].sets.count)).font(.callout).foregroundStyle(ThemeColor.dim)
+                Text(RoutineMath.sets(shown.exercises[i].sets.count)).textRole(.callout).foregroundStyle(ThemeColor.dim)
             }
             .contentShape(Rectangle())
             .help("Drag to reorder")
@@ -280,18 +280,18 @@ private struct ExerciseSummaryRow: View {
                 Spacer(minLength: 8)
                 if let range = block.repRange, Progression.applies(to: tracking) {
                     Label(RepRangeOptions.label(for: range), systemImage: "arrow.up.right")
-                        .font(.callout.monospacedDigit()).foregroundStyle(ThemeColor.accent)
+                        .textRole(.figureCallout).foregroundStyle(ThemeColor.accent)
                 }
                 Label("Rest " + RestOptions.shortLabel(for: block.restSeconds, defaultSeconds: model.defaultRestSeconds), systemImage: "timer")
-                    .font(.callout.monospacedDigit()).foregroundStyle(ThemeColor.dim)
+                    .textRole(.figureCallout).foregroundStyle(ThemeColor.dim)
             }
-            if let names = alternativeNames { Text("or " + names).font(.callout).foregroundStyle(ThemeColor.dim).lineLimit(2) }
+            if let names = alternativeNames { Text("or " + names).textRole(.callout).foregroundStyle(ThemeColor.dim).lineLimit(2) }
             FlowLayout(spacing: Space.s) {
                 ForEach(Array(SetRowItem.items(sets: block.sets, ids: block.sets.map { _ in UUID() }, previous: []).enumerated()), id: \.offset) { _, set in
                     HStack(spacing: Space.s) {
                         Text(set.label).font(.caption.weight(.semibold).monospacedDigit())
                             .foregroundStyle(set.entry.type == .normal ? ThemeColor.dim : ThemeColor.accent)
-                        Text(SetFormat.describe(set.entry, tracking: tracking, unit: model.unit)).font(.callout.monospacedDigit())
+                        Text(SetFormat.describe(set.entry, tracking: tracking, unit: model.unit)).textRole(.figureCallout)
                     }
                     .padding(.horizontal, Space.m)
                     .frame(height: 30)
@@ -325,7 +325,7 @@ private struct ExerciseRow: View {
                             .pickerStyle(.inline)
                         } label: {
                             Label(block.repRange.map { RepRangeOptions.label(for: $0) } ?? "No rep range", systemImage: "arrow.up.right")
-                                .font(.callout.monospacedDigit())
+                                .textRole(.figureCallout)
                         }
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
@@ -340,7 +340,7 @@ private struct ExerciseRow: View {
                         .pickerStyle(.inline)
                     } label: {
                         Label("Rest " + RestOptions.shortLabel(for: block.restSeconds, defaultSeconds: model.defaultRestSeconds), systemImage: "timer")
-                            .font(.callout.monospacedDigit())
+                            .textRole(.figureCallout)
                     }
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
@@ -361,10 +361,10 @@ private struct ExerciseRow: View {
                 }
                 if let alternatives = block.alternatives {
                     FlowLayout(spacing: Space.s) {
-                        Text("or").font(.callout).foregroundStyle(ThemeColor.dim).frame(height: 26)
+                        Text("or").textRole(.callout).foregroundStyle(ThemeColor.dim).frame(height: 26)
                         ForEach(alternatives, id: \.self) { id in
                             HStack(spacing: Space.xs) {
-                                Text(model.name(for: id)).font(.callout).lineLimit(1)
+                                Text(model.name(for: id)).textRole(.callout).lineLimit(1)
                                 Button { removeAlternative(id) } label: { Image(systemName: "xmark").font(.caption2.weight(.bold)) }
                                     .buttonStyle(.plain).foregroundStyle(ThemeColor.dim)
                                     .help("Remove this alternative")

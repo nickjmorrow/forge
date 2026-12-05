@@ -392,7 +392,7 @@ private struct SetRow: View, Equatable {
             }
             .accessibilityLabel("Set \(label) options")
             Text(previous.map { SetFormat.describe($0, tracking: tracking, unit: unit) } ?? "–")
-                .font(.footnote.monospacedDigit()).foregroundStyle(ThemeColor.dim).frame(maxWidth: .infinity)
+                .textRole(.figureFootnote).foregroundStyle(ThemeColor.dim).frame(maxWidth: .infinity)
             ForEach(tracking.columns, id: \.self) { column in
                 ValueField(placeholder: previous.map { column.text(of: $0, unit: unit) } ?? "", initial: column.text(of: entry, unit: unit)) { text in
                     edit { s, b, j in s.update(exercise: b, set: j) { column.apply(text, to: &$0, unit: unit) } }

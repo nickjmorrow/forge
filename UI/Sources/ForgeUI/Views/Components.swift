@@ -56,7 +56,7 @@ struct ValueField: View {
             .onChange(of: focused) { _, isFocused in if isFocused { selectAllText() } }
         if compact {
             field
-                .font(.callout.monospacedDigit())
+                .textRole(.figureCallout)
                 .frame(height: 22)
                 .padding(.horizontal, Space.xs)
                 .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.raised.opacity(focused ? 1 : 0)))
@@ -100,7 +100,7 @@ struct StatLine: View {
     let parts: [String]
     var body: some View {
         Text(parts.joined(separator: "  ·  "))
-            .font(.subheadline.monospacedDigit())
+            .textRole(.figureSecondary)
             .foregroundStyle(ThemeColor.dim)
     }
 }
