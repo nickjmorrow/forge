@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 /// The editing form for a guide: name and note, then each section with its steps. Reorder mode shows the whole guide as
@@ -53,7 +54,7 @@ struct GuideEditor: View {
             #if os(macOS)
             .textFieldStyle(.plain)
             .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.field))
+            .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(Theme.field))
             #endif
     }
 

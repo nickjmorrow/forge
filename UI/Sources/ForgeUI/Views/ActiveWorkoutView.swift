@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -274,7 +275,7 @@ private struct ExerciseCard: View, Equatable {
                 .padding(.top, 6)
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Theme.card))
     }
 
     private func move(_ delta: Int) {
@@ -413,7 +414,7 @@ private struct SetRow: View, Equatable {
             .sensoryFeedback(.success, trigger: entry.completed) { _, done in done }          // the app's heartbeat: a set ticked off
             #endif
         }
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(entry.completed ? Theme.done.opacity(0.12) : Theme.card))
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(entry.completed ? Theme.done.opacity(0.12) : Theme.card))
         .swipeToDelete(label: "Delete set \(label)") { edit { s, b, j in s.removeSet(exercise: b, set: j) } }
         .motion(value: entry.completed)
     }

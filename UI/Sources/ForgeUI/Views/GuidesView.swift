@@ -1,5 +1,6 @@
 #if os(macOS)
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 /// Mac guides: the list on the left (drag to reorder), the whole selected guide on the right, read-only until you press Edit.
@@ -71,7 +72,7 @@ struct GuidesView: View {
                     }
                     .padding(.horizontal, 10).padding(.vertical, 7)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selection == g.id ? Theme.raised : .clear))
+                    .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(selection == g.id ? Theme.raised : .clear))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

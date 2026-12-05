@@ -13,6 +13,10 @@ swiftformat --lint .
 step "Lint (SwiftLint)"
 swiftlint lint --quiet
 
+# The Live Activity (App/Widgets) is left out: its target doesn't link SharedUI.
+step "SharedUI lint rules and suppressions"
+lint/shared-ui/shared-ui-lint UI/Sources App/iOS App/Mac App/Shared
+
 [ "$1" = "--fast" ] && { printf '\nFormat and lint passed.\n'; exit 0; }
 
 step "Core tests"

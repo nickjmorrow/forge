@@ -1,5 +1,6 @@
 import Charts
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 /// The phone's home charts: workouts and hours trained per week. Touch a bar to read that week.
@@ -69,7 +70,7 @@ private struct WeekBarChart: View {
             .accessibilityChartDescriptor(self)
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Theme.card))
     }
 
     private var header: some View {

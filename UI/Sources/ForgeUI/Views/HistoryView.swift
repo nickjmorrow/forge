@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 enum WorkoutMath {
@@ -159,7 +160,7 @@ private struct CalendarCard: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Theme.card))
         .frame(maxWidth: 520)   // on a wide Mac window a full-width month is mostly empty circles
     }
 

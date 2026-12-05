@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -58,13 +59,13 @@ struct ValueField: View {
                 .font(.callout.monospacedDigit())
                 .frame(height: 22)
                 .padding(.horizontal, 3)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(focused ? Theme.raised : .clear))
+                .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(focused ? Theme.raised : .clear))
         } else {
             field
                 .font(.body.monospacedDigit())
                 .frame(minHeight: 44)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.field))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(focused ? Theme.accent : Theme.line.opacity(0.7), lineWidth: focused ? 1.5 : 1))
+                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Theme.field))
+                .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).stroke(focused ? Theme.accent : Theme.line.opacity(0.7), lineWidth: focused ? 1.5 : 1))
         }
     }
 
@@ -134,7 +135,7 @@ private struct SwipeToDelete: ViewModifier {
                     Button(role: .destructive) { delete() } label: {
                         Image(systemName: "trash").font(.headline)
                             .frame(width: max(revealWidth, -offset)).frame(maxHeight: .infinity)
-                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.danger))
+                            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Theme.danger))
                             .foregroundStyle(Theme.background)
                     }
                     .buttonStyle(.plain)

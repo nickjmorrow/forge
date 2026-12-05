@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 /// A guide laid out to read: its note, then each section with its steps and their cues.
@@ -42,7 +43,7 @@ struct GuideContent: View {
                             .padding(.horizontal, 14).padding(.vertical, 11)
                         }
                     }
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
+                    .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Theme.card))
                 }
             }
         }

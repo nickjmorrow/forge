@@ -1,5 +1,6 @@
 #if os(macOS)
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 /// Mac routines: the list on the left (drag to reorder), the whole selected routine on the right, read-only until you press Edit.
@@ -67,7 +68,7 @@ struct RoutinesView: View {
                     }
                     .padding(.horizontal, 10).padding(.vertical, 7)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selection == r.id ? Theme.raised : .clear))
+                    .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(selection == r.id ? Theme.raised : .clear))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

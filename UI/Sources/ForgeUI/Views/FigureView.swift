@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 /// A step's figure, looping. With Reduce Motion on, or given a `phase`, it is a still picture.
@@ -21,7 +22,7 @@ struct FigureView: View {
             }
         }
         .aspectRatio(1, contentMode: .fit)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.field))
+        .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Theme.field))
         .accessibilityHidden(true)      // the step's name and cue say what it is
     }
 

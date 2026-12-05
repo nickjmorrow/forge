@@ -302,7 +302,7 @@ public final class AppModel {
         autoSync = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.syncNow()
-                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+                try? await Task.sleep(for: .seconds(interval))
             }
         }
     }
@@ -371,7 +371,7 @@ public final class AppModel {
         var last = (try? forge.dataVersion()) ?? 0
         watcher = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+                try? await Task.sleep(for: .seconds(interval))
                 guard let self else { return }
                 let version = (try? forge.dataVersion()) ?? last
                 if version != last {
