@@ -83,7 +83,7 @@ public struct HistoryView: View {
             calendarCard.frame(width: 380).padding(.leading, Space.xl).padding(.top, Space.m)
             List { workoutRows }.listSurface()
         }
-        .background(ThemeColor.background)
+        .screenSurface()
         #else
         List {
             Section { calendarCard }

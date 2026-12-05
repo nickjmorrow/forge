@@ -25,7 +25,7 @@ struct GuidesView: View {
                 Rectangle().fill(ThemeColor.line.opacity(0.5)).frame(width: 1).ignoresSafeArea()
                 detail.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .background(ThemeColor.background)
+            .screenSurface()
             .navigationTitle("Routines")
             .onAppear { if selection == nil { selection = model.guides.first?.id } }
             .onChange(of: model.guides) { old, new in

@@ -31,7 +31,7 @@ public struct ActiveWorkoutView: View {
                 if reordering { reorderList } else { cards }
             }
             .animate(value: reordering)
-            .background(ThemeColor.background)
+            .screenSurface()
             .safeAreaInset(edge: .bottom) { RestBar(session: session) }
             .navigationTitle(session.workout.title)
             .inlineTitle()
@@ -474,7 +474,7 @@ private struct SetRow: View, Equatable {
             .sensoryFeedback(.success, trigger: entry.completed) { _, done in done }          // the app's heartbeat: a set ticked off
             #endif
         }
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(entry.completed ? AnyShapeStyle(ThemeColor.done.opacity(0.12)) : AnyShapeStyle(ThemeColor.card)))
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(entry.completed ? AnyShapeStyle(ThemeColor.done.soft(.mark)) : AnyShapeStyle(Color.clear)))
         .swipeToDelete(label: "Delete set \(label)") { edit { s, b, j in s.removeSet(exercise: b, set: j) } }
         .animate(value: entry.completed)
     }
@@ -489,25 +489,29 @@ private struct RestBar: View {
             let running = remaining > 0
             Group {
                 if running {
-                    VStack(spacing: Space.s) {
-                        HStack(spacing: Space.m) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text("Rest").textRole(.caption).foregroundStyle(ThemeColor.dim)
-                                Text(Units.clock(seconds: remaining))
-                                    .font(.title.weight(.bold).monospacedDigit()).foregroundStyle(ThemeColor.accent)
-                                    .contentTransition(.numericText(countsDown: true))
-                                    .animation(.snappy(duration: 0.2), value: remaining)
-                            }
-                            Spacer()
-                            Button("−15") { session.adjustRest(by: -15) }.buttonStyle(.secondary(fills: false))
-                            Button("+15") { session.adjustRest(by: 15) }.buttonStyle(.secondary(fills: false))
-                            Button("Skip") { session.skipRest() }.buttonStyle(.primary(compact: true))
+                    // Studio Glass's rest capsule: the accent's chip tint over a solid raised ground (so the list
+                    // scrolling under it never shows through), with a 1 pt accent outline.
+                    HStack(spacing: Space.s) {
+                        Image(systemName: "timer").foregroundStyle(ThemeColor.accent).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Rest").textRole(.caption).foregroundStyle(ThemeColor.dim)
+                            Text(Units.clock(seconds: remaining))
+                                .font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(ThemeColor.text)
+                                .contentTransition(.numericText(countsDown: true))
+                                .animation(.snappy(duration: 0.2), value: remaining)
                         }
-                        ProgressView(value: Double(remaining), total: Double(max(session.rest.totalSeconds, remaining))).tint(ThemeColor.accent)
+                        Spacer(minLength: Space.xs)
+                        Button("−15") { session.adjustRest(by: -15) }.buttonStyle(.secondary(fills: false))
+                        Button("+15") { session.adjustRest(by: 15) }.buttonStyle(.secondary(fills: false))
+                        Button("Skip") { session.skipRest() }.buttonStyle(.primary(compact: true, capsule: true))
                     }
-                    .padding(.horizontal, Space.l).padding(.vertical, Space.m)
-                    .background(.regularMaterial)
-                    .overlay(alignment: .top) { Rectangle().fill(ThemeColor.line).frame(height: 0.5) }
+                    .padding(.leading, Space.l).padding(.trailing, Space.s).padding(.vertical, Space.xs)
+                    .background {
+                        Capsule(style: .continuous).fill(ThemeColor.raised)
+                        Capsule(style: .continuous).fill(ThemeColor.accent.soft(.chip))
+                        Capsule(style: .continuous).strokeBorder(ThemeColor.accent, lineWidth: 1)
+                    }
+                    .padding(.horizontal, Space.m).padding(.bottom, Space.s)
                     .accessibilityElement(children: .contain)
                     .enters(from: .bottom)
                 }

@@ -132,9 +132,9 @@ struct GuideView: View {
             if draft != nil {
                 GuideEditor(draft: Binding(get: { draft ?? .blank(position: 0) }, set: { draft = $0 }))
             } else if let guide = current {
-                ScrollView { GuideContent(guide: guide).padding(Space.l) }.background(ThemeColor.background)
+                ScrollView { GuideContent(guide: guide).padding(Space.l) }.screenSurface()
             } else {
-                EmptyState("This routine was deleted", systemImage: "trash").background(ThemeColor.background)
+                EmptyState("This routine was deleted", systemImage: "trash").screenSurface()
             }
         }
         .navigationTitle(draft != nil ? (id == nil ? "New Routine" : "Edit Routine") : (current?.title ?? ""))

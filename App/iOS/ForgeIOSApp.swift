@@ -1,4 +1,5 @@
 import ForgeUI
+import SharedUI
 import SwiftUI
 
 @main
@@ -6,6 +7,7 @@ struct ForgeIOSApp: App {
     @State private var model: AppModel
 
     init() {
+        SharedTheme.appDefault = .forge
         do { _model = State(initialValue: try AppModel.openDefault(restAlerts: CombinedRestAlerts([LocalNotificationRestAlerts(), RestLiveActivity()]), health: HealthKitBridge())) } catch { fatalError("Can't open the Forge database: \(error)") }
     }
 

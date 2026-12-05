@@ -5,6 +5,8 @@ import WidgetKit
 
 @main
 struct ForgeWidgets: WidgetBundle {
+    init() { SharedTheme.appDefault = .forge }
+
     var body: some Widget { RestLiveActivityWidget() }
 }
 

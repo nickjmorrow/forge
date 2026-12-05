@@ -1,4 +1,5 @@
 import ForgeUI
+import SharedUI
 import SwiftUI
 
 @main
@@ -6,6 +7,7 @@ struct ForgeMacApp: App {
     @State private var model: AppModel
 
     init() {
+        SharedTheme.appDefault = .forge
         do { _model = State(initialValue: try AppModel.openDefault()) } catch { fatalError("Can't open the Forge database: \(error)") }
     }
 
