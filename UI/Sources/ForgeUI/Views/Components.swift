@@ -106,6 +106,24 @@ struct StatLine: View {
 }
 
 extension View {
+    /// A long press that dims what is held while the finger is down, so the hold reads as doing something before it fires.
+    func longPressDims(perform action: @escaping () -> Void) -> some View { modifier(LongPressDims(action: action)) }
+}
+
+private struct LongPressDims: ViewModifier {
+    let action: () -> Void
+    @State private var isPressing = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isPressing ? 0.55 : 1)
+            .animate(Motion.press, value: isPressing)
+            .contentShape(Rectangle())
+            .onLongPressGesture(perform: action, onPressingChanged: { isPressing = $0 })
+    }
+}
+
+extension View {
     /// Swipe left to reveal Delete, or swipe all the way to delete at once. For rows outside a `List`, which has its own.
     func swipeToDelete(label: String, perform onDelete: @escaping () -> Void) -> some View { modifier(SwipeToDelete(label: label, onDelete: onDelete)) }
 }
@@ -132,7 +150,7 @@ private struct SwipeToDelete: ViewModifier {
                             .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(ThemeColor.danger))
                             .foregroundStyle(ThemeColor.background)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityLabel(label)
                 }
             }

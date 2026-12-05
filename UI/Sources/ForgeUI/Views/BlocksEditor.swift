@@ -76,7 +76,7 @@ struct BlocksEditor: View {
                         Text(model.name(for: id))
                         Spacer()
                         Button("Remove \(model.name(for: id)) as an alternative", systemImage: "minus.circle") { removeAlternative(i, id) }
-                            .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(ThemeColor.dim)
+                            .labelStyle(.iconOnly).buttonStyle(.pressable).foregroundStyle(ThemeColor.dim)
                     }
                 }
             }
@@ -92,8 +92,7 @@ struct BlocksEditor: View {
         } header: {
             HStack {
                 Text(model.name(for: blocks[i].exerciseID))
-                    .contentShape(Rectangle())
-                    .onLongPressGesture { if blocks.count > 1 { reordering = true } }
+                    .longPressDims { if blocks.count > 1 { reordering = true } }
                 Spacer()
                 Menu {
                     if showsRest { Button("Add Alternative", systemImage: "arrow.triangle.branch") { alternativeFor = i } }
@@ -139,7 +138,7 @@ struct BlocksEditor: View {
                         .frame(width: Target.minimum, height: Target.minimum)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel(blocks[i].sets[j].completed ? "Set \(j + 1) done" : "Mark set \(j + 1) done")
             }
         }

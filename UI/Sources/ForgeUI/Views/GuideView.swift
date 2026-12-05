@@ -61,7 +61,7 @@ private struct StepFigure: View {
     var body: some View {
         if let figure {
             Button { isEnlarged = true } label: { FigureView(figure: figure).frame(width: Self.side, height: Self.side) }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel("Show the movement larger")
                 .popover(isPresented: $isEnlarged) {
                     FigureView(figure: figure).frame(width: 260, height: 260).padding(Space.m)

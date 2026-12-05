@@ -41,7 +41,7 @@ struct ExercisePickerView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .listRowBackground(ThemeColor.card.view)
                 }
                 // The toolbar's New button is hidden while the search field is open, so creating is offered in the results too.

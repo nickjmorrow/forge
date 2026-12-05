@@ -40,7 +40,7 @@ public struct StartWorkoutView: View {
                             }
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .contextMenu {
                             Button("Edit", systemImage: "pencil") { editing = EditTarget(routine: r) }
                             Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateRoutine(id: r.id) }

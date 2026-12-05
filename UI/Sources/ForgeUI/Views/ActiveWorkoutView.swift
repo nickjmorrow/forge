@@ -283,8 +283,7 @@ private struct ExerciseCard: View, Equatable {
                     if !caption.isEmpty { Text(caption).textRole(.caption).foregroundStyle(ThemeColor.dim) }
                     if let aim { Label(aim, systemImage: "arrow.up.right").textRole(.columnHeader).foregroundStyle(ThemeColor.accent) }
                 }
-                .contentShape(Rectangle())
-                .onLongPressGesture { onReorder?() }
+                .longPressDims { onReorder?() }
                 Spacer(minLength: 4)
                 restChip
                 Menu {
@@ -452,7 +451,7 @@ private struct SetRow: View, Equatable {
                     .symbolEffect(.bounce, value: entry.completed)
                     .frame(width: Target.minimum, height: Target.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .accessibilityLabel(entry.completed ? "Set \(label) done" : "Mark set \(label) done")
             #if os(iOS)
             .sensoryFeedback(.success, trigger: entry.completed) { _, done in done }          // the app's heartbeat: a set ticked off

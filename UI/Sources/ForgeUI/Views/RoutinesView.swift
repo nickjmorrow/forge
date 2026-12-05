@@ -71,7 +71,7 @@ struct RoutinesView: View {
                     .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.raised.opacity(selection == r.id ? 1 : 0)))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .listRowInsets(EdgeInsets(top: 1, leading: 10, bottom: 1, trailing: 10))
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
@@ -366,7 +366,7 @@ private struct ExerciseRow: View {
                             HStack(spacing: Space.xs) {
                                 Text(model.name(for: id)).textRole(.callout).lineLimit(1)
                                 Button { removeAlternative(id) } label: { Image(systemName: "xmark").font(.caption2.weight(.bold)) }
-                                    .buttonStyle(.plain).foregroundStyle(ThemeColor.dim)
+                                    .buttonStyle(.pressable).foregroundStyle(ThemeColor.dim)
                                     .help("Remove this alternative")
                                     .accessibilityLabel("Remove \(model.name(for: id)) as an alternative")
                             }

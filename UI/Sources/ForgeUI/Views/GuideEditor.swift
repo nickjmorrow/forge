@@ -93,7 +93,7 @@ struct GuideEditor: View {
                         }
                         #if os(macOS)
                         Button { removeStep(s, i) } label: { Image(systemName: "minus.circle") }
-                            .buttonStyle(.plain).foregroundStyle(ThemeColor.dim).help("Delete Step").accessibilityLabel("Delete Step")
+                            .buttonStyle(.pressable).foregroundStyle(ThemeColor.dim).help("Delete Step").accessibilityLabel("Delete Step")
                         #endif
                     }
                 }

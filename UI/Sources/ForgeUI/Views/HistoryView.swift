@@ -141,13 +141,13 @@ private struct CalendarCard: View {
         VStack(spacing: Space.s) {
             HStack {
                 Button { onShift(-1) } label: { Image(systemName: "chevron.left").frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle()) }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.pressable)
                     .accessibilityLabel("Previous month")
                 Spacer()
                 Text(month.formatted(.dateTime.month(.wide).year())).textRole(.headline)
                 Spacer()
                 Button { onShift(1) } label: { Image(systemName: "chevron.right").frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle()) }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.pressable)
                     .accessibilityLabel("Next month")
             }
             LazyVGrid(columns: columns, spacing: Space.xs) {
@@ -180,7 +180,7 @@ private struct CalendarCard: View {
                 .overlay(Circle().stroke(selected ? AnyShapeStyle(ThemeColor.text) : AnyShapeStyle(ThemeColor.accent.opacity(today && count == 0 ? 0.6 : 0)), lineWidth: 2))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .disabled(count == 0)
         .accessibilityLabel(day.formatted(date: .abbreviated, time: .omitted) + (count > 0 ? ", \(count) \(count == 1 ? "workout" : "workouts")" : ""))
     }
