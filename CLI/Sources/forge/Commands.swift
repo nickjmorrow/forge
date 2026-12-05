@@ -99,7 +99,7 @@ struct RoutineView: Codable {
 }
 
 struct RoutineGroup: ParsableCommand {
-    static let configuration = CommandConfiguration(commandName: "routine", abstract: "Routines.",
+    static let configuration = CommandConfiguration(commandName: "routine", abstract: "Routines, shown as Workouts in the app: the lifting plans a workout starts from.",
                                                     subcommands: [List.self, Show.self, Put.self, Delete.self, Reorder.self, RemoveExercise.self])
 
     static func names(_ forge: Forge) throws -> [String: String] {
@@ -235,7 +235,7 @@ struct WorkoutView: Codable {
 // MARK: guides
 
 struct GuideGroup: ParsableCommand {
-    static let configuration = CommandConfiguration(commandName: "guide", abstract: "Guides: step lists to read through (mobility, stretching). Never started or logged.",
+    static let configuration = CommandConfiguration(commandName: "guide", abstract: "Guides, shown as Routines in the app: step lists to read through (mobility, flexibility, bodyweight and similar). Never started or logged.",
                                                     subcommands: [List.self, Show.self, Put.self, Delete.self, Reorder.self])
 
     struct List: ParsableCommand {

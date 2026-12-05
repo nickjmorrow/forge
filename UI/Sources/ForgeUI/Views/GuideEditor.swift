@@ -13,7 +13,7 @@ struct GuideEditor: View {
     var body: some View {
         container {
             Section {
-                field("Guide name", text: $draft.title).textRole(.headline)
+                field("Routine name", text: $draft.title).textRole(.headline)
                 field("Note, e.g. reps or hold time", text: Binding(get: { draft.notes ?? "" }, set: { draft.notes = $0 }), axis: .vertical)
             }.listRowBackground(ThemeColor.card.view)
             if GuideEdits.rows(draft).count > 2 {
@@ -156,7 +156,7 @@ extension View {
     /// Asked when Save would overwrite a change made elsewhere, or bring back a guide deleted elsewhere, while this draft was open.
     func guideSaveConflict(_ conflict: Binding<GuideEdits.SaveAction?>, saveAnyway: @escaping () -> Void, discard: @escaping () -> Void) -> some View {
         let deleted = conflict.wrappedValue == .deletedElsewhere
-        return confirmationDialog(deleted ? "This guide was deleted while you were editing" : "This guide was changed while you were editing",
+        return confirmationDialog(deleted ? "This routine was deleted while you were editing" : "This routine was changed while you were editing",
                                   isPresented: Binding(get: { conflict.wrappedValue != nil }, set: { if !$0 { conflict.wrappedValue = nil } }),
                                   titleVisibility: .visible) {
             Button(deleted ? "Save It Anyway" : "Replace With My Version", role: .destructive, action: saveAnyway)

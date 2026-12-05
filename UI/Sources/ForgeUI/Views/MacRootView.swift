@@ -16,6 +16,14 @@ public struct MacRootView: View {
     enum Section: String, CaseIterable, Identifiable {
         case dashboard = "Dashboard", routines = "Routines", guides = "Mobility & Flexibility", history = "History", exercises = "Exercises", settings = "Settings"
         var id: String { rawValue }
+        /// Shown in the sidebar. The raw values stay as they were because `@AppStorage("macSection")` saves them.
+        var title: String {
+            switch self {
+            case .routines: return "Workouts"
+            case .guides: return "Routines"
+            default: return rawValue
+            }
+        }
         var icon: String {
             switch self {
             case .dashboard: return "chart.bar.xaxis"
@@ -31,7 +39,7 @@ public struct MacRootView: View {
     public var body: some View {
         NavigationSplitView {
             List(Section.allCases, selection: Binding<Section?>(get: { section }, set: { if let s = $0 { open(s) } })) { s in
-                Label(s.rawValue, systemImage: s.icon).tag(s)
+                Label(s.title, systemImage: s.icon).tag(s)
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 190)
             .scrollContentBackground(.hidden)
@@ -52,7 +60,7 @@ public struct MacRootView: View {
                             titleVisibility: .visible) {
             Button("Discard Changes", role: .destructive) { if let s = pendingSection { section = s } }
             Button("Keep Editing", role: .cancel) {}
-        } message: { Text(guideHasUnsavedEdits ? "This guide has edits that haven't been saved." : "This routine has edits that haven't been saved.") }
+        } message: { Text(guideHasUnsavedEdits ? "This routine has edits that haven't been saved." : "This workout has edits that haven't been saved.") }
     }
 
     private func open(_ s: Section) {

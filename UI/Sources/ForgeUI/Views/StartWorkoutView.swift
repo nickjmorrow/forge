@@ -19,14 +19,14 @@ public struct StartWorkoutView: View {
                     Section {
                         VStack(alignment: .leading, spacing: Space.m) {
                             Label("Welcome to Forge", systemImage: "flame.fill").textRole(.headline).foregroundStyle(ThemeColor.accent)
-                            Text("Bring your history over from Hevy (Settings → Hevy), or start with a set of common exercises and build your own routines.")
+                            Text("Bring your history over from Hevy (Settings → Hevy), or start with a set of common exercises and build your own workouts.")
                                 .textRole(.secondary).foregroundStyle(ThemeColor.dim)
                             Button("Add starter exercises") { model.addStarterLibrary() }.buttonStyle(.secondary(fills: false))
                         }
                         .padding(.vertical, Space.xs)
                     }.listRowBackground(ThemeColor.card.view)
                 }
-                Section("Routines") {
+                Section("Workouts") {
                     ForEach(model.routines) { r in
                         Button { model.startWorkout(routine: r) } label: {
                             HStack(spacing: Space.m) {
@@ -56,7 +56,7 @@ public struct StartWorkoutView: View {
                         ids.move(fromOffsets: source, toOffset: destination)
                         model.reorderRoutines(ids)
                     }
-                    Button { editing = EditTarget(routine: nil) } label: { Label("New Routine", systemImage: "plus") }
+                    Button { editing = EditTarget(routine: nil) } label: { Label("New Workout", systemImage: "plus") }
                 }.listRowBackground(ThemeColor.card.view)
                 GuidesHomeSection()
                 if !model.workouts.isEmpty {
@@ -75,9 +75,9 @@ public struct StartWorkoutView: View {
                 #endif
             }
             .sheet(item: $editing) { RoutineEditorView(routine: $0.routine) }
-            .confirmationDialog("Delete \(deleting?.title ?? "routine")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            .confirmationDialog("Delete \(deleting?.title ?? "workout")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                 titleVisibility: .visible) {
-                Button("Delete Routine", role: .destructive) { if let r = deleting { model.deleteRoutine(id: r.id) } }
+                Button("Delete Workout", role: .destructive) { if let r = deleting { model.deleteRoutine(id: r.id) } }
                 Button("Cancel", role: .cancel) {}
             } message: { Text("Past workouts from it are kept.") }
         }

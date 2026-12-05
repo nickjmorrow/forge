@@ -23,24 +23,24 @@ struct RoutinesView: View {
                 detail.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(ThemeColor.background)
-            .navigationTitle("Routines")
+            .navigationTitle("Workouts")
             .toolbar {
-                ToolbarItem(placement: .primaryAction) { Button("New Routine", systemImage: "plus") { leave(.new) }.help("New Routine") }
+                ToolbarItem(placement: .primaryAction) { Button("New Workout", systemImage: "plus") { leave(.new) }.help("New Workout") }
             }
             .onAppear { if selection == nil { selection = model.routines.first?.id } }
             .onChange(of: model.routines.map(\.id)) { _, ids in
                 if let s = selection, !ids.contains(s) { selection = ids.first }
             }
-            .confirmationDialog("Delete \(deleting?.title ?? "routine")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            .confirmationDialog("Delete \(deleting?.title ?? "workout")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                 titleVisibility: .visible) {
-                Button("Delete Routine", role: .destructive) { if let r = deleting { model.deleteRoutine(id: r.id) } }
+                Button("Delete Workout", role: .destructive) { if let r = deleting { model.deleteRoutine(id: r.id) } }
                 Button("Cancel", role: .cancel) {}
             } message: { Text("Past workouts from it are kept.") }
             .confirmationDialog("Discard your changes?", isPresented: Binding(get: { pendingLeave != nil }, set: { if !$0 { pendingLeave = nil } }),
                                 titleVisibility: .visible) {
                 Button("Discard Changes", role: .destructive) { if let l = pendingLeave { go(l) } }
                 Button("Keep Editing", role: .cancel) {}
-            } message: { Text("This routine has edits that haven't been saved.") }
+            } message: { Text("This workout has edits that haven't been saved.") }
         }
     }
 
@@ -98,18 +98,18 @@ struct RoutinesView: View {
             RoutineDetail(routine: routine, startsEditing: created == routine.id, hasUnsavedEdits: $hasUnsavedEdits, onDelete: { deleting = routine })
                 .id(routine.id)
         } else if model.routines.isEmpty {
-            EmptyState("No routines yet", systemImage: "list.bullet.rectangle",
-                       message: model.exercises.isEmpty ? "Add the starter exercises, then build a routine from them." : "A routine is the plan your phone starts a workout from.") {
+            EmptyState("No workouts yet", systemImage: "list.bullet.rectangle",
+                       message: model.exercises.isEmpty ? "Add the starter exercises, then build a workout from them." : "A workout is the lifting plan your phone starts a session from.") {
                 if model.exercises.isEmpty { Button("Add Starter Exercises") { model.addStarterLibrary() } }
-                Button("New Routine") { leave(.new) }.buttonStyle(.primary(compact: true))
+                Button("New Workout") { leave(.new) }.buttonStyle(.primary(compact: true))
             }
         } else {
-            EmptyState("Select a routine", systemImage: "list.bullet.rectangle")
+            EmptyState("Select a workout", systemImage: "list.bullet.rectangle")
         }
     }
 
     private func newRoutine() {
-        let routine = Routine(title: "New Routine", position: model.routines.count)
+        let routine = Routine(title: "New Workout", position: model.routines.count)
         model.saveRoutine(routine)
         created = routine.id
         selection = routine.id
@@ -201,7 +201,7 @@ private struct RoutineDetail: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             if editing {
-                TextField("Routine name", text: $draft.title)
+                TextField("Workout name", text: $draft.title)
                     .textRole(.display)
                     .textFieldStyle(.plain)
                     .focused($titleFocused)
@@ -223,7 +223,7 @@ private struct RoutineDetail: View {
                     Menu {
                         Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateRoutine(id: routine.id) }
                         Divider()
-                        Button("Delete Routine", systemImage: "trash", role: .destructive, action: onDelete)
+                        Button("Delete Workout", systemImage: "trash", role: .destructive, action: onDelete)
                     } label: { Image(systemName: "ellipsis.circle") }
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)

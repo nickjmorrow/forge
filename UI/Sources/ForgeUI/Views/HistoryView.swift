@@ -59,7 +59,7 @@ public struct HistoryView: View {
                             }
                             .contextMenu {
                                 Button("Edit", systemImage: "pencil") { editing = w }
-                                Button("Save as Routine", systemImage: "list.bullet.rectangle") { madeRoutine = model.saveWorkoutAsRoutine(id: w.id)?.title }
+                                Button("Save as Workout", systemImage: "list.bullet.rectangle") { madeRoutine = model.saveWorkoutAsRoutine(id: w.id)?.title }
                                 Button("Delete", systemImage: "trash", role: .destructive) { deleting = w }
                             }
                     }
@@ -113,9 +113,9 @@ public struct HistoryView: View {
                 Button("Delete Workout", role: .destructive) { if let w = deleting { model.deleteWorkout(id: w.id) } }
                 Button("Keep It", role: .cancel) {}
             } message: { Text("\(deleting?.title ?? "It") and its sets are removed. You can undo this from Settings → Changes.") }
-            .alert("Routine saved", isPresented: Binding(get: { madeRoutine != nil }, set: { if !$0 { madeRoutine = nil } })) {
+            .alert("Workout saved", isPresented: Binding(get: { madeRoutine != nil }, set: { if !$0 { madeRoutine = nil } })) {
                 Button("OK") {}
-            } message: { Text("\(madeRoutine ?? "") is now in your routines.") }
+            } message: { Text("\(madeRoutine ?? "") is now in your workouts.") }
         }
     }
 }
@@ -252,15 +252,15 @@ struct WorkoutDetailView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Edit", systemImage: "pencil") { editing = true }
-                    Button("Save as Routine", systemImage: "list.bullet.rectangle") { madeRoutine = model.saveWorkoutAsRoutine(id: workout.id)?.title }
+                    Button("Save as Workout", systemImage: "list.bullet.rectangle") { madeRoutine = model.saveWorkoutAsRoutine(id: workout.id)?.title }
                     Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 } label: { Image(systemName: "ellipsis.circle") }
             }
         }
         .sheet(isPresented: $editing) { WorkoutEditorView(workout: workout).sharedTheme(.forge) }
-        .alert("Routine saved", isPresented: Binding(get: { madeRoutine != nil }, set: { if !$0 { madeRoutine = nil } })) {
+        .alert("Workout saved", isPresented: Binding(get: { madeRoutine != nil }, set: { if !$0 { madeRoutine = nil } })) {
             Button("OK") {}
-        } message: { Text("\(madeRoutine ?? "") is now in your routines.") }
+        } message: { Text("\(madeRoutine ?? "") is now in your workouts.") }
         .confirmationDialog("Delete this workout?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete Workout", role: .destructive) { model.deleteWorkout(id: workout.id); dismiss() }
             Button("Cancel", role: .cancel) {}

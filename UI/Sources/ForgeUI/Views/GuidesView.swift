@@ -26,22 +26,22 @@ struct GuidesView: View {
                 detail.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(ThemeColor.background)
-            .navigationTitle("Mobility & Flexibility")
+            .navigationTitle("Routines")
             .onAppear { if selection == nil { selection = model.guides.first?.id } }
             .onChange(of: model.guides) { old, new in
                 guard let s = selection, !new.contains(where: { $0.id == s }) else { orphan = nil; return }
                 if hasUnsavedEdits, let was = old.first(where: { $0.id == s }) ?? orphan { orphan = was } else { orphan = nil; selection = new.first?.id }
             }
-            .confirmationDialog("Delete \(deleting?.title ?? "guide")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            .confirmationDialog("Delete \(deleting?.title ?? "routine")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                 titleVisibility: .visible) {
-                Button("Delete Guide", role: .destructive) { if let g = deleting { model.deleteGuide(id: g.id) } }
+                Button("Delete Routine", role: .destructive) { if let g = deleting { model.deleteGuide(id: g.id) } }
                 Button("Cancel", role: .cancel) {}
             }
             .confirmationDialog("Discard your changes?", isPresented: Binding(get: { pendingLeave != nil }, set: { if !$0 { pendingLeave = nil } }),
                                 titleVisibility: .visible) {
                 Button("Discard Changes", role: .destructive) { if let l = pendingLeave { go(l) } }
                 Button("Keep Editing", role: .cancel) {}
-            } message: { Text("This guide has edits that haven't been saved.") }
+            } message: { Text("This routine has edits that haven't been saved.") }
         }
     }
 
@@ -56,7 +56,7 @@ struct GuidesView: View {
         case .select(let id): orphan = nil; selection = id
         case .new:
             orphan = nil
-            let guide = Guide(title: "New Guide", position: model.guides.count, sections: [GuideSection()])
+            let guide = Guide(title: "New Routine", position: model.guides.count, sections: [GuideSection()])
             if model.saveGuide(guide) { created = guide.id; selection = guide.id }
         }
     }
@@ -106,11 +106,11 @@ struct GuidesView: View {
                 .id(guide.id)
                 .onAppear { if created == guide.id { created = nil } }
         } else {
-            EmptyState(model.guides.isEmpty ? "No guides yet" : "Select a guide", systemImage: "book",
-                       message: model.guides.isEmpty ? "A guide is a list of steps to read through, like a mobility or stretching sequence." : nil) {
-                if model.guides.isEmpty { Button("New Guide") { leave(.new) }.buttonStyle(.primary(compact: true)) }
+            EmptyState(model.guides.isEmpty ? "No routines yet" : "Select a routine", systemImage: "book",
+                       message: model.guides.isEmpty ? "A routine here is a list of steps to read through, like a mobility, flexibility or bodyweight sequence." : nil) {
+                if model.guides.isEmpty { Button("New Routine") { leave(.new) }.buttonStyle(.primary(compact: true)) }
             }
-            .toolbar { ToolbarItem(placement: .primaryAction) { Button("New Guide", systemImage: "plus") { leave(.new) }.help("New Guide") } }
+            .toolbar { ToolbarItem(placement: .primaryAction) { Button("New Routine", systemImage: "plus") { leave(.new) }.help("New Routine") } }
         }
     }
 }
@@ -170,9 +170,9 @@ private struct GuideDetail: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if dirty { confirmDiscard = true } else { stopEditing() } } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save(force: false) }.disabled(!GuideEdits.canSave(draft)) }
             } else {
-                ToolbarItem(placement: .primaryAction) { Button("Delete", systemImage: "trash", action: onDelete).help("Delete Guide") }
+                ToolbarItem(placement: .primaryAction) { Button("Delete", systemImage: "trash", action: onDelete).help("Delete Routine") }
                 ToolbarItem(placement: .primaryAction) { Button("Edit") { draft = guide; baseline = guide; editing = true } }
-                ToolbarItem(placement: .primaryAction) { Button("New Guide", systemImage: "plus", action: onNew).help("New Guide") }
+                ToolbarItem(placement: .primaryAction) { Button("New Routine", systemImage: "plus", action: onNew).help("New Routine") }
             }
         }
         .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {

@@ -99,8 +99,9 @@ public struct SettingsView: View {
                         do { exportDocument = ForgeExportDocument(data: try model.exportData()); exporting = true } catch { model.lastError = "Export failed: \(error)" }
                     }
                     LabeledContent("Exercises", value: "\(model.exercises.count)")
-                    LabeledContent("Routines", value: "\(model.routines.count)")
-                    LabeledContent("Workouts", value: "\(model.workouts.count)")
+                    LabeledContent("Workouts", value: "\(model.routines.count)")
+                    LabeledContent("Routines", value: "\(model.guides.count)")
+                    LabeledContent("Logged workouts", value: "\(model.workouts.count)")
                 }.listRowBackground(ThemeColor.card.view)
                 if let error = model.lastError {
                     Section("Last error") { Text(error).textRole(.footnote); Button("Clear") { model.lastError = nil } }.listRowBackground(ThemeColor.card.view)

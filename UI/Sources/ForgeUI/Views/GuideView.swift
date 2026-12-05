@@ -133,10 +133,10 @@ struct GuideView: View {
             } else if let guide = current {
                 ScrollView { GuideContent(guide: guide).padding(Space.l) }.background(ThemeColor.background)
             } else {
-                EmptyState("This guide was deleted", systemImage: "trash").background(ThemeColor.background)
+                EmptyState("This routine was deleted", systemImage: "trash").background(ThemeColor.background)
             }
         }
-        .navigationTitle(draft != nil ? (id == nil ? "New Guide" : "Edit Guide") : (current?.title ?? ""))
+        .navigationTitle(draft != nil ? (id == nil ? "New Routine" : "Edit Routine") : (current?.title ?? ""))
         .inlineTitle()
         .navigationBarBackButtonHidden(draft != nil)
         .interactiveDismissDisabled(hasChanges)
@@ -197,7 +197,7 @@ struct GuideListSheet: View {
             }
             .listSurface()
             .guideDestinations()
-            .navigationTitle("Mobility & Flexibility")
+            .navigationTitle("Routines")
             .inlineTitle()
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
@@ -205,7 +205,7 @@ struct GuideListSheet: View {
     }
 }
 
-/// The "Mobility & Flexibility" rows on the Workout tab's home: open one to read it, or edit, duplicate, delete and reorder.
+/// The "Routines" rows on the Workout tab's home: open one to read it, or edit, duplicate, delete and reorder.
 struct GuidesHomeSection: View {
     @Environment(AppModel.self) private var model
     @State private var editing: EditTarget?
@@ -214,7 +214,7 @@ struct GuidesHomeSection: View {
     private struct EditTarget: Identifiable { let guide: Guide?; var id: String { guide?.id ?? "new" } }
 
     var body: some View {
-        Section("Mobility & Flexibility") {
+        Section("Routines") {
             ForEach(model.guides) { guide in
                 NavigationLink(value: GuideRoute(id: guide.id, editable: true)) { GuideRow(guide: guide) }
                     .contextMenu {
@@ -232,13 +232,13 @@ struct GuidesHomeSection: View {
                 ids.move(fromOffsets: source, toOffset: destination)
                 model.reorderGuides(ids)
             }
-            Button { editing = EditTarget(guide: nil) } label: { Label("New Guide", systemImage: "plus") }
+            Button { editing = EditTarget(guide: nil) } label: { Label("New Routine", systemImage: "plus") }
                 .sheet(item: $editing) { target in
                     NavigationStack { GuideView(guide: target.guide, startsEditing: true) }.sharedTheme(.forge)
                 }
-                .confirmationDialog("Delete \(deleting?.title ?? "guide")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                .confirmationDialog("Delete \(deleting?.title ?? "routine")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                     titleVisibility: .visible) {
-                    Button("Delete Guide", role: .destructive) { if let g = deleting { model.deleteGuide(id: g.id) } }
+                    Button("Delete Routine", role: .destructive) { if let g = deleting { model.deleteGuide(id: g.id) } }
                     Button("Cancel", role: .cancel) {}
                 }
         }

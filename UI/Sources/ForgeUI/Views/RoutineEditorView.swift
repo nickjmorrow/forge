@@ -18,7 +18,7 @@ struct RoutineEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextField("Routine name", text: $draft.title) }.listRowBackground(ThemeColor.card.view)
+                Section { TextField("Workout name", text: $draft.title) }.listRowBackground(ThemeColor.card.view)
                 BlocksEditor(blocks: $draft.exercises, reordering: $reordering)
             }
             .formStyle(.grouped)
@@ -27,7 +27,7 @@ struct RoutineEditorView: View {
             .environment(\.editMode, .constant(reordering ? .active : .inactive))     // shows the drag handles
             #endif
             .animate(value: reordering)
-            .navigationTitle(isNew ? "New Routine" : "Edit Routine")
+            .navigationTitle(isNew ? "New Workout" : "Edit Workout")
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

@@ -41,7 +41,7 @@ public struct ActiveWorkoutView: View {
                 }
                 if !model.guides.isEmpty, !reordering {
                     ToolbarItem(placement: .primaryAction) {
-                        Button { showGuides = true } label: { Label("Mobility & Flexibility", systemImage: "book") }
+                        Button { showGuides = true } label: { Label("Routines", systemImage: "book") }
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
