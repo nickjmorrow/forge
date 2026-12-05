@@ -49,7 +49,7 @@ struct ExerciseEditorView: View {
               }.listRowBackground(ThemeColor.card.view)
             }
             .formStyle(.grouped)
-            .themedList()
+            .listSurface()
             .navigationTitle(original == nil ? "New Exercise" : "Edit Exercise")
             .inlineTitle()
             .toolbar {
@@ -62,6 +62,7 @@ struct ExerciseEditorView: View {
         #if os(macOS)
         .frame(minWidth: 380, minHeight: 320)
         #endif
+        .sharedTheme(.forge)   // a sheet root
     }
 
     private func save() {

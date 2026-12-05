@@ -36,7 +36,7 @@ struct WorkoutEditorView: View {
                 BlocksEditor(blocks: $draft.exercises, showsRest: false, showsCompletion: true)
             }
             .formStyle(.grouped)
-            .themedList()
+            .listSurface()
             .navigationTitle(isNew ? "Log Workout" : "Edit Workout")
             .inlineTitle()
             .toolbar {

@@ -69,8 +69,7 @@ private struct WeekBarChart: View {
             .frame(height: 88)
             .accessibilityChartDescriptor(self)
         }
-        .padding(Space.l)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(ThemeColor.card))
+        .cardSurface()
     }
 
     private var header: some View {
@@ -88,7 +87,7 @@ private struct WeekBarChart: View {
                 Text("\(totals.count - 1)-wk avg \(format(average))").textRole(.caption).foregroundStyle(ThemeColor.dim)
             }
         }
-        .animation(.snappyUI, value: amount)
+        .animate(value: amount)
     }
 }
 

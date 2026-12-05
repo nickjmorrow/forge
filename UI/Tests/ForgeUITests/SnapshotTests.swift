@@ -1,5 +1,6 @@
 import ForgeCore
 import Foundation
+import SharedUI
 import SwiftUI
 import Testing
 @testable import ForgeUI
@@ -29,7 +30,7 @@ import Testing
             .environment(model)
             .frame(width: 900, height: 900)
             .environment(\.colorScheme, .dark)     // ImageRenderer doesn't carry the window's preferred scheme
-            .forgeTheme()
+            .sharedTheme(.forge)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 1
         let image = try #require(renderer.cgImage)
@@ -84,17 +85,17 @@ import Testing
             let view = VStack(alignment: .leading, spacing: 6) {
                 ForEach(rows, id: \.self) { name in
                     HStack(spacing: 6) {
-                        Text(name).font(.caption).foregroundStyle(Theme.text).frame(width: 110, alignment: .leading)
+                        Text(name).font(.caption).foregroundStyle(ThemeColor.text).frame(width: 110, alignment: .leading)
                         ForEach(0..<4, id: \.self) { i in FigureView(figure: library[name]!, phase: Double(i) / 4).frame(width: 130, height: 130) }
                     }
                 }
-            }.padding(8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Theme.background)
+            }.padding(8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(ThemeColor.background)
             try png(view, width: 670, height: CGFloat(rows.count) * 136 + 16, name: "figures-\(sheet).png")
         }
     }
 
     private func png<V: View>(_ view: V, width: CGFloat, height: CGFloat, name: String) throws {
-        let renderer = ImageRenderer(content: view.frame(width: width, height: height).environment(\.colorScheme, .dark).forgeTheme())
+        let renderer = ImageRenderer(content: view.frame(width: width, height: height).environment(\.colorScheme, .dark).sharedTheme(.forge))
         renderer.scale = 1
         let image = try #require(renderer.cgImage)
         #expect(image.width == Int(width))

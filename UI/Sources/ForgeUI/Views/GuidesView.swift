@@ -106,12 +106,9 @@ struct GuidesView: View {
                 .id(guide.id)
                 .onAppear { if created == guide.id { created = nil } }
         } else {
-            ContentUnavailableView {
-                Label(model.guides.isEmpty ? "No guides yet" : "Select a guide", systemImage: "book")
-            } description: {
-                if model.guides.isEmpty { Text("A guide is a list of steps to read through, like a mobility or stretching sequence.") }
-            } actions: {
-                if model.guides.isEmpty { Button("New Guide") { leave(.new) }.buttonStyle(AccentButtonStyle(compact: true)) }
+            EmptyState(model.guides.isEmpty ? "No guides yet" : "Select a guide", systemImage: "book",
+                       message: model.guides.isEmpty ? "A guide is a list of steps to read through, like a mobility or stretching sequence." : nil) {
+                if model.guides.isEmpty { Button("New Guide") { leave(.new) }.buttonStyle(.primary(compact: true)) }
             }
             .toolbar { ToolbarItem(placement: .primaryAction) { Button("New Guide", systemImage: "plus") { leave(.new) }.help("New Guide") } }
         }

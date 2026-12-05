@@ -21,7 +21,7 @@ public struct StartWorkoutView: View {
                             Label("Welcome to Forge", systemImage: "flame.fill").textRole(.headline).foregroundStyle(ThemeColor.accent)
                             Text("Bring your history over from Hevy (Settings → Hevy), or start with a set of common exercises and build your own routines.")
                                 .textRole(.secondary).foregroundStyle(ThemeColor.dim)
-                            Button("Add starter exercises") { model.addStarterLibrary() }.buttonStyle(QuietButtonStyle(fills: false))
+                            Button("Add starter exercises") { model.addStarterLibrary() }.buttonStyle(.secondary(fills: false))
                         }
                         .padding(.vertical, Space.xs)
                     }.listRowBackground(ThemeColor.card.view)
@@ -66,7 +66,7 @@ public struct StartWorkoutView: View {
                     }.listRowBackground(Color.clear)
                 }
             }
-            .themedList()
+            .listSurface()
             .guideDestinations()
             .navigationTitle("Workout")
             .toolbar {

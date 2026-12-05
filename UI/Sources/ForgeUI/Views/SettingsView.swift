@@ -107,7 +107,7 @@ public struct SettingsView: View {
                 }
             }
             .formStyle(.grouped)
-            .themedList()
+            .listSurface()
             .navigationTitle("Settings")
             .fileExporter(isPresented: $exporting, document: exportDocument, contentType: .json, defaultFilename: "forge-export") { _ in }
         }

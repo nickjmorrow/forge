@@ -25,11 +25,11 @@ struct GuideEditor: View {
             }
             if reordering { reorderList } else { sections }
         }
-        .themedList()
+        .listSurface()
         #if os(iOS)
         .environment(\.editMode, .constant(reordering ? .active : .inactive))     // shows the drag handles
         #endif
-        .motion(value: reordering)
+        .animate(value: reordering)
         .confirmationDialog("Delete this section and its steps?", isPresented: Binding(get: { deletingSection != nil }, set: { if !$0 { deletingSection = nil } }),
                             titleVisibility: .visible) {
             Button("Delete Section", role: .destructive) { if let s = deletingSection { removeSection(s) } }

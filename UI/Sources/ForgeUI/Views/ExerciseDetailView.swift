@@ -59,7 +59,7 @@ struct ExerciseDetailView: View {
                         }
                     }.listRowBackground(ThemeColor.card.view)
                 }
-                .themedList()
+                .listSurface()
             .navigationTitle(exercise.name)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
@@ -89,7 +89,7 @@ struct ExerciseDetailView: View {
                     Button("Cancel", role: .cancel) {}
                 } message: { Text(error ?? "") }
             } else {
-                ContentUnavailableView("Exercise not found", systemImage: "questionmark.circle")
+                EmptyState("Exercise not found", systemImage: "questionmark.circle")
             }
         }
         .task(id: model.workouts.count) { load() }

@@ -1,3 +1,4 @@
+import SharedUI
 import SwiftUI
 
 /// The iPhone app: three tabs; the Workout tab turns into the live workout while one is in progress.
@@ -15,7 +16,7 @@ public struct PhoneRootView: View {
             Tab("History", systemImage: "clock") { HistoryView() }
             Tab("Settings", systemImage: "gearshape") { SettingsView() }
         }
-        .forgeTheme()
-        .sheet(item: $model.lastSummary) { FinishSummaryView(summary: $0).forgeTheme() }
+        .sharedTheme(.forge)
+        .sheet(item: $model.lastSummary) { FinishSummaryView(summary: $0).sharedTheme(.forge) }
     }
 }

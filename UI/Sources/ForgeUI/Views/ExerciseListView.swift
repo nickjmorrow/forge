@@ -22,7 +22,7 @@ public struct ExerciseListView: View {
                         VStack(alignment: .leading, spacing: Space.xxs) {
                             HStack {
                                 Text(e.name)
-                                if e.isCustom { Text("custom").font(.caption2).padding(.horizontal, Space.xs).background(Capsule().fill(ThemeColor.field)) }
+                                if e.isCustom { Chip("custom") }
                             }
                             Text([e.primaryMuscle.map(Muscles.title), e.equipment.map(Muscles.title)].compactMap { $0 }.joined(separator: " · "))
                                 .textRole(.caption).foregroundStyle(ThemeColor.dim)
@@ -31,12 +31,12 @@ public struct ExerciseListView: View {
                     .listRowBackground(ThemeColor.card.view)
                 }
                 if results.isEmpty {
-                    ContentUnavailableView(model.exercises.isEmpty ? "No exercises yet" : "No matches", systemImage: "dumbbell",
-                                           description: Text(model.exercises.isEmpty ? "Add a starter set in Settings, import from Hevy, or create your own." : "Try another search."))
+                    EmptyState(model.exercises.isEmpty ? "No exercises yet" : "No matches", systemImage: "dumbbell",
+                               message: model.exercises.isEmpty ? "Add a starter set in Settings, import from Hevy, or create your own." : "Try another search.")
                 }
             }
             .searchable(text: $search)
-            .themedList()
+            .listSurface()
             .navigationTitle("Exercises")
             .navigationDestination(for: String.self) { ExerciseDetailView(exerciseID: $0) }
             .toolbar {

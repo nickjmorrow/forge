@@ -81,7 +81,7 @@ public struct HistoryView: View {
         #if os(macOS)
         HStack(alignment: .top, spacing: 0) {
             calendarCard.frame(width: 380).padding(.leading, Space.xl).padding(.top, Space.m)
-            List { workoutRows }.themedList()
+            List { workoutRows }.listSurface()
         }
         .background(ThemeColor.background)
         #else
@@ -91,7 +91,7 @@ public struct HistoryView: View {
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
             workoutRows
         }
-        .themedList()
+        .listSurface()
         #endif
     }
 
@@ -106,9 +106,9 @@ public struct HistoryView: View {
                 ToolbarItem(placement: .primaryAction) { Button("Log a past workout", systemImage: "plus") { logging = true } }
             }
             .sheet(isPresented: $logging) {
-                WorkoutEditorView(workout: Workout(title: "Workout", startedAt: Int64(Date().timeIntervalSince1970 * 1000)), isNew: true).forgeTheme()
+                WorkoutEditorView(workout: Workout(title: "Workout", startedAt: Int64(Date().timeIntervalSince1970 * 1000)), isNew: true).sharedTheme(.forge)
             }
-            .sheet(item: $editing) { WorkoutEditorView(workout: $0).forgeTheme() }
+            .sheet(item: $editing) { WorkoutEditorView(workout: $0).sharedTheme(.forge) }
             .confirmationDialog("Delete this workout?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
                 Button("Delete Workout", role: .destructive) { if let w = deleting { model.deleteWorkout(id: w.id) } }
                 Button("Keep It", role: .cancel) {}
@@ -194,7 +194,7 @@ struct WorkoutRow: View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text(workout.title).textRole(.headline)
             Text([Format.date(workout.startedAt).formatted(date: .abbreviated, time: .shortened),
-                  WorkoutMath.seconds(workout).map(Format.duration(seconds:)),
+                  WorkoutMath.seconds(workout).map(DisplayFormat.duration(seconds:)),
                   Format.volume(kg: WorkoutMath.volumeKg(workout), unit: model.unit),
                   workout.isOffDay ? "Off day" : nil].compactMap { $0 }.joined(separator: " · "))
                 .textRole(.caption).foregroundStyle(ThemeColor.dim)
@@ -215,7 +215,7 @@ struct WorkoutDetailView: View {
     var body: some View {
         List {
             Section {
-                StatLine(parts: [WorkoutMath.seconds(workout).map(Format.duration(seconds:)),
+                StatLine(parts: [WorkoutMath.seconds(workout).map(DisplayFormat.duration(seconds:)),
                                  Format.volume(kg: WorkoutMath.volumeKg(workout), unit: model.unit),
                                  "\(workout.exercises.flatMap(\.sets).count) sets", workout.isOffDay ? "Off day" : nil].compactMap { $0 })
                     .listRowBackground(Color.clear)
@@ -223,7 +223,7 @@ struct WorkoutDetailView: View {
             }
             if let r = model.recovery(for: workout) {
                 Section("Recovery that morning") {
-                    if let sleep = r.sleepSeconds { LabeledContent("Sleep", value: Format.duration(seconds: sleep)) }
+                    if let sleep = r.sleepSeconds { LabeledContent("Sleep", value: DisplayFormat.duration(seconds: sleep)) }
                     if let score = r.sleepScore { LabeledContent("Sleep score", value: Units.trimmed(score, places: 0)) }
                     if let hrv = r.hrvMs { LabeledContent("HRV", value: Units.trimmed(hrv, places: 0) + " ms") }
                     if let hr = r.restingHR { LabeledContent("Resting heart rate", value: Units.trimmed(hr, places: 0) + " bpm") }
@@ -245,7 +245,7 @@ struct WorkoutDetailView: View {
                 }.listRowBackground(ThemeColor.card.view)
             }
         }
-        .themedList()
+        .listSurface()
             .navigationTitle(workout.title)
         .inlineTitle()
         .toolbar {
@@ -257,7 +257,7 @@ struct WorkoutDetailView: View {
                 } label: { Image(systemName: "ellipsis.circle") }
             }
         }
-        .sheet(isPresented: $editing) { WorkoutEditorView(workout: workout).forgeTheme() }
+        .sheet(isPresented: $editing) { WorkoutEditorView(workout: workout).sharedTheme(.forge) }
         .alert("Routine saved", isPresented: Binding(get: { madeRoutine != nil }, set: { if !$0 { madeRoutine = nil } })) {
             Button("OK") {}
         } message: { Text("\(madeRoutine ?? "") is now in your routines.") }

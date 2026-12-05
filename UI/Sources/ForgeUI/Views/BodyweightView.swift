@@ -48,10 +48,10 @@ struct BodyweightView: View {
                 if model.bodyweights.isEmpty { Text("No entries yet. Add one with +.").foregroundStyle(ThemeColor.dim) }
             }.listRowBackground(ThemeColor.card.view)
         }
-        .themedList()
+        .listSurface()
         .navigationTitle("Bodyweight")
         .toolbar { ToolbarItem(placement: .primaryAction) { Button("Add entry", systemImage: "plus") { adding = true } } }
-        .sheet(isPresented: $adding) { AddBodyweightSheet().forgeTheme() }
+        .sheet(isPresented: $adding) { AddBodyweightSheet().sharedTheme(.forge) }
     }
 }
 
@@ -75,7 +75,7 @@ private struct AddBodyweightSheet: View {
                     }
                 }.listRowBackground(ThemeColor.card.view)
             }
-            .themedList()
+            .listSurface()
             .navigationTitle("Add Bodyweight")
             .inlineTitle()
             .toolbar {

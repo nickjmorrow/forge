@@ -19,7 +19,7 @@ struct GuideContent: View {
             ForEach(Array(guide.sections.enumerated()), id: \.offset) { _, section in
                 VStack(alignment: .leading, spacing: Space.s) {
                     if !section.title.isEmpty {
-                        Text(section.title.uppercased()).textRole(.columnHeader).foregroundStyle(ThemeColor.dim)
+                        SectionLabel(section.title)
                             .padding(.horizontal, Space.xs)
                             .accessibilityAddTraits(.isHeader)
                     }
@@ -66,6 +66,7 @@ private struct StepFigure: View {
                 .popover(isPresented: $isEnlarged) {
                     FigureView(figure: figure).frame(width: 260, height: 260).padding(Space.m)
                         .background(ThemeColor.bar)
+                        .sharedTheme(.forge)
                         .presentationCompactAdaptation(.popover)
                 }
         } else {
@@ -132,7 +133,7 @@ struct GuideView: View {
             } else if let guide = current {
                 ScrollView { GuideContent(guide: guide).padding(Space.l) }.background(ThemeColor.background)
             } else {
-                ContentUnavailableView("This guide was deleted", systemImage: "trash").background(ThemeColor.background)
+                EmptyState("This guide was deleted", systemImage: "trash").background(ThemeColor.background)
             }
         }
         .navigationTitle(draft != nil ? (id == nil ? "New Guide" : "Edit Guide") : (current?.title ?? ""))
@@ -194,13 +195,13 @@ struct GuideListSheet: View {
                 }
                 .listRowBackground(ThemeColor.card.view)
             }
-            .themedList()
+            .listSurface()
             .guideDestinations()
             .navigationTitle("Mobility & Flexibility")
             .inlineTitle()
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
-        .forgeTheme()
+        .sharedTheme(.forge)
     }
 }
 
@@ -233,7 +234,7 @@ struct GuidesHomeSection: View {
             }
             Button { editing = EditTarget(guide: nil) } label: { Label("New Guide", systemImage: "plus") }
                 .sheet(item: $editing) { target in
-                    NavigationStack { GuideView(guide: target.guide, startsEditing: true) }.forgeTheme()
+                    NavigationStack { GuideView(guide: target.guide, startsEditing: true) }.sharedTheme(.forge)
                 }
                 .confirmationDialog("Delete \(deleting?.title ?? "guide")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                     titleVisibility: .visible) {

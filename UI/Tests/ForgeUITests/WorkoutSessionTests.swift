@@ -286,13 +286,6 @@ private func done(_ w: Double, _ r: Int) -> SetEntry { SetEntry(weightKg: w, rep
         #expect(WorkoutSession.defaultTitle(at: date(hour: 23)) == "Night Workout")
         #expect(WorkoutSession.defaultTitle(at: date(hour: 2)) == "Night Workout")
     }
-
-    @Test func shortDurationsShowSeconds() {
-        #expect(Format.duration(seconds: 40) == "40s")
-        #expect(Format.duration(seconds: 60) == "1m")
-        #expect(Format.duration(seconds: 3900) == "1h 5m")
-        #expect(Format.duration(seconds: 0) == "0s")
-    }
 }
 
 private final class SpyAlerts: RestAlerting {

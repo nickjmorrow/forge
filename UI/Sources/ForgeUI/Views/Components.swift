@@ -84,12 +84,6 @@ enum Format {
         let value = unit == .lb ? Units.pounds(fromKg: kg) : kg
         return value.formatted(.number.precision(.fractionLength(0))) + " " + unit.rawValue
     }
-
-    static func duration(seconds: Int) -> String {
-        let h = seconds / 3600, m = (seconds % 3600) / 60
-        if h > 0 { return "\(h)h \(m)m" }
-        return m > 0 ? "\(m)m" : "\(seconds)s"
-    }
 }
 
 enum Muscles {
@@ -120,7 +114,7 @@ private struct SwipeToDelete: ViewModifier {
     let label: String
     let onDelete: () -> Void
     /// The finger's sideways travel; it springs back by itself if the system cancels the drag (a scroll takes over).
-    @GestureState(resetTransaction: Transaction(animation: .snappyUI)) private var drag: CGFloat = 0
+    @GestureState(resetTransaction: Transaction(animation: Motion.standard)) private var drag: CGFloat = 0
     @State private var isOpen = false
     private let revealWidth: CGFloat = 76
     private let fullSwipe: CGFloat = 180
@@ -155,14 +149,14 @@ private struct SwipeToDelete: ViewModifier {
                         let travel = abs(value.translation.width) > abs(value.translation.height) ? value.predictedEndTranslation.width : 0
                         let end = (isOpen ? -revealWidth : 0) + travel
                         if end < -fullSwipe { delete(); return }
-                        withAnimation(.snappyUI) { isOpen = end < -revealWidth / 2 }
+                        withAnimation(Motion.standard) { isOpen = end < -revealWidth / 2 }
                     }
             )
             .accessibilityAction(named: label, onDelete)
     }
 
     private func delete() {
-        withAnimation(.snappyUI) { isOpen = false }
+        withAnimation(Motion.standard) { isOpen = false }
         onDelete()
     }
 }

@@ -50,13 +50,12 @@ struct ExercisePickerView: View {
                         .listRowBackground(ThemeColor.card.view)
                 }
                 if results.isEmpty {
-                    ContentUnavailableView(model.exercises.isEmpty ? "No exercises yet" : "No matches",
-                                           systemImage: "dumbbell",
-                                           description: Text(model.exercises.isEmpty ? "Create one, or add the starter set in Settings." : "Try another search."))
+                    EmptyState(model.exercises.isEmpty ? "No exercises yet" : "No matches", systemImage: "dumbbell",
+                               message: model.exercises.isEmpty ? "Create one, or add the starter set in Settings." : "Try another search.")
                 }
             }
             .searchable(text: $search)
-            .themedList()
+            .listSurface()
             .navigationTitle("Add Exercise")
             .inlineTitle()
             .toolbar {
@@ -68,6 +67,7 @@ struct ExercisePickerView: View {
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 520)
         #endif
+        .sharedTheme(.forge)   // a sheet root
     }
 
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -77,6 +77,6 @@ struct ExercisePickerView: View {
                 .background(Capsule().fill(selected ? ThemeColor.accent : ThemeColor.field))
                 .foregroundStyle(selected ? ThemeColor.onAccent : ThemeColor.text)
         }
-        .buttonStyle(PressableStyle())
+        .buttonStyle(.pressable)
     }
 }

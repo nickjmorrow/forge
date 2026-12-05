@@ -43,7 +43,7 @@ struct ChangesView: View {
                 if changes.isEmpty { Text("Nothing has changed in the last two weeks.").foregroundStyle(ThemeColor.dim) }
             }.listRowBackground(ThemeColor.card.view)
         }
-        .themedList()
+        .listSurface()
         .navigationTitle("Changes")
         .task { load() }
         .alert("Undo", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {

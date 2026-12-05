@@ -25,7 +25,7 @@ struct FinishSummaryView: View {
                 Section {
                     VStack(alignment: .leading, spacing: Space.s) {
                         Text("Workout saved").textRole(.display)
-                        StatLine(parts: [Format.duration(seconds: durationSeconds),
+                        StatLine(parts: [DisplayFormat.duration(seconds: durationSeconds),
                                          Format.volume(kg: summary.volumeKg, unit: model.unit),
                                          "\(summary.setCount) \(summary.setCount == 1 ? "set" : "sets")"])
                     }
@@ -73,10 +73,10 @@ struct FinishSummaryView: View {
                     .listRowBackground(ThemeColor.card.view)
                 }
             }
-            .themedList()
+            .listSurface()
             .safeAreaInset(edge: .bottom) {
                 Button("Done") { model.lastSummary = nil; dismiss() }
-                    .buttonStyle(AccentButtonStyle())
+                    .buttonStyle(.primary)
                     .padding(.horizontal, Space.l).padding(.vertical, Space.m)
                     .background(.bar)
             }

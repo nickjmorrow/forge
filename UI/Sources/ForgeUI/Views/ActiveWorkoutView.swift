@@ -42,23 +42,23 @@ public struct ActiveWorkoutView: View {
                                      tracking: exercise?.tracking ?? .weightReps, unit: model.unit, defaultRest: model.defaultRestSeconds,
                                      onSwap: { swapIndex = session.blockIndex(row.id) })
                             .equatable()
-                            .appears(from: .bottom)
+                            .enters(from: .bottom)
                     }
                     Button { showPicker = true } label: { Label("Add Exercise", systemImage: "plus") }
-                        .buttonStyle(QuietButtonStyle())
+                        .buttonStyle(.secondary)
                         .padding(.top, Space.xs)
                     // Finishing is also here, where the thumb already is after the last set; it lights up once every set is ticked.
                     if loggedCount > 0 {
                         if loggedCount == allSets.count {
-                            Button("Finish Workout") { finish() }.buttonStyle(AccentButtonStyle())
+                            Button("Finish Workout") { finish() }.buttonStyle(.primary)
                         } else {
-                            Button("Finish Workout") { finish() }.buttonStyle(QuietButtonStyle())
+                            Button("Finish Workout") { finish() }.buttonStyle(.secondary)
                         }
                     }
                 }
                 .padding(.horizontal, Space.l)
                 .padding(.bottom, Space.xl)
-                .motion(value: session.blockIDs)
+                .animate(value: session.blockIDs)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(ThemeColor.background)
@@ -189,7 +189,7 @@ private struct ElapsedHeader: View {
                         .background(Capsule().fill(offDay ? ThemeColor.accent : ThemeColor.field).frame(height: 30))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(PressableStyle())
+                .buttonStyle(.pressable)
                 .accessibilityLabel("Off day")
                 .accessibilityValue(offDay ? "On, weights at 80 percent" : "Off")
                 .accessibilityHint("Lighter weights today. Your routine and next time's numbers stay as they are.")
@@ -265,17 +265,16 @@ private struct ExerciseCard: View, Equatable {
                     SetRow(session: session, blockID: blockID, setID: row.id, entry: row.entry, previous: row.previous,
                            label: row.label, tracking: tracking, unit: unit)
                         .equatable()
-                        .appears(from: .top)
+                        .enters(from: .top)
                 }
             }
-            .motion(value: setIDs)
+            .animate(value: setIDs)
             if tracking.columns.contains(.duration) { stopwatchRow.padding(.top, Space.s) }
             Button { if let i = session.blockIndex(blockID) { session.addSet(toExercise: i) } } label: { Label("Add Set", systemImage: "plus") }
-                .buttonStyle(QuietButtonStyle())
+                .buttonStyle(.secondary)
                 .padding(.top, Space.s)
         }
-        .padding(Space.l)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(ThemeColor.card))
+        .cardSurface()
     }
 
     private func move(_ delta: Int) {
@@ -295,7 +294,7 @@ private struct ExerciseCard: View, Equatable {
                             .background(Capsule().fill(ThemeColor.field).frame(height: 30))
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(PressableStyle())
+                    .buttonStyle(.pressable)
                     .accessibilityLabel("Do \(choice.name) instead")
                 }
             }
@@ -320,15 +319,15 @@ private struct ExerciseCard: View, Equatable {
                 }
                 Spacer()
                 if stopwatch.isPaused {
-                    Button("Resume") { session.resumeStopwatch() }.buttonStyle(QuietButtonStyle(fills: false))
+                    Button("Resume") { session.resumeStopwatch() }.buttonStyle(.secondary(fills: false))
                 } else {
-                    Button("Pause") { session.pauseStopwatch() }.buttonStyle(QuietButtonStyle(fills: false))
+                    Button("Pause") { session.pauseStopwatch() }.buttonStyle(.secondary(fills: false))
                 }
-                Button("Stop") { session.stopStopwatch() }.buttonStyle(AccentButtonStyle(compact: true))
+                Button("Stop") { session.stopStopwatch() }.buttonStyle(.primary(compact: true))
             }
         } else {
             Button { if let i = session.blockIndex(blockID) { session.startStopwatch(exercise: i) } } label: { Label("Start Stopwatch", systemImage: "stopwatch") }
-                .buttonStyle(QuietButtonStyle())
+                .buttonStyle(.secondary)
         }
     }
 
@@ -416,7 +415,7 @@ private struct SetRow: View, Equatable {
         }
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(entry.completed ? AnyShapeStyle(ThemeColor.done.opacity(0.12)) : AnyShapeStyle(ThemeColor.card)))
         .swipeToDelete(label: "Delete set \(label)") { edit { s, b, j in s.removeSet(exercise: b, set: j) } }
-        .motion(value: entry.completed)
+        .animate(value: entry.completed)
     }
 }
 
@@ -439,9 +438,9 @@ private struct RestBar: View {
                                     .animation(.snappy(duration: 0.2), value: remaining)
                             }
                             Spacer()
-                            Button("−15") { session.adjustRest(by: -15) }.buttonStyle(QuietButtonStyle(fills: false))
-                            Button("+15") { session.adjustRest(by: 15) }.buttonStyle(QuietButtonStyle(fills: false))
-                            Button("Skip") { session.skipRest() }.buttonStyle(AccentButtonStyle(compact: true))
+                            Button("−15") { session.adjustRest(by: -15) }.buttonStyle(.secondary(fills: false))
+                            Button("+15") { session.adjustRest(by: 15) }.buttonStyle(.secondary(fills: false))
+                            Button("Skip") { session.skipRest() }.buttonStyle(.primary(compact: true))
                         }
                         ProgressView(value: Double(remaining), total: Double(max(session.rest.totalSeconds, remaining))).tint(ThemeColor.accent)
                     }
@@ -449,10 +448,10 @@ private struct RestBar: View {
                     .background(.regularMaterial)
                     .overlay(alignment: .top) { Rectangle().fill(ThemeColor.line).frame(height: 0.5) }
                     .accessibilityElement(children: .contain)
-                    .appears(from: .bottom)
+                    .enters(from: .bottom)
                 }
             }
-            .motion(value: running)
+            .animate(value: running)
             #if os(iOS)
             .sensoryFeedback(.impact(weight: .medium), trigger: running) { was, now in was && !now }   // rest is over
             #endif

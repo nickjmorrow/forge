@@ -98,16 +98,13 @@ struct RoutinesView: View {
             RoutineDetail(routine: routine, startsEditing: created == routine.id, hasUnsavedEdits: $hasUnsavedEdits, onDelete: { deleting = routine })
                 .id(routine.id)
         } else if model.routines.isEmpty {
-            ContentUnavailableView {
-                Label("No routines yet", systemImage: "list.bullet.rectangle")
-            } description: {
-                Text(model.exercises.isEmpty ? "Add the starter exercises, then build a routine from them." : "A routine is the plan your phone starts a workout from.")
-            } actions: {
+            EmptyState("No routines yet", systemImage: "list.bullet.rectangle",
+                       message: model.exercises.isEmpty ? "Add the starter exercises, then build a routine from them." : "A routine is the plan your phone starts a workout from.") {
                 if model.exercises.isEmpty { Button("Add Starter Exercises") { model.addStarterLibrary() } }
-                Button("New Routine") { leave(.new) }.buttonStyle(AccentButtonStyle(compact: true))
+                Button("New Routine") { leave(.new) }.buttonStyle(.primary(compact: true))
             }
         } else {
-            ContentUnavailableView("Select a routine", systemImage: "list.bullet.rectangle")
+            EmptyState("Select a routine", systemImage: "list.bullet.rectangle")
         }
     }
 
@@ -164,7 +161,7 @@ private struct RoutineDetail: View {
             .onMove(perform: reordering ? { source, destination in draft.exercises.move(fromOffsets: source, toOffset: destination) } : nil)
             if editing && !reordering {
                 Button { showPicker = true } label: { Label("Add Exercise", systemImage: "plus") }
-                    .buttonStyle(QuietButtonStyle(fills: false))
+                    .buttonStyle(.secondary(fills: false))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 16, leading: 28, bottom: 32, trailing: 28))
@@ -172,12 +169,12 @@ private struct RoutineDetail: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .motion(value: reordering)
+        .animate(value: reordering)
         .sheet(isPresented: $showPicker) {
             ExercisePickerView { id in
                 draft.exercises.append(ExerciseBlock(exerciseID: id, restSeconds: 90, sets: [SetEntry(), SetEntry(), SetEntry()]))
             }
-            .forgeTheme()
+            .sharedTheme(.forge)
         }
         .onAppear { if editing { titleFocused = true } }
         .onChange(of: editing ? draft != routine : false) { _, dirty in hasUnsavedEdits = dirty }
@@ -217,12 +214,12 @@ private struct RoutineDetail: View {
                 if editing {
                     if draft.exercises.count > 1 {
                         Button(reordering ? "Done Reordering" : "Reorder", systemImage: reordering ? "checkmark" : "arrow.up.arrow.down") { reordering.toggle() }
-                            .buttonStyle(QuietButtonStyle(fills: false))
+                            .buttonStyle(.secondary(fills: false))
                     }
-                    Button("Cancel", action: cancel).buttonStyle(QuietButtonStyle(fills: false)).keyboardShortcut(.cancelAction)
-                    Button("Save", action: save).buttonStyle(AccentButtonStyle(compact: true)).keyboardShortcut("s")
+                    Button("Cancel", action: cancel).buttonStyle(.secondary(fills: false)).keyboardShortcut(.cancelAction)
+                    Button("Save", action: save).buttonStyle(.primary(compact: true)).keyboardShortcut("s")
                 } else {
-                    Button("Edit", systemImage: "pencil", action: startEditing).buttonStyle(QuietButtonStyle(fills: false)).keyboardShortcut("e")
+                    Button("Edit", systemImage: "pencil", action: startEditing).buttonStyle(.secondary(fills: false)).keyboardShortcut("e")
                     Menu {
                         Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateRoutine(id: routine.id) }
                         Divider()
@@ -386,7 +383,7 @@ private struct ExerciseRow: View {
                         Image(systemName: "plus").font(.caption.weight(.bold)).frame(width: 30, height: 30)
                             .background(Circle().fill(ThemeColor.field))
                     }
-                    .buttonStyle(PressableStyle())
+                    .buttonStyle(.pressable)
                     .foregroundStyle(ThemeColor.accent)
                     .help("Add Set")
                     .accessibilityLabel("Add Set")

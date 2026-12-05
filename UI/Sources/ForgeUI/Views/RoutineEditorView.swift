@@ -42,11 +42,11 @@ struct RoutineEditorView: View {
                 }
             }
             .formStyle(.grouped)
-            .themedList()
+            .listSurface()
             #if os(iOS)
             .environment(\.editMode, .constant(reordering ? .active : .inactive))     // shows the drag handles
             #endif
-            .motion(value: reordering)
+            .animate(value: reordering)
             .navigationTitle(isNew ? "New Routine" : "Edit Routine")
             .inlineTitle()
             .toolbar {
@@ -64,6 +64,7 @@ struct RoutineEditorView: View {
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 560)
         #endif
+        .sharedTheme(.forge)   // a sheet root
     }
 }
 
