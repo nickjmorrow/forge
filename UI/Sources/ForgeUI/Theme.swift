@@ -1,38 +1,36 @@
 import SharedUI
 import SwiftUI
 
-/// Plate: the app icon's engraved plate. Oxblood ground, a vermilion ring, brass line work and a cream flame.
+/// Plate: the app icon's engraved plate. The values live in SharedUI's Forge theme; these names pass through to its roles.
 /// Vermilion is the one tint and belongs to things you can act on; brass is kept for records, completion is the green of
 /// copper patina, destructive is rose, everything else is oxblood and cream.
 public enum Theme {
+    private static let shared = SharedTheme.forge
+
     // Surfaces, darkest to lightest
-    public static let background = Color(hex: 0x140a0c)   // oxblood 950: screens
-    public static let bar = Color(hex: 0x1a0d10)          // oxblood 900: bars and sheets
-    public static let card = Color(hex: 0x221216)         // oxblood 850: grouped content
-    public static let field = Color(hex: 0x2e191e)        // oxblood 800: inputs and quiet buttons
-    public static let raised = Color(hex: 0x42242b)       // oxblood 700: pressed and selected fills
-    public static let line = Color(hex: 0x57323a)         // oxblood 600: separators and outlines
+    public static let background = shared.color(.background)   // screens
+    public static let bar = shared.color(.bar)                 // bars and sheets
+    public static let card = shared.color(.card)               // grouped content
+    public static let field = shared.color(.field)             // inputs and quiet buttons
+    public static let raised = shared.color(.raised)           // pressed and selected fills
+    public static let line = shared.color(.line)               // separators and outlines
 
-    // Text. `faint` is 3.9:1 on a card, so it is for decoration and disabled states only, never for reading.
-    public static let text = Color(hex: 0xf1e7d3)         // the flame's cream
-    public static let dim = Color(hex: 0xc4ab9c)          // 8.1:1 on a card: secondary text and placeholders
-    public static let faint = Color(hex: 0x8c706a)
+    // Text. `faint` is for decoration and disabled states only, never for reading.
+    public static let text = shared.color(.text)
+    public static let dim = shared.color(.dim)
+    public static let faint = shared.color(.faint)
 
-    public static let accent = Color(hex: 0xe8794a)       // vermilion, 6.3:1 on a card
-    public static let accentBright = Color(hex: 0xf39566)
-    public static let flameTop = Color(hex: 0xf08c55)     // the ring, lit from above: primary buttons only
-    public static let flameBottom = Color(hex: 0xd06035)
-    public static let gold = Color(hex: 0xdcb565)         // brass: personal records only
-    public static let done = Color(hex: 0x86d3aa)         // patina
-    public static let danger = Color(hex: 0xff6b8f)       // rose, kept clear of the vermilion accent
-    public static let info = Color(hex: 0x86b9d8)         // quenched steel
+    public static let accent = shared.color(.accent)
+    public static let accentBright = shared.color(.accentBright)
+    public static let flameTop = shared.color(.accentBright)
+    public static let flameBottom = shared.color(.accent)
+    public static let gold = shared.color(.record)             // brass: personal records only
+    public static let done = shared.color(.done)
+    public static let danger = shared.color(.danger)
+    public static let info = shared.color(.info)
 }
 
 extension Color {
-    init(hex: UInt32) {
-        self.init(red: Double((hex >> 16) & 0xff) / 255, green: Double((hex >> 8) & 0xff) / 255, blue: Double(hex & 0xff) / 255)
-    }
-
     /// Kept as aliases so older call sites read the theme.
     static let forge = Theme.accent
     static var cardBackground: Color { Theme.card }

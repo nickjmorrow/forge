@@ -5,7 +5,7 @@ let package = Package(
     name: "ForgeUI",
     platforms: [.macOS(.v15), .iOS(.v18)],
     products: [.library(name: "ForgeUI", targets: ["ForgeUI"])],
-    dependencies: [.package(path: "../Core"), .package(url: "https://github.com/nickjmorrow/shared-ui", from: "0.1.0")],
+    dependencies: [.package(path: "../Core"), .package(url: "https://github.com/nickjmorrow/shared-ui", from: "0.4.0")],
     targets: [
         .target(name: "ForgeUI", dependencies: [.product(name: "ForgeCore", package: "Core"), .product(name: "SharedUI", package: "shared-ui")],
                 swiftSettings: [.swiftLanguageMode(.v5)]),
