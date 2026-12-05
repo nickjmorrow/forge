@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 /// Fix up a past workout: title, notes, times, exercises and sets.
@@ -30,8 +31,8 @@ struct WorkoutEditorView: View {
                     TextField("Notes", text: Binding(get: { draft.notes ?? "" }, set: { draft.notes = $0.isEmpty ? nil : $0 }), axis: .vertical)
                     Toggle("Off day", isOn: Binding(get: { draft.isOffDay }, set: { draft.offDay = $0 ? true : nil }))
                 } footer: {
-                    Text("An off day stays in your history but is never used as \u{201C}last time\u{201D}.").foregroundStyle(Theme.dim)
-                }.listRowBackground(Theme.card)
+                    Text("An off day stays in your history but is never used as \u{201C}last time\u{201D}.").foregroundStyle(ThemeColor.dim)
+                }.listRowBackground(ThemeColor.card.view)
                 BlocksEditor(blocks: $draft.exercises, showsRest: false, showsCompletion: true)
             }
             .formStyle(.grouped)

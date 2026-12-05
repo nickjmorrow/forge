@@ -19,10 +19,10 @@ struct RoutinesView: View {
         NavigationStack {
             HStack(spacing: 0) {
                 routineList.frame(width: 240)
-                Rectangle().fill(Theme.line.opacity(0.5)).frame(width: 1).ignoresSafeArea()
+                Rectangle().fill(ThemeColor.line.opacity(0.5)).frame(width: 1).ignoresSafeArea()
                 detail.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .background(Theme.background)
+            .background(ThemeColor.background)
             .navigationTitle("Routines")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { Button("New Routine", systemImage: "plus") { leave(.new) }.help("New Routine") }
@@ -62,13 +62,13 @@ struct RoutinesView: View {
         List {
             ForEach(model.routines) { r in
                 Button { leave(.select(r.id)) } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(r.title.isEmpty ? "Untitled" : r.title).font(.body.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1)
-                        Text(RoutineMath.summary(r)).font(.caption).foregroundStyle(Theme.dim)
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text(r.title.isEmpty ? "Untitled" : r.title).font(.body.weight(.medium)).foregroundStyle(ThemeColor.text).lineLimit(1)
+                        Text(RoutineMath.summary(r)).textRole(.caption).foregroundStyle(ThemeColor.dim)
                     }
-                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .padding(.horizontal, Space.m).padding(.vertical, Space.s)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(selection == r.id ? Theme.raised : .clear))
+                    .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.raised.opacity(selection == r.id ? 1 : 0)))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -90,7 +90,7 @@ struct RoutinesView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(Theme.bar)
+        .background(ThemeColor.bar)
     }
 
     @ViewBuilder private var detail: some View {
@@ -155,7 +155,7 @@ private struct RoutineDetail: View {
                     row(i)
                         .listRowInsets(EdgeInsets(top: reordering ? 6 : 12, leading: 28, bottom: reordering ? 6 : 12, trailing: 28))
                         .listRowBackground(Color.clear)
-                        .listRowSeparatorTint(Theme.line.opacity(0.6))
+                        .listRowSeparatorTint(SharedTheme.forge.color(.line).opacity(0.6))   // this API takes a Color, not a style
                         // Full-width rules: left alone, the rule starts at the row's last text (the rest label) and reads as a stub.
                         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                         .alignmentGuide(.listRowSeparatorTrailing) { d in d.width }
@@ -186,11 +186,11 @@ private struct RoutineDetail: View {
 
     @ViewBuilder private func row(_ i: Int) -> some View {
         if reordering {
-            HStack(spacing: 10) {
-                Image(systemName: "line.3.horizontal").font(.body.weight(.medium)).foregroundStyle(Theme.dim).accessibilityHidden(true)
-                Text(model.name(for: shown.exercises[i].exerciseID)).font(.headline).lineLimit(1)
+            HStack(spacing: Space.m) {
+                Image(systemName: "line.3.horizontal").font(.body.weight(.medium)).foregroundStyle(ThemeColor.dim).accessibilityHidden(true)
+                Text(model.name(for: shown.exercises[i].exerciseID)).textRole(.headline).lineLimit(1)
                 Spacer(minLength: 8)
-                Text(RoutineMath.sets(shown.exercises[i].sets.count)).font(.callout).foregroundStyle(Theme.dim)
+                Text(RoutineMath.sets(shown.exercises[i].sets.count)).font(.callout).foregroundStyle(ThemeColor.dim)
             }
             .contentShape(Rectangle())
             .help("Drag to reorder")
@@ -202,16 +202,16 @@ private struct RoutineDetail: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             if editing {
                 TextField("Routine name", text: $draft.title)
-                    .font(.largeTitle.weight(.bold))
+                    .textRole(.display)
                     .textFieldStyle(.plain)
                     .focused($titleFocused)
             } else {
-                Text(routine.title.isEmpty ? "Untitled" : routine.title).font(.largeTitle.weight(.bold))
+                Text(routine.title.isEmpty ? "Untitled" : routine.title).textRole(.display)
             }
-            HStack(spacing: 12) {
+            HStack(spacing: Space.m) {
                 StatLine(parts: [RoutineMath.summary(shown)])
                 Spacer(minLength: 12)
                 if editing {
@@ -231,7 +231,7 @@ private struct RoutineDetail: View {
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
                         .fixedSize()
-                        .tint(Theme.dim)
+                        .tint(ThemeColor.dim)
                         .help("More")
                 }
             }
@@ -277,28 +277,28 @@ private struct ExerciseSummaryRow: View {
 
     var body: some View {
         let tracking = model.exercise(for: block.exerciseID)?.tracking ?? .weightReps
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Text(model.name(for: block.exerciseID)).font(.headline).lineLimit(1)
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack(spacing: Space.m) {
+                Text(model.name(for: block.exerciseID)).textRole(.headline).lineLimit(1)
                 Spacer(minLength: 8)
                 if let range = block.repRange, Progression.applies(to: tracking) {
                     Label(RepRangeOptions.label(for: range), systemImage: "arrow.up.right")
-                        .font(.callout.monospacedDigit()).foregroundStyle(Theme.accent)
+                        .font(.callout.monospacedDigit()).foregroundStyle(ThemeColor.accent)
                 }
                 Label("Rest " + RestOptions.shortLabel(for: block.restSeconds, defaultSeconds: model.defaultRestSeconds), systemImage: "timer")
-                    .font(.callout.monospacedDigit()).foregroundStyle(Theme.dim)
+                    .font(.callout.monospacedDigit()).foregroundStyle(ThemeColor.dim)
             }
-            if let names = alternativeNames { Text("or " + names).font(.callout).foregroundStyle(Theme.dim).lineLimit(2) }
-            FlowLayout(spacing: 8) {
+            if let names = alternativeNames { Text("or " + names).font(.callout).foregroundStyle(ThemeColor.dim).lineLimit(2) }
+            FlowLayout(spacing: Space.s) {
                 ForEach(Array(SetRowItem.items(sets: block.sets, ids: block.sets.map { _ in UUID() }, previous: []).enumerated()), id: \.offset) { _, set in
-                    HStack(spacing: 6) {
+                    HStack(spacing: Space.s) {
                         Text(set.label).font(.caption.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(set.entry.type == .normal ? Theme.dim : Theme.accent)
+                            .foregroundStyle(set.entry.type == .normal ? ThemeColor.dim : ThemeColor.accent)
                         Text(SetFormat.describe(set.entry, tracking: tracking, unit: model.unit)).font(.callout.monospacedDigit())
                     }
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, Space.m)
                     .frame(height: 30)
-                    .background(Capsule().fill(Theme.field))
+                    .background(Capsule().fill(ThemeColor.field))
                 }
             }
         }
@@ -315,10 +315,10 @@ private struct ExerciseRow: View {
     private var tracking: TrackingType { model.exercise(for: block.exerciseID)?.tracking ?? .weightReps }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    Text(model.name(for: block.exerciseID)).font(.headline).lineLimit(1)
+        HStack(alignment: .top, spacing: Space.m) {
+            VStack(alignment: .leading, spacing: Space.m) {
+                HStack(spacing: Space.m) {
+                    Text(model.name(for: block.exerciseID)).textRole(.headline).lineLimit(1)
                     Spacer(minLength: 8)
                     if Progression.applies(to: tracking) {
                         Menu {
@@ -333,7 +333,7 @@ private struct ExerciseRow: View {
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
                         .fixedSize()
-                        .tint(block.repRange == nil ? Theme.dim : Theme.accent)
+                        .tint(block.repRange == nil ? ThemeColor.dim : ThemeColor.accent)
                         .help("Rep range to progress in: reps climb to the top, then the weight goes up")
                     }
                     Menu {
@@ -348,7 +348,7 @@ private struct ExerciseRow: View {
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .fixedSize()
-                    .tint(Theme.dim)
+                    .tint(ThemeColor.dim)
                     .help("Rest between sets")
                     Menu {
                         Button("Add Set", systemImage: "plus", action: addSet)
@@ -359,35 +359,35 @@ private struct ExerciseRow: View {
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
                         .fixedSize()
-                        .tint(Theme.dim)
+                        .tint(ThemeColor.dim)
                         .help("More")
                 }
                 if let alternatives = block.alternatives {
-                    FlowLayout(spacing: 8) {
-                        Text("or").font(.callout).foregroundStyle(Theme.dim).frame(height: 26)
+                    FlowLayout(spacing: Space.s) {
+                        Text("or").font(.callout).foregroundStyle(ThemeColor.dim).frame(height: 26)
                         ForEach(alternatives, id: \.self) { id in
-                            HStack(spacing: 4) {
+                            HStack(spacing: Space.xs) {
                                 Text(model.name(for: id)).font(.callout).lineLimit(1)
                                 Button { removeAlternative(id) } label: { Image(systemName: "xmark").font(.caption2.weight(.bold)) }
-                                    .buttonStyle(.plain).foregroundStyle(Theme.dim)
+                                    .buttonStyle(.plain).foregroundStyle(ThemeColor.dim)
                                     .help("Remove this alternative")
                                     .accessibilityLabel("Remove \(model.name(for: id)) as an alternative")
                             }
-                            .padding(.horizontal, 10).frame(height: 26)
-                            .background(Capsule().fill(Theme.field))
+                            .padding(.horizontal, Space.m).frame(height: 26)
+                            .background(Capsule().fill(ThemeColor.field))
                         }
                     }
                 }
-                FlowLayout(spacing: 8) {
+                FlowLayout(spacing: Space.s) {
                     ForEach(Array(block.sets.indices), id: \.self) { j in
                         if block.sets.indices.contains(j) { setChip(j) }
                     }
                     Button(action: addSet) {
                         Image(systemName: "plus").font(.caption.weight(.bold)).frame(width: 30, height: 30)
-                            .background(Circle().fill(Theme.field))
+                            .background(Circle().fill(ThemeColor.field))
                     }
                     .buttonStyle(PressableStyle())
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(ThemeColor.accent)
                     .help("Add Set")
                     .accessibilityLabel("Add Set")
                 }
@@ -418,7 +418,7 @@ private struct ExerciseRow: View {
 
     private func setChip(_ j: Int) -> some View {
         let columns = tracking.columns
-        return HStack(spacing: 4) {
+        return HStack(spacing: Space.xs) {
             Menu {
                 ForEach([SetType.normal, .warmup, .failure, .drop], id: \.self) { t in
                     Button(t == .normal ? "Normal" : t.rawValue.capitalized) { block.sets[j].type = t }
@@ -432,23 +432,23 @@ private struct ExerciseRow: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .tint(block.sets[j].type == .normal ? Theme.dim : Theme.accent)
+            .tint(block.sets[j].type == .normal ? ThemeColor.dim : ThemeColor.accent)
             .frame(minWidth: 18)
             .help("Set type")
             ForEach(Array(columns.enumerated()), id: \.offset) { k, column in
-                if k > 0 { Text(columns == [.weight, .reps] ? "×" : "·").font(.caption).foregroundStyle(Theme.faint) }
+                if k > 0 { Text(columns == [.weight, .reps] ? "×" : "·").textRole(.caption).foregroundStyle(ThemeColor.faint) }
                 ValueField(placeholder: column == .duration ? "0:00" : "0", initial: column.text(of: block.sets[j], unit: model.unit),
                            alignment: column == .reps ? .leading : .trailing, compact: true) { text in
                     guard block.sets.indices.contains(j) else { return }
                     column.apply(text, to: &block.sets[j], unit: model.unit)
                 }
                 .frame(width: column == .reps ? 28 : 44)
-                if let suffix = suffix(column, in: columns) { Text(suffix).font(.caption).foregroundStyle(Theme.dim) }
+                if let suffix = suffix(column, in: columns) { Text(suffix).textRole(.caption).foregroundStyle(ThemeColor.dim) }
             }
         }
-        .padding(.leading, 6).padding(.trailing, 10)
+        .padding(.leading, Space.s).padding(.trailing, Space.m)
         .frame(height: 30)
-        .background(Capsule().fill(Theme.field))
+        .background(Capsule().fill(ThemeColor.field))
         .contextMenu {
             Button("Duplicate Set") { block.sets.insert(block.sets[j], at: j + 1) }
             Button("Delete Set", role: .destructive) { block.sets.remove(at: j) }.disabled(block.sets.count == 1)

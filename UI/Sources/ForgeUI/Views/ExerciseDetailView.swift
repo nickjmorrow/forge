@@ -1,5 +1,6 @@
 import Charts
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 struct ExerciseDetailView: View {
@@ -36,27 +37,27 @@ struct ExerciseDetailView: View {
                         LabeledContent("Heaviest", value: Units.format(kg: records.heaviestKg, unit: model.unit).nonEmpty.map { "\($0) \(model.unit.rawValue)" } ?? "–")
                         LabeledContent("Estimated 1-rep max", value: Units.format(kg: records.bestE1RMKg, unit: model.unit).nonEmpty.map { "\($0) \(model.unit.rawValue)" } ?? "–")
                         LabeledContent("Best set volume", value: Units.format(kg: records.bestSetVolumeKg, unit: model.unit).nonEmpty.map { "\($0) \(model.unit.rawValue)" } ?? "–")
-                    }.listRowBackground(Theme.card)
+                    }.listRowBackground(ThemeColor.card.view)
                     if points.count > 1 {
                         Section("Estimated 1-rep max") {
                             Chart(points) {
-                                LineMark(x: .value("Date", $0.date), y: .value("e1RM", $0.value)).foregroundStyle(Theme.accent)
-                                PointMark(x: .value("Date", $0.date), y: .value("e1RM", $0.value)).foregroundStyle(Theme.accent)
+                                LineMark(x: .value("Date", $0.date), y: .value("e1RM", $0.value)).foregroundStyle(ThemeColor.accent)
+                                PointMark(x: .value("Date", $0.date), y: .value("e1RM", $0.value)).foregroundStyle(ThemeColor.accent)
                             }
                             .chartYScale(domain: .automatic(includesZero: false))
                             .frame(height: 180)
-                        }.listRowBackground(Theme.card)
+                        }.listRowBackground(ThemeColor.card.view)
                     }
                     Section("History") {
-                        if sessions.isEmpty { Text("No completed sets yet.").foregroundStyle(Theme.dim) }
+                        if sessions.isEmpty { Text("No completed sets yet.").foregroundStyle(ThemeColor.dim) }
                         ForEach(sessions, id: \.workoutID) { s in
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: Space.xs) {
                                 Text(Format.date(s.startedAt).formatted(date: .abbreviated, time: .omitted)).font(.subheadline.weight(.semibold))
                                 Text(s.sets.map { SetFormat.describe($0, tracking: exercise.tracking, unit: model.unit) }.joined(separator: "   "))
-                                    .font(.footnote).foregroundStyle(Theme.dim)
+                                    .textRole(.footnote).foregroundStyle(ThemeColor.dim)
                             }
                         }
-                    }.listRowBackground(Theme.card)
+                    }.listRowBackground(ThemeColor.card.view)
                 }
                 .themedList()
             .navigationTitle(exercise.name)

@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 /// Home of the Workout tab when nothing is in progress: routines to start from, guides to read, then the last weeks at a glance.
@@ -16,26 +17,26 @@ public struct StartWorkoutView: View {
             List {
                 if model.exercises.isEmpty && model.routines.isEmpty && model.workouts.isEmpty {
                     Section {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Label("Welcome to Forge", systemImage: "flame.fill").font(.headline).foregroundStyle(Theme.accent)
+                        VStack(alignment: .leading, spacing: Space.m) {
+                            Label("Welcome to Forge", systemImage: "flame.fill").textRole(.headline).foregroundStyle(ThemeColor.accent)
                             Text("Bring your history over from Hevy (Settings → Hevy), or start with a set of common exercises and build your own routines.")
-                                .font(.subheadline).foregroundStyle(Theme.dim)
+                                .textRole(.secondary).foregroundStyle(ThemeColor.dim)
                             Button("Add starter exercises") { model.addStarterLibrary() }.buttonStyle(QuietButtonStyle(fills: false))
                         }
-                        .padding(.vertical, 4)
-                    }.listRowBackground(Theme.card)
+                        .padding(.vertical, Space.xs)
+                    }.listRowBackground(ThemeColor.card.view)
                 }
                 Section("Routines") {
                     ForEach(model.routines) { r in
                         Button { model.startWorkout(routine: r) } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(r.title).font(.headline).foregroundStyle(Theme.text)
+                            HStack(spacing: Space.m) {
+                                VStack(alignment: .leading, spacing: Space.xs) {
+                                    Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
                                     Text(r.exercises.map { model.name(for: $0.exerciseID) }.prefix(4).joined(separator: ", ") + (r.exercises.count > 4 ? "…" : ""))
-                                        .font(.caption).foregroundStyle(Theme.dim).lineLimit(2)
+                                        .textRole(.caption).foregroundStyle(ThemeColor.dim).lineLimit(2)
                                 }
                                 Spacer(minLength: 8)
-                                Image(systemName: "play.fill").font(.footnote).foregroundStyle(Theme.accent).accessibilityHidden(true)
+                                Image(systemName: "play.fill").textRole(.footnote).foregroundStyle(ThemeColor.accent).accessibilityHidden(true)
                             }
                             .contentShape(Rectangle())
                         }
@@ -46,8 +47,8 @@ public struct StartWorkoutView: View {
                             Button("Delete", systemImage: "trash", role: .destructive) { deleting = r }
                         }
                         .swipeActions {
-                            Button("Delete", role: .destructive) { deleting = r }.tint(Theme.danger)
-                            Button("Edit") { editing = EditTarget(routine: r) }.tint(Theme.info)
+                            Button("Delete", role: .destructive) { deleting = r }.tint(ThemeColor.danger)
+                            Button("Edit") { editing = EditTarget(routine: r) }.tint(ThemeColor.info)
                         }
                     }
                     .onMove { source, destination in
@@ -56,7 +57,7 @@ public struct StartWorkoutView: View {
                         model.reorderRoutines(ids)
                     }
                     Button { editing = EditTarget(routine: nil) } label: { Label("New Routine", systemImage: "plus") }
-                }.listRowBackground(Theme.card)
+                }.listRowBackground(ThemeColor.card.view)
                 GuidesHomeSection()
                 if !model.workouts.isEmpty {
                     Section {

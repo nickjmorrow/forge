@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 struct FinishSummaryView: View {
@@ -22,8 +23,8 @@ struct FinishSummaryView: View {
         NavigationStack {
             List {
                 Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Workout saved").font(.largeTitle.bold())
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Text("Workout saved").textRole(.display)
                         StatLine(parts: [Format.duration(seconds: durationSeconds),
                                          Format.volume(kg: summary.volumeKg, unit: model.unit),
                                          "\(summary.setCount) \(summary.setCount == 1 ? "set" : "sets")"])
@@ -35,48 +36,48 @@ struct FinishSummaryView: View {
                     Section {
                         DatePicker("Ended", selection: endBinding(workout), in: Format.date(workout.startedAt)...Date.now)
                     } footer: {
-                        Text("Forgot to finish? Set when you actually stopped.").foregroundStyle(Theme.dim)
+                        Text("Forgot to finish? Set when you actually stopped.").foregroundStyle(ThemeColor.dim)
                     }
-                    .listRowBackground(Theme.card)
+                    .listRowBackground(ThemeColor.card.view)
                 }
                 if !summary.newRecords.isEmpty {
                     Section("New records") {
                         ForEach(summary.newRecords, id: \.self) { name in
-                            Label { Text(name).foregroundStyle(Theme.text) } icon: { Image(systemName: "trophy.fill").foregroundStyle(Theme.gold) }
+                            Label { Text(name).foregroundStyle(ThemeColor.text) } icon: { Image(systemName: "trophy.fill").foregroundStyle(ThemeColor.record) }
                         }
                     }
-                    .listRowBackground(Theme.card)
+                    .listRowBackground(ThemeColor.card.view)
                 }
                 if workout?.isOffDay == true {
                     Section {
                         Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Off day").font(.body)
+                            VStack(alignment: .leading, spacing: Space.xxs) {
+                                Text("Off day").textRole(.body)
                                 Text("Saved to your history. Your routine and next time's numbers are unchanged.")
-                                    .font(.footnote).foregroundStyle(Theme.dim)
+                                    .textRole(.footnote).foregroundStyle(ThemeColor.dim)
                             }
-                        } icon: { Image(systemName: "moon.fill").foregroundStyle(Theme.accent) }
+                        } icon: { Image(systemName: "moon.fill").foregroundStyle(ThemeColor.accent) }
                     }
-                    .listRowBackground(Theme.card)
+                    .listRowBackground(ThemeColor.card.view)
                 }
                 if let routine = summary.routineUpdate {
                     Section {
                         Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(routine.title) updated").font(.body)
+                            VStack(alignment: .leading, spacing: Space.xxs) {
+                                Text("\(routine.title) updated").textRole(.body)
                                 Text("The weights and reps you used are now its plan. Nothing was removed.")
-                                    .font(.footnote).foregroundStyle(Theme.dim)
+                                    .textRole(.footnote).foregroundStyle(ThemeColor.dim)
                             }
-                        } icon: { Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(Theme.accent) }
+                        } icon: { Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(ThemeColor.accent) }
                     }
-                    .listRowBackground(Theme.card)
+                    .listRowBackground(ThemeColor.card.view)
                 }
             }
             .themedList()
             .safeAreaInset(edge: .bottom) {
                 Button("Done") { model.lastSummary = nil; dismiss() }
                     .buttonStyle(AccentButtonStyle())
-                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .padding(.horizontal, Space.l).padding(.vertical, Space.m)
                     .background(.bar)
             }
             .inlineTitle()

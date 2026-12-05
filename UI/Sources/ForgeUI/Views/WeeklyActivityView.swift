@@ -12,7 +12,7 @@ struct WeeklyActivityView: View {
 
     var body: some View {
         let totals = totals
-        VStack(spacing: 12) {
+        VStack(spacing: Space.m) {
             WeekBarChart(title: "Workouts per week", totals: totals, value: { Double($0.workouts) }, format: { "\(Int($0))" },
                          unitLabel: { $0 == 1 ? "workout" : "workouts" })
             WeekBarChart(title: "Hours per week", totals: totals, value: \.hours, format: Self.hours, unitLabel: { _ in "hours" })
@@ -46,46 +46,46 @@ private struct WeekBarChart: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.dim)
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(ThemeColor.dim)
             header
             Chart(totals) { week in
                 BarMark(x: .value("Week", week.weekStart, unit: .weekOfYear), y: .value(title, value(week)), width: .ratio(0.7))
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
-                    .foregroundStyle(week.id == shown?.id ? Theme.accent : Theme.accent.opacity(0.4))
+                    .foregroundStyle(ThemeColor.accent.opacity(week.id == shown?.id ? 1 : 0.4))
             }
             .chartXSelection(value: $selectedDate)
             .chartXAxis {
                 AxisMarks(values: .stride(by: .weekOfYear, count: 3)) {
-                    AxisValueLabel(format: .dateTime.month(.abbreviated).day()).foregroundStyle(Theme.faint)
+                    AxisValueLabel(format: .dateTime.month(.abbreviated).day()).foregroundStyle(ThemeColor.faint)
                 }
             }
             .chartYAxis {
                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) {
-                    AxisGridLine().foregroundStyle(Theme.line.opacity(0.5))
-                    AxisValueLabel().foregroundStyle(Theme.faint)
+                    AxisGridLine().foregroundStyle(ThemeColor.line.opacity(0.5))
+                    AxisValueLabel().foregroundStyle(ThemeColor.faint)
                 }
             }
             .frame(height: 88)
             .accessibilityChartDescriptor(self)
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Theme.card))
+        .padding(Space.l)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(ThemeColor.card))
     }
 
     private var header: some View {
         let week = shown
         let amount = week.map(value) ?? 0
         let isCurrent = week?.id == current?.id
-        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+        return HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             Text(format(amount)).font(.system(.title, design: .rounded).weight(.bold)).monospacedDigit()
-                .foregroundStyle(Theme.text).contentTransition(.numericText())
-            Text(unitLabel(amount)).font(.subheadline).foregroundStyle(Theme.dim)
+                .foregroundStyle(ThemeColor.text).contentTransition(.numericText())
+            Text(unitLabel(amount)).textRole(.secondary).foregroundStyle(ThemeColor.dim)
             Spacer()
-            VStack(alignment: .trailing, spacing: 1) {
+            VStack(alignment: .trailing, spacing: Space.xxs) {
                 Text(isCurrent ? "This week" : "Week of \(week?.weekStart.formatted(.dateTime.month(.abbreviated).day()) ?? "")")
-                    .font(.caption.weight(.semibold)).foregroundStyle(Theme.text)
-                Text("\(totals.count - 1)-wk avg \(format(average))").font(.caption).foregroundStyle(Theme.dim)
+                    .textRole(.columnHeader).foregroundStyle(ThemeColor.text)
+                Text("\(totals.count - 1)-wk avg \(format(average))").textRole(.caption).foregroundStyle(ThemeColor.dim)
             }
         }
         .animation(.snappyUI, value: amount)

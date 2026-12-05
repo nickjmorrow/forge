@@ -13,15 +13,15 @@ struct GuideEditor: View {
     var body: some View {
         container {
             Section {
-                field("Guide name", text: $draft.title).font(.headline)
+                field("Guide name", text: $draft.title).textRole(.headline)
                 field("Note, e.g. reps or hold time", text: Binding(get: { draft.notes ?? "" }, set: { draft.notes = $0 }), axis: .vertical)
-            }.listRowBackground(Theme.card)
+            }.listRowBackground(ThemeColor.card.view)
             if GuideEdits.rows(draft).count > 2 {
                 Section {
                     Button { focus = nil; reordering.toggle() } label: {
                         Label(reordering ? "Done Reordering" : "Reorder", systemImage: reordering ? "checkmark" : "arrow.up.arrow.down")
                     }
-                }.listRowBackground(Theme.card)
+                }.listRowBackground(ThemeColor.card.view)
             }
             if reordering { reorderList } else { sections }
         }
@@ -48,13 +48,13 @@ struct GuideEditor: View {
 
     /// A text field whose description is a placeholder inside it, never a label beside it.
     private func field(_ prompt: String, text: Binding<String>, axis: Axis = .horizontal) -> some View {
-        TextField("", text: text, prompt: Text(prompt).foregroundStyle(Theme.faint), axis: axis)
+        TextField("", text: text, prompt: Text(prompt).foregroundStyle(ThemeColor.faint), axis: axis)
             .labelsHidden()
             .accessibilityLabel(prompt)
             #if os(macOS)
             .textFieldStyle(.plain)
-            .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(Theme.field))
+            .padding(.horizontal, Space.s).padding(.vertical, Space.xs)
+            .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.field))
             #endif
     }
 
@@ -63,10 +63,10 @@ struct GuideEditor: View {
             ForEach(GuideEdits.rows(draft), id: \.self) { row in
                 switch row {
                 case let .section(s):
-                    Text(sectionName(s)).font(.headline).foregroundStyle(Theme.text)
+                    Text(sectionName(s)).textRole(.headline).foregroundStyle(ThemeColor.text)
                 case let .step(s, i):
                     Text(stepName(s, i).wrappedValue.isEmpty ? "Unnamed step" : stepName(s, i).wrappedValue)
-                        .foregroundStyle(Theme.dim).padding(.leading, 16)
+                        .foregroundStyle(ThemeColor.dim).padding(.leading, Space.l)
                 }
             }
             .onMove { source, destination in
@@ -75,25 +75,25 @@ struct GuideEditor: View {
         } footer: {
             Text("Drag a step to move it, into another section if you like. Drag a section name to move the section with its steps.")
         }
-        .listRowBackground(Theme.card)
+        .listRowBackground(ThemeColor.card.view)
     }
 
     @ViewBuilder private var sections: some View {
         ForEach(Array(draft.sections.indices), id: \.self) { s in
             Section {
-                field("Section name (optional)", text: sectionTitle(s)).font(.headline)
+                field("Section name (optional)", text: sectionTitle(s)).textRole(.headline)
                 ForEach(Array(draft.sections[s].steps.indices), id: \.self) { i in
-                    HStack(alignment: .top, spacing: 8) {
-                        VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .top, spacing: Space.s) {
+                        VStack(alignment: .leading, spacing: Space.xs) {
                             field("Step", text: stepName(s, i))
                                 .focused($focus, equals: .step(section: s, step: i))
                                 .onSubmit { if i == draft.sections[s].steps.count - 1, !stepName(s, i).wrappedValue.isEmpty { addStep(to: s) } }
                             field("Cue: how to do it (optional)", text: stepCue(s, i), axis: .vertical)
-                                .font(.subheadline).foregroundStyle(Theme.dim)
+                                .textRole(.secondary).foregroundStyle(ThemeColor.dim)
                         }
                         #if os(macOS)
                         Button { removeStep(s, i) } label: { Image(systemName: "minus.circle") }
-                            .buttonStyle(.plain).foregroundStyle(Theme.dim).help("Delete Step").accessibilityLabel("Delete Step")
+                            .buttonStyle(.plain).foregroundStyle(ThemeColor.dim).help("Delete Step").accessibilityLabel("Delete Step")
                         #endif
                     }
                 }
@@ -102,13 +102,13 @@ struct GuideEditor: View {
                 Button(role: .destructive) {
                     if draft.sections[s].steps.contains(where: { !$0.name.isEmpty }) { deletingSection = s } else { removeSection(s) }
                 } label: { Label("Delete Section", systemImage: "trash") }
-                    .foregroundStyle(Theme.danger)
+                    .foregroundStyle(ThemeColor.danger)
             }
-            .listRowBackground(Theme.card)
+            .listRowBackground(ThemeColor.card.view)
         }
         Section {
             Button { draft.sections.append(GuideSection()); addStep(to: draft.sections.count - 1) } label: { Label("Add Section", systemImage: "plus") }
-        }.listRowBackground(Theme.card)
+        }.listRowBackground(ThemeColor.card.view)
     }
 
     private func addStep(to s: Int) {

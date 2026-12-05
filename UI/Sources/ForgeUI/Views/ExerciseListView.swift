@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 public struct ExerciseListView: View {
@@ -18,16 +19,16 @@ public struct ExerciseListView: View {
             List {
                 ForEach(results) { e in
                     NavigationLink(value: e.id) {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Space.xxs) {
                             HStack {
                                 Text(e.name)
-                                if e.isCustom { Text("custom").font(.caption2).padding(.horizontal, 5).background(Capsule().fill(Theme.field)) }
+                                if e.isCustom { Text("custom").font(.caption2).padding(.horizontal, Space.xs).background(Capsule().fill(ThemeColor.field)) }
                             }
                             Text([e.primaryMuscle.map(Muscles.title), e.equipment.map(Muscles.title)].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(Theme.dim)
+                                .textRole(.caption).foregroundStyle(ThemeColor.dim)
                         }
                     }
-                    .listRowBackground(Theme.card)
+                    .listRowBackground(ThemeColor.card.view)
                 }
                 if results.isEmpty {
                     ContentUnavailableView(model.exercises.isEmpty ? "No exercises yet" : "No matches", systemImage: "dumbbell",

@@ -22,7 +22,7 @@ struct FigureView: View {
             }
         }
         .aspectRatio(1, contentMode: .fit)
-        .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Theme.field))
+        .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ThemeColor.field))
         .accessibilityHidden(true)      // the step's name and cue say what it is
     }
 
@@ -42,11 +42,11 @@ enum FigureDrawing {
         return indexed.filter { back.contains($0.offset) }.map { ($0.element, true) } + indexed.filter { !back.contains($0.offset) }.map { ($0.element, false) }
     }
 
-    static func tint(_ tone: Figure.Tone) -> Color {
+    static func tint(_ tone: Figure.Tone) -> ThemeColor {
         switch tone {
-        case .main: Theme.text
-        case .dim: Theme.faint
-        case .accent: Theme.accent
+        case .main: ThemeColor.text
+        case .dim: ThemeColor.faint
+        case .accent: ThemeColor.accent
         }
     }
 
@@ -56,28 +56,28 @@ enum FigureDrawing {
         for (part, isBack) in order(figure, pose: pose) {
             let points = part.points.compactMap(point)
             guard points.count == part.points.count, let first = points.first else { continue }
-            let color = isBack ? Theme.faint : tint(part.tone)
+            let color = isBack ? ThemeColor.faint : tint(part.tone)
             let stroke = StrokeStyle(lineWidth: lineWidth * unit, lineCap: .round, lineJoin: .round)
             switch part.kind {
             case .line:
                 var path = Path(); path.addLines(points)
-                context.stroke(path, with: .color(color), style: stroke)
+                context.stroke(path, with: .style(color), style: stroke)
             case .curve:
                 let end = points[2], through = points[1]
                 var path = Path(); path.move(to: first)
                 // The control point that makes the curve pass through the middle point at its halfway mark.
                 path.addQuadCurve(to: end, control: CGPoint(x: 2 * through.x - (first.x + end.x) / 2, y: 2 * through.y - (first.y + end.y) / 2))
-                context.stroke(path, with: .color(color), style: stroke)
+                context.stroke(path, with: .style(color), style: stroke)
             case .head, .dot:
                 let r = (part.kind == .head ? headRadius : dotRadius) * unit
-                context.fill(Path(ellipseIn: CGRect(x: first.x - r, y: first.y - r, width: 2 * r, height: 2 * r)), with: .color(color))
+                context.fill(Path(ellipseIn: CGRect(x: first.x - r, y: first.y - r, width: 2 * r, height: 2 * r)), with: .style(color))
             case .floor:
                 var path = Path(); path.addLines(points)
-                context.stroke(path, with: .color(Theme.line), style: StrokeStyle(lineWidth: floorWidth * unit, lineCap: .round))
+                context.stroke(path, with: .style(ThemeColor.line), style: StrokeStyle(lineWidth: floorWidth * unit, lineCap: .round))
             case .ring:
                 let radii = points[1]
                 let path = Path(ellipseIn: CGRect(x: first.x - radii.x, y: first.y - radii.y, width: 2 * radii.x, height: 2 * radii.y))
-                context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: ringWidth * unit, dash: [2.5 * unit, 3 * unit]))
+                context.stroke(path, with: .style(color), style: StrokeStyle(lineWidth: ringWidth * unit, dash: [2.5 * unit, 3 * unit]))
             }
         }
     }

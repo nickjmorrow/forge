@@ -54,8 +54,8 @@ public struct HistoryView: View {
                     ForEach(rows) { w in
                         NavigationLink(value: w.id) { WorkoutRow(workout: w) }
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button("Delete", role: .destructive) { deleting = w }.tint(Theme.danger)
-                                Button("Edit") { editing = w }.tint(Theme.info)
+                                Button("Delete", role: .destructive) { deleting = w }.tint(ThemeColor.danger)
+                                Button("Edit") { editing = w }.tint(ThemeColor.info)
                             }
                             .contextMenu {
                                 Button("Edit", systemImage: "pencil") { editing = w }
@@ -64,26 +64,26 @@ public struct HistoryView: View {
                             }
                     }
                     if rows.isEmpty {
-                        Text(selectedDay == nil ? "No workouts this month." : "No workouts that day.").foregroundStyle(Theme.dim)
+                        Text(selectedDay == nil ? "No workouts this month." : "No workouts that day.").foregroundStyle(ThemeColor.dim)
                     }
                 } header: {
                     HStack {
                         Text(rowsTitle)
                         Spacer()
-                        if selectedDay != nil { Button("Show month") { selectedDay = nil }.font(.subheadline) }
+                        if selectedDay != nil { Button("Show month") { selectedDay = nil }.textRole(.secondary) }
                     }
                 }
-                .listRowBackground(Theme.card)
+                .listRowBackground(ThemeColor.card.view)
     }
 
     /// On the phone the calendar scrolls with the list; a Mac window has the width to keep it beside the list instead.
     private var layout: some View {
         #if os(macOS)
         HStack(alignment: .top, spacing: 0) {
-            calendarCard.frame(width: 380).padding(.leading, 20).padding(.top, 12)
+            calendarCard.frame(width: 380).padding(.leading, Space.xl).padding(.top, Space.m)
             List { workoutRows }.themedList()
         }
-        .background(Theme.background)
+        .background(ThemeColor.background)
         #else
         List {
             Section { calendarCard }
@@ -130,7 +130,7 @@ private struct CalendarCard: View {
     @Binding var selectedDay: Date?
     let onShift: (Int) -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: Space.xs), count: 7)
 
     private var weekdayLetters: [String] {
         let symbols = calendar.veryShortStandaloneWeekdaySymbols
@@ -138,29 +138,29 @@ private struct CalendarCard: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Space.s) {
             HStack {
-                Button { onShift(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                Button { onShift(-1) } label: { Image(systemName: "chevron.left").frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle()) }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Previous month")
                 Spacer()
-                Text(month.formatted(.dateTime.month(.wide).year())).font(.headline)
+                Text(month.formatted(.dateTime.month(.wide).year())).textRole(.headline)
                 Spacer()
-                Button { onShift(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                Button { onShift(1) } label: { Image(systemName: "chevron.right").frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle()) }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Next month")
             }
-            LazyVGrid(columns: columns, spacing: 4) {
+            LazyVGrid(columns: columns, spacing: Space.xs) {
                 ForEach(Array(weekdayLetters.enumerated()), id: \.offset) { _, letter in
-                    Text(letter).font(.caption2.weight(.semibold)).foregroundStyle(Theme.dim).frame(height: 20)
+                    Text(letter).font(.caption2.weight(.semibold)).foregroundStyle(ThemeColor.dim).frame(height: 20)
                 }
                 ForEach(Array(HistoryCalendar.cells(forMonthOf: month, calendar: calendar).enumerated()), id: \.offset) { _, day in
                     if let day { dayCell(day) } else { Color.clear.frame(height: 40) }
                 }
             }
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Theme.card))
+        .padding(Space.m)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(ThemeColor.card))
         .frame(maxWidth: 520)   // on a wide Mac window a full-width month is mostly empty circles
     }
 
@@ -174,10 +174,10 @@ private struct CalendarCard: View {
         } label: {
             Text("\(calendar.component(.day, from: day))")
                 .font(.subheadline.weight(count > 0 ? .bold : .regular).monospacedDigit())
-                .foregroundStyle(count > 0 ? Theme.background : (today ? Theme.accent : Theme.dim))
+                .foregroundStyle(count > 0 ? ThemeColor.onAccent : (today ? ThemeColor.accent : ThemeColor.dim))
                 .frame(maxWidth: .infinity, minHeight: 40)
-                .background(Circle().fill(count > 0 ? (count > 1 ? Theme.flameTop : Theme.accent) : .clear))
-                .overlay(Circle().stroke(selected ? Theme.text : (today && count == 0 ? Theme.accent.opacity(0.6) : .clear), lineWidth: 2))
+                .background(Circle().fill((count > 1 ? ThemeColor.accentBright : ThemeColor.accent).opacity(count > 0 ? 1 : 0)))
+                .overlay(Circle().stroke(selected ? AnyShapeStyle(ThemeColor.text) : AnyShapeStyle(ThemeColor.accent.opacity(today && count == 0 ? 0.6 : 0)), lineWidth: 2))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -191,15 +191,15 @@ struct WorkoutRow: View {
     let workout: Workout
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(workout.title).font(.headline)
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text(workout.title).textRole(.headline)
             Text([Format.date(workout.startedAt).formatted(date: .abbreviated, time: .shortened),
                   WorkoutMath.seconds(workout).map(Format.duration(seconds:)),
                   Format.volume(kg: WorkoutMath.volumeKg(workout), unit: model.unit),
                   workout.isOffDay ? "Off day" : nil].compactMap { $0 }.joined(separator: " · "))
-                .font(.caption).foregroundStyle(Theme.dim)
+                .textRole(.caption).foregroundStyle(ThemeColor.dim)
             Text(workout.exercises.map { model.name(for: $0.exerciseID) }.joined(separator: ", "))
-                .font(.caption).foregroundStyle(Theme.dim).lineLimit(1)
+                .textRole(.caption).foregroundStyle(ThemeColor.dim).lineLimit(1)
         }
     }
 }
@@ -227,22 +227,22 @@ struct WorkoutDetailView: View {
                     if let score = r.sleepScore { LabeledContent("Sleep score", value: Units.trimmed(score, places: 0)) }
                     if let hrv = r.hrvMs { LabeledContent("HRV", value: Units.trimmed(hrv, places: 0) + " ms") }
                     if let hr = r.restingHR { LabeledContent("Resting heart rate", value: Units.trimmed(hr, places: 0) + " bpm") }
-                    Text(r.source == "eight_sleep" ? "From Eight Sleep" : "From Apple Health").font(.caption).foregroundStyle(Theme.dim)
-                }.listRowBackground(Theme.card)
+                    Text(r.source == "eight_sleep" ? "From Eight Sleep" : "From Apple Health").textRole(.caption).foregroundStyle(ThemeColor.dim)
+                }.listRowBackground(ThemeColor.card.view)
             }
-            if let notes = workout.notes { Section("Notes") { Text(notes) }.listRowBackground(Theme.card) }
+            if let notes = workout.notes { Section("Notes") { Text(notes) }.listRowBackground(ThemeColor.card.view) }
             ForEach(Array(workout.exercises.enumerated()), id: \.offset) { _, block in
                 let tracking = model.exercises.first { $0.id == block.exerciseID }?.tracking ?? .weightReps
                 Section(model.name(for: block.exerciseID)) {
                     ForEach(Array(block.sets.enumerated()), id: \.offset) { j, set in
                         HStack {
-                            Text(set.type == .normal ? "\(j + 1)" : String(set.type.rawValue.first!).uppercased()).foregroundStyle(Theme.dim).frame(width: 28, alignment: .leading)
+                            Text(set.type == .normal ? "\(j + 1)" : String(set.type.rawValue.first!).uppercased()).foregroundStyle(ThemeColor.dim).frame(width: 28, alignment: .leading)
                             Text(SetFormat.describe(set, tracking: tracking, unit: model.unit))
-                            if let rpe = set.rpe { Spacer(); Text("RPE \(Units.trimmed(rpe))").font(.caption).foregroundStyle(Theme.dim) }
+                            if let rpe = set.rpe { Spacer(); Text("RPE \(Units.trimmed(rpe))").textRole(.caption).foregroundStyle(ThemeColor.dim) }
                         }
                     }
-                    if let notes = block.notes { Text(notes).font(.footnote).foregroundStyle(Theme.dim) }
-                }.listRowBackground(Theme.card)
+                    if let notes = block.notes { Text(notes).textRole(.footnote).foregroundStyle(ThemeColor.dim) }
+                }.listRowBackground(ThemeColor.card.view)
             }
         }
         .themedList()

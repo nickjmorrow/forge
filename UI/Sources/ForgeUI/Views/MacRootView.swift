@@ -1,4 +1,5 @@
 #if os(macOS)
+import SharedUI
 import SwiftUI
 
 /// The Mac app: a sidebar for reviewing data and managing routines, guides and the library. Workouts are logged on the phone.
@@ -34,7 +35,7 @@ public struct MacRootView: View {
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 190)
             .scrollContentBackground(.hidden)
-            .background(Theme.bar.ignoresSafeArea())   // oxblood instead of the system's neutral sidebar gray
+            .background(ThemeColor.bar, ignoresSafeAreaEdges: .all)   // oxblood instead of the system's neutral sidebar gray
         } detail: {
             switch section {
             case .dashboard: DashboardView()

@@ -77,7 +77,7 @@ struct DashboardContent: View {
             VStack(alignment: .leading, spacing: Space.m) {
                 ForEach(records) { r in
                     HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                        Image(systemName: "trophy.fill").font(.caption).foregroundStyle(ThemeColor.record).accessibilityHidden(true)
+                        Image(systemName: "trophy.fill").textRole(.caption).foregroundStyle(ThemeColor.record).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: Space.xxs) {
                             Text(r.name).lineLimit(1).foregroundStyle(ThemeColor.text)
                             Text(DisplayFormat.summary(["1RM ≈ " + Format.volume(kg: r.e1RMKg, unit: model.unit),

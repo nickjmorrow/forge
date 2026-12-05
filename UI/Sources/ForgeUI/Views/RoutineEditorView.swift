@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 struct RoutineEditorView: View {
@@ -17,25 +18,25 @@ struct RoutineEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextField("Routine name", text: $draft.title) }.listRowBackground(Theme.card)
+                Section { TextField("Routine name", text: $draft.title) }.listRowBackground(ThemeColor.card.view)
                 if draft.exercises.count > 1 {
                     Section {
                         Button { reordering.toggle() } label: {
                             Label(reordering ? "Done Reordering" : "Reorder Exercises", systemImage: reordering ? "checkmark" : "arrow.up.arrow.down")
                         }
-                    }.listRowBackground(Theme.card)
+                    }.listRowBackground(ThemeColor.card.view)
                 }
                 if reordering {
                     Section {
                         ForEach(Array(draft.exercises.indices), id: \.self) { i in
                             HStack {
-                                Text(model.name(for: draft.exercises[i].exerciseID)).foregroundStyle(Theme.text)
+                                Text(model.name(for: draft.exercises[i].exerciseID)).foregroundStyle(ThemeColor.text)
                                 Spacer(minLength: 8)
-                                Text(RoutineMath.sets(draft.exercises[i].sets.count)).font(.subheadline).foregroundStyle(Theme.dim)
+                                Text(RoutineMath.sets(draft.exercises[i].sets.count)).textRole(.secondary).foregroundStyle(ThemeColor.dim)
                             }
                         }
                         .onMove { source, destination in draft.exercises.move(fromOffsets: source, toOffset: destination) }
-                    }.listRowBackground(Theme.card)
+                    }.listRowBackground(ThemeColor.card.view)
                 } else {
                     BlocksEditor(blocks: $draft.exercises)
                 }

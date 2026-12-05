@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 /// Edits a list of exercises with their sets: used for routines (planned sets) and for past workouts (logged sets).
@@ -30,7 +31,7 @@ struct BlocksEditor: View {
                             revision += 1
                         }
                     }
-            }.listRowBackground(Theme.card)
+            }.listRowBackground(ThemeColor.card.view)
         }
         .id(revision)
     }
@@ -51,11 +52,11 @@ struct BlocksEditor: View {
             if showsRest {
                 ForEach(blocks[i].alternatives ?? [], id: \.self) { id in
                     HStack {
-                        Text("or").foregroundStyle(Theme.dim)
+                        Text("or").foregroundStyle(ThemeColor.dim)
                         Text(model.name(for: id))
                         Spacer()
                         Button("Remove \(model.name(for: id)) as an alternative", systemImage: "minus.circle") { removeAlternative(i, id) }
-                            .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(Theme.dim)
+                            .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(ThemeColor.dim)
                     }
                 }
             }
@@ -88,11 +89,11 @@ struct BlocksEditor: View {
                     revision += 1
                 }
             }
-        }.listRowBackground(Theme.card)
+        }.listRowBackground(ThemeColor.card.view)
     }
 
     private func setRow(_ i: Int, _ j: Int, _ trackingType: TrackingType) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Space.s) {
             Menu {
                 ForEach([SetType.normal, .warmup, .failure, .drop], id: \.self) { t in
                     Button(t.rawValue.capitalized) { blocks[i].sets[j].type = t; revision += 1 }
@@ -113,8 +114,8 @@ struct BlocksEditor: View {
             if showsCompletion {
                 Button { blocks[i].sets[j].completed.toggle(); revision += 1 } label: {
                     Image(systemName: blocks[i].sets[j].completed ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(blocks[i].sets[j].completed ? Theme.done : Theme.dim)
-                        .frame(width: 44, height: 44)
+                        .foregroundStyle(blocks[i].sets[j].completed ? ThemeColor.done : ThemeColor.dim)
+                        .frame(width: Target.minimum, height: Target.minimum)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

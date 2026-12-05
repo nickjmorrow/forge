@@ -1,5 +1,6 @@
 import Charts
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 /// Bodyweight by day: a trend, the entries, and a way to add or delete one.
@@ -27,25 +28,25 @@ struct BodyweightView: View {
             if points.count > 1 {
                 Section("Trend") {
                     Chart(points) {
-                        LineMark(x: .value("Day", $0.date), y: .value("Weight", $0.value)).foregroundStyle(Theme.accent)
-                        PointMark(x: .value("Day", $0.date), y: .value("Weight", $0.value)).foregroundStyle(Theme.accent)
+                        LineMark(x: .value("Day", $0.date), y: .value("Weight", $0.value)).foregroundStyle(ThemeColor.accent)
+                        PointMark(x: .value("Day", $0.date), y: .value("Weight", $0.value)).foregroundStyle(ThemeColor.accent)
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
                     .frame(height: 160)
-                }.listRowBackground(Theme.card)
+                }.listRowBackground(ThemeColor.card.view)
             }
             Section("Entries") {
                 ForEach(model.bodyweights, id: \.date) { e in
                     HStack {
                         Text(Self.dayFormat.date(from: e.date)?.formatted(date: .abbreviated, time: .omitted) ?? e.date)
                         Spacer()
-                        Text(Units.format(kg: e.kg, unit: model.unit) + " " + model.unit.rawValue).monospacedDigit().foregroundStyle(Theme.dim)
+                        Text(Units.format(kg: e.kg, unit: model.unit) + " " + model.unit.rawValue).monospacedDigit().foregroundStyle(ThemeColor.dim)
                     }
-                    .swipeActions { Button("Delete", role: .destructive) { model.deleteBodyweight(date: e.date) }.tint(Theme.danger) }
+                    .swipeActions { Button("Delete", role: .destructive) { model.deleteBodyweight(date: e.date) }.tint(ThemeColor.danger) }
                     .contextMenu { Button("Delete", systemImage: "trash", role: .destructive) { model.deleteBodyweight(date: e.date) } }
                 }
-                if model.bodyweights.isEmpty { Text("No entries yet. Add one with +.").foregroundStyle(Theme.dim) }
-            }.listRowBackground(Theme.card)
+                if model.bodyweights.isEmpty { Text("No entries yet. Add one with +.").foregroundStyle(ThemeColor.dim) }
+            }.listRowBackground(ThemeColor.card.view)
         }
         .themedList()
         .navigationTitle("Bodyweight")
@@ -70,9 +71,9 @@ private struct AddBodyweightSheet: View {
                     HStack {
                         Text("Weight (\(model.unit.rawValue))")
                         Spacer()
-                        TextField("", text: $text, prompt: Text("0").foregroundStyle(Theme.dim)).multilineTextAlignment(.trailing).numericKeyboard().frame(width: 100)
+                        TextField("", text: $text, prompt: Text("0").foregroundStyle(ThemeColor.dim)).multilineTextAlignment(.trailing).numericKeyboard().frame(width: 100)
                     }
-                }.listRowBackground(Theme.card)
+                }.listRowBackground(ThemeColor.card.view)
             }
             .themedList()
             .navigationTitle("Add Bodyweight")

@@ -46,7 +46,7 @@ struct ValueField: View {
     }
 
     var body: some View {
-        let field = TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Theme.dim))
+        let field = TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(ThemeColor.dim))
             .focused($focused)
             .multilineTextAlignment(alignment)
             .numericKeyboard()
@@ -58,14 +58,14 @@ struct ValueField: View {
             field
                 .font(.callout.monospacedDigit())
                 .frame(height: 22)
-                .padding(.horizontal, 3)
-                .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(focused ? Theme.raised : .clear))
+                .padding(.horizontal, Space.xs)
+                .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.raised.opacity(focused ? 1 : 0)))
         } else {
             field
-                .font(.body.monospacedDigit())
-                .frame(minHeight: 44)
-                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Theme.field))
-                .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).stroke(focused ? Theme.accent : Theme.line.opacity(0.7), lineWidth: focused ? 1.5 : 1))
+                .textRole(.figure)
+                .frame(minHeight: Target.minimum)
+                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ThemeColor.field))
+                .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).stroke(focused ? AnyShapeStyle(ThemeColor.accent) : AnyShapeStyle(ThemeColor.line.opacity(0.7)), lineWidth: focused ? 1.5 : 1))
         }
     }
 
@@ -107,7 +107,7 @@ struct StatLine: View {
     var body: some View {
         Text(parts.joined(separator: "  ·  "))
             .font(.subheadline.monospacedDigit())
-            .foregroundStyle(Theme.dim)
+            .foregroundStyle(ThemeColor.dim)
     }
 }
 
@@ -133,10 +133,10 @@ private struct SwipeToDelete: ViewModifier {
             .background(alignment: .trailing) {
                 if offset < 0 {
                     Button(role: .destructive) { delete() } label: {
-                        Image(systemName: "trash").font(.headline)
+                        Image(systemName: "trash").textRole(.headline)
                             .frame(width: max(revealWidth, -offset)).frame(maxHeight: .infinity)
-                            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Theme.danger))
-                            .foregroundStyle(Theme.background)
+                            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(ThemeColor.danger))
+                            .foregroundStyle(ThemeColor.background)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(label)

@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -27,12 +28,12 @@ public struct SettingsView: View {
                         Text("Pounds (lb)").tag(WeightUnit.lb)
                         Text("Kilograms (kg)").tag(WeightUnit.kg)
                     }
-                }.listRowBackground(Theme.card)
+                }.listRowBackground(ThemeColor.card.view)
                 Section("Training") {
                     Stepper("Default rest  \(Units.clock(seconds: model.defaultRestSeconds))", value: $model.defaultRestSeconds, in: 15...300, step: 15)
                     NavigationLink("Bodyweight") { BodyweightView() }
                     NavigationLink("Changes and undo") { ChangesView() }
-                }.listRowBackground(Theme.card)
+                }.listRowBackground(ThemeColor.card.view)
                 if model.healthAvailable {
                     Section {
                         LabeledContent("Status", value: connectingHealth ? "Waiting for permission…" : (model.healthEnabled ? "Connected" : "Not connected"))
@@ -46,11 +47,11 @@ public struct SettingsView: View {
                         .disabled(connectingHealth)
                     } header: { Text("Apple Health") } footer: {
                         Text("Finished workouts are saved to Health, and sleep, HRV and resting heart rate are read so your Mac and Claude can see recovery next to training.")
-                    }.listRowBackground(Theme.card)
+                    }.listRowBackground(ThemeColor.card.view)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Status").font(.caption).foregroundStyle(Theme.dim)
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text("Status").textRole(.caption).foregroundStyle(ThemeColor.dim)
                         Text(model.syncStatus)
                     }
                     if model.syncConfigured {
@@ -72,11 +73,11 @@ public struct SettingsView: View {
                             catch { syncSetupError = (error as? ForgeError)?.message ?? "\(error)" }
                         }
                         .disabled(hubURL.isEmpty || hubToken.isEmpty)
-                        if let syncSetupError { Text(syncSetupError).font(.footnote).foregroundStyle(Theme.danger) }
+                        if let syncSetupError { Text(syncSetupError).textRole(.footnote).foregroundStyle(ThemeColor.danger) }
                     }
                 } header: { Text("Sync") } footer: {
                     Text("Keeps your phone, Mac and Claude on the same workouts. The token comes from the hub's tokens file.")
-                }.listRowBackground(Theme.card)
+                }.listRowBackground(ThemeColor.card.view)
                 Section {
                     SecureField("Hevy API key", text: $apiKey)
                     Button { runImport() } label: {
@@ -85,13 +86,13 @@ public struct SettingsView: View {
                     .disabled(apiKey.trimmingCharacters(in: .whitespaces).isEmpty || importing)
                     if let report {
                         Text("Added \(report.exercises.added) exercises, \(report.routines.added) routines, \(report.workouts.added) workouts. Skipped \(report.workouts.skipped + report.routines.skipped + report.exercises.skipped) already here.")
-                            .font(.footnote)
-                        ForEach(report.warnings.prefix(3), id: \.self) { Text($0).font(.caption).foregroundStyle(Theme.dim) }
+                            .textRole(.footnote)
+                        ForEach(report.warnings.prefix(3), id: \.self) { Text($0).textRole(.caption).foregroundStyle(ThemeColor.dim) }
                     }
-                    if let importError { Text(importError).font(.footnote).foregroundStyle(Theme.danger) }
+                    if let importError { Text(importError).textRole(.footnote).foregroundStyle(ThemeColor.danger) }
                 } header: { Text("Hevy") } footer: {
                     Text("Create a key at hevy.com → Settings → Developer. It's only used for this import and isn't stored. Running the import again only adds what's new.")
-                }.listRowBackground(Theme.card)
+                }.listRowBackground(ThemeColor.card.view)
                 Section("Library") {
                     Button("Add starter exercises") { model.addStarterLibrary() }
                     Button("Export all data…") {
@@ -100,9 +101,9 @@ public struct SettingsView: View {
                     LabeledContent("Exercises", value: "\(model.exercises.count)")
                     LabeledContent("Routines", value: "\(model.routines.count)")
                     LabeledContent("Workouts", value: "\(model.workouts.count)")
-                }.listRowBackground(Theme.card)
+                }.listRowBackground(ThemeColor.card.view)
                 if let error = model.lastError {
-                    Section("Last error") { Text(error).font(.footnote); Button("Clear") { model.lastError = nil } }.listRowBackground(Theme.card)
+                    Section("Last error") { Text(error).textRole(.footnote); Button("Clear") { model.lastError = nil } }.listRowBackground(ThemeColor.card.view)
                 }
             }
             .formStyle(.grouped)

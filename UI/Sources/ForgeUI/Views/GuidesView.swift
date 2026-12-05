@@ -22,10 +22,10 @@ struct GuidesView: View {
         NavigationStack {
             HStack(spacing: 0) {
                 guideList.frame(width: 240)
-                Rectangle().fill(Theme.line.opacity(0.5)).frame(width: 1).ignoresSafeArea()
+                Rectangle().fill(ThemeColor.line.opacity(0.5)).frame(width: 1).ignoresSafeArea()
                 detail.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .background(Theme.background)
+            .background(ThemeColor.background)
             .navigationTitle("Mobility & Flexibility")
             .onAppear { if selection == nil { selection = model.guides.first?.id } }
             .onChange(of: model.guides) { old, new in
@@ -66,13 +66,13 @@ struct GuidesView: View {
         List {
             ForEach(model.guides) { g in
                 Button { leave(.select(g.id)) } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(g.title).font(.body.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1)
-                        Text(GuideEdits.stepsLabel(g.stepCount)).font(.caption).foregroundStyle(Theme.dim)
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text(g.title).font(.body.weight(.medium)).foregroundStyle(ThemeColor.text).lineLimit(1)
+                        Text(GuideEdits.stepsLabel(g.stepCount)).textRole(.caption).foregroundStyle(ThemeColor.dim)
                     }
-                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .padding(.horizontal, Space.m).padding(.vertical, Space.s)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(selection == g.id ? Theme.raised : .clear))
+                    .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.raised.opacity(selection == g.id ? 1 : 0)))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -94,7 +94,7 @@ struct GuidesView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(Theme.bar)
+        .background(ThemeColor.bar)
     }
 
     @ViewBuilder private var detail: some View {
@@ -157,12 +157,12 @@ private struct GuideDetail: View {
                 GuideEditor(draft: $draft).frame(maxWidth: 640)
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        Text(guide.title).font(.largeTitle.weight(.semibold)).foregroundStyle(Theme.text)
+                    VStack(alignment: .leading, spacing: Space.xl) {
+                        Text(guide.title).font(.largeTitle.weight(.semibold)).foregroundStyle(ThemeColor.text)
                         GuideContent(guide: guide)
                     }
                     .frame(maxWidth: 640, alignment: .leading)
-                    .padding(28)
+                    .padding(Space.xxl)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }

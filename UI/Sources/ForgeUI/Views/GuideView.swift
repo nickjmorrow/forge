@@ -9,41 +9,41 @@ struct GuideContent: View {
     private var hasFigures: Bool { guide.sections.contains { $0.steps.contains { $0.figure != nil } } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: Space.xl) {
             if let notes = guide.notes {
-                Text(GuideEdits.linked(notes)).font(.subheadline).foregroundStyle(Theme.dim)
+                Text(GuideEdits.linked(notes)).textRole(.secondary).foregroundStyle(ThemeColor.dim)
             }
             if guide.sections.isEmpty {
-                Text("No steps yet.").font(.subheadline).foregroundStyle(Theme.dim)
+                Text("No steps yet.").textRole(.secondary).foregroundStyle(ThemeColor.dim)
             }
             ForEach(Array(guide.sections.enumerated()), id: \.offset) { _, section in
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Space.s) {
                     if !section.title.isEmpty {
-                        Text(section.title.uppercased()).font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
-                            .padding(.horizontal, 4)
+                        Text(section.title.uppercased()).textRole(.columnHeader).foregroundStyle(ThemeColor.dim)
+                            .padding(.horizontal, Space.xs)
                             .accessibilityAddTraits(.isHeader)
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         if section.steps.isEmpty {
-                            Text("No steps yet.").font(.subheadline).foregroundStyle(Theme.dim).padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                            Text("No steps yet.").textRole(.secondary).foregroundStyle(ThemeColor.dim).padding(Space.l).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         ForEach(Array(section.steps.enumerated()), id: \.offset) { i, step in
-                            if i > 0 { Rectangle().fill(Theme.line.opacity(0.5)).frame(height: 1).padding(.leading, 14) }
-                            HStack(alignment: .center, spacing: 12) {
+                            if i > 0 { Rectangle().fill(ThemeColor.line.opacity(0.5)).frame(height: 1).padding(.leading, Space.l) }
+                            HStack(alignment: .center, spacing: Space.m) {
                                 if hasFigures { StepFigure(figure: step.figure) }
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(step.name).font(.body).foregroundStyle(Theme.text)
+                                VStack(alignment: .leading, spacing: Space.xs) {
+                                    Text(step.name).textRole(.body).foregroundStyle(ThemeColor.text)
                                     if let cue = step.cue {
-                                        Text(GuideEdits.linked(cue)).font(.subheadline).foregroundStyle(Theme.dim)
+                                        Text(GuideEdits.linked(cue)).textRole(.secondary).foregroundStyle(ThemeColor.dim)
                                     }
                                 }
                                 .accessibilityElement(children: .combine)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 14).padding(.vertical, 11)
+                            .padding(.horizontal, Space.l).padding(.vertical, Space.m)
                         }
                     }
-                    .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Theme.card))
+                    .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(ThemeColor.card))
                 }
             }
         }
@@ -64,8 +64,8 @@ private struct StepFigure: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Show the movement larger")
                 .popover(isPresented: $isEnlarged) {
-                    FigureView(figure: figure).frame(width: 260, height: 260).padding(12)
-                        .background(Theme.bar)
+                    FigureView(figure: figure).frame(width: 260, height: 260).padding(Space.m)
+                        .background(ThemeColor.bar)
                         .presentationCompactAdaptation(.popover)
                 }
         } else {
@@ -79,10 +79,10 @@ struct GuideRow: View {
     let guide: Guide
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(guide.title).font(.headline).foregroundStyle(Theme.text)
+        HStack(spacing: Space.m) {
+            Text(guide.title).textRole(.headline).foregroundStyle(ThemeColor.text)
             Spacer(minLength: 8)
-            Text(GuideEdits.stepsLabel(guide.stepCount)).font(.subheadline).foregroundStyle(Theme.dim)
+            Text(GuideEdits.stepsLabel(guide.stepCount)).textRole(.secondary).foregroundStyle(ThemeColor.dim)
         }
     }
 }
@@ -130,9 +130,9 @@ struct GuideView: View {
             if draft != nil {
                 GuideEditor(draft: Binding(get: { draft ?? .blank(position: 0) }, set: { draft = $0 }))
             } else if let guide = current {
-                ScrollView { GuideContent(guide: guide).padding(16) }.background(Theme.background)
+                ScrollView { GuideContent(guide: guide).padding(Space.l) }.background(ThemeColor.background)
             } else {
-                ContentUnavailableView("This guide was deleted", systemImage: "trash").background(Theme.background)
+                ContentUnavailableView("This guide was deleted", systemImage: "trash").background(ThemeColor.background)
             }
         }
         .navigationTitle(draft != nil ? (id == nil ? "New Guide" : "Edit Guide") : (current?.title ?? ""))
@@ -192,7 +192,7 @@ struct GuideListSheet: View {
                 ForEach(model.guides) { guide in
                     NavigationLink(value: GuideRoute(id: guide.id, editable: false)) { GuideRow(guide: guide) }
                 }
-                .listRowBackground(Theme.card)
+                .listRowBackground(ThemeColor.card.view)
             }
             .themedList()
             .guideDestinations()
@@ -222,8 +222,8 @@ struct GuidesHomeSection: View {
                         Button("Delete", systemImage: "trash", role: .destructive) { deleting = guide }
                     }
                     .swipeActions {
-                        Button("Delete", role: .destructive) { deleting = guide }.tint(Theme.danger)
-                        Button("Edit") { editing = EditTarget(guide: guide) }.tint(Theme.info)
+                        Button("Delete", role: .destructive) { deleting = guide }.tint(ThemeColor.danger)
+                        Button("Edit") { editing = EditTarget(guide: guide) }.tint(ThemeColor.info)
                     }
             }
             .onMove { source, destination in
@@ -241,6 +241,6 @@ struct GuidesHomeSection: View {
                     Button("Cancel", role: .cancel) {}
                 }
         }
-        .listRowBackground(Theme.card)
+        .listRowBackground(ThemeColor.card.view)
     }
 }

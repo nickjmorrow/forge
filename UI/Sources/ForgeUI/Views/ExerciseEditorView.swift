@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 /// Create or edit an exercise. `onSaved` receives the exercise id.
@@ -45,7 +46,7 @@ struct ExerciseEditorView: View {
                     Text("Distance").tag(TrackingType.distance)
                     Text("Distance & duration").tag(TrackingType.distanceDuration)
                 }
-              }.listRowBackground(Theme.card)
+              }.listRowBackground(ThemeColor.card.view)
             }
             .formStyle(.grouped)
             .themedList()

@@ -1,4 +1,5 @@
 import ForgeCore
+import SharedUI
 import SwiftUI
 
 /// Search the library and pick one exercise (or create a new one).
@@ -32,21 +33,21 @@ struct ExercisePickerView: View {
                 }
                 ForEach(results) { e in
                     Button { onPick(e.id); dismiss() } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(e.name).foregroundStyle(.primary)
+                        VStack(alignment: .leading, spacing: Space.xxs) {
+                            Text(e.name).foregroundStyle(ThemeColor.text)
                             Text([e.primaryMuscle.map(Muscles.title), e.equipment.map(Muscles.title)].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(Theme.dim)
+                                .textRole(.caption).foregroundStyle(ThemeColor.dim)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .listRowBackground(Theme.card)
+                    .listRowBackground(ThemeColor.card.view)
                 }
                 // The toolbar's New button is hidden while the search field is open, so creating is offered in the results too.
                 if !typedName.isEmpty, !model.exercises.contains(where: { $0.name.caseInsensitiveCompare(typedName) == .orderedSame }) {
                     Button { showNew = true } label: { Label("Create “\(typedName)”", systemImage: "plus") }
-                        .listRowBackground(Theme.card)
+                        .listRowBackground(ThemeColor.card.view)
                 }
                 if results.isEmpty {
                     ContentUnavailableView(model.exercises.isEmpty ? "No exercises yet" : "No matches",
@@ -72,9 +73,9 @@ struct ExercisePickerView: View {
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.subheadline.weight(selected ? .semibold : .regular))
-                .padding(.horizontal, 14).frame(minHeight: 44)
-                .background(Capsule().fill(selected ? Theme.accent : Theme.field))
-                .foregroundStyle(selected ? Theme.background : Theme.text)
+                .padding(.horizontal, Space.l).frame(minHeight: Target.minimum)
+                .background(Capsule().fill(selected ? ThemeColor.accent : ThemeColor.field))
+                .foregroundStyle(selected ? ThemeColor.onAccent : ThemeColor.text)
         }
         .buttonStyle(PressableStyle())
     }

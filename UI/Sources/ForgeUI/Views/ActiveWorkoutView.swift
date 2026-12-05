@@ -26,7 +26,7 @@ public struct ActiveWorkoutView: View {
     public var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(spacing: 12) {
+                LazyVStack(spacing: Space.m) {
                     ElapsedHeader(startedAt: session.workout.startedAt, offDay: session.workout.isOffDay) { session.setOffDay(!session.workout.isOffDay) }
                     ForEach(BlockRowItem.items(workout: session.workout, ids: session.blockIDs, setIDs: session.setIDs)) { row in
                         let block = row.block
@@ -46,7 +46,7 @@ public struct ActiveWorkoutView: View {
                     }
                     Button { showPicker = true } label: { Label("Add Exercise", systemImage: "plus") }
                         .buttonStyle(QuietButtonStyle())
-                        .padding(.top, 4)
+                        .padding(.top, Space.xs)
                     // Finishing is also here, where the thumb already is after the last set; it lights up once every set is ticked.
                     if loggedCount > 0 {
                         if loggedCount == allSets.count {
@@ -56,12 +56,12 @@ public struct ActiveWorkoutView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
+                .padding(.horizontal, Space.l)
+                .padding(.bottom, Space.xl)
                 .motion(value: session.blockIDs)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(Theme.background)
+            .background(ThemeColor.background)
             .safeAreaInset(edge: .bottom) { RestBar(session: session) }
             .navigationTitle(session.workout.title)
             .inlineTitle()
@@ -176,17 +176,17 @@ private struct ElapsedHeader: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let elapsed = Int(context.date.timeIntervalSince(Format.date(startedAt)))
-            HStack(spacing: 6) {
+            HStack(spacing: Space.s) {
                 Image(systemName: "clock")
                 Text(Units.clock(seconds: elapsed)).monospacedDigit().contentTransition(.numericText())
                     .accessibilityLabel("Elapsed").accessibilityValue(Units.clock(seconds: elapsed))
                 Spacer()
                 Button(action: toggleOffDay) {
                     Label(offDay ? "Off day · 80%" : "Off day", systemImage: offDay ? "moon.fill" : "moon")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 12).frame(minHeight: 44)
-                        .foregroundStyle(offDay ? Theme.background : Theme.dim)
-                        .background(Capsule().fill(offDay ? Theme.accent : Theme.field).frame(height: 30))
+                        .textRole(.columnHeader)
+                        .padding(.horizontal, Space.m).frame(minHeight: Target.minimum)
+                        .foregroundStyle(offDay ? ThemeColor.onAccent : ThemeColor.dim)
+                        .background(Capsule().fill(offDay ? ThemeColor.accent : ThemeColor.field).frame(height: 30))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableStyle())
@@ -194,8 +194,8 @@ private struct ElapsedHeader: View {
                 .accessibilityValue(offDay ? "On, weights at 80 percent" : "Off")
                 .accessibilityHint("Lighter weights today. Your routine and next time's numbers stay as they are.")
             }
-            .font(.subheadline)
-            .foregroundStyle(Theme.dim)
+            .textRole(.secondary)
+            .foregroundStyle(ThemeColor.dim)
         }
     }
 }
@@ -228,12 +228,12 @@ private struct ExerciseCard: View, Equatable {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .top, spacing: 4) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(.headline)
-                    if !caption.isEmpty { Text(caption).font(.caption).foregroundStyle(Theme.dim) }
-                    if let aim { Label(aim, systemImage: "arrow.up.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent) }
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(alignment: .top, spacing: Space.xs) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text(name).textRole(.headline)
+                    if !caption.isEmpty { Text(caption).textRole(.caption).foregroundStyle(ThemeColor.dim) }
+                    if let aim { Label(aim, systemImage: "arrow.up.right").textRole(.columnHeader).foregroundStyle(ThemeColor.accent) }
                 }
                 Spacer(minLength: 4)
                 restChip
@@ -243,24 +243,24 @@ private struct ExerciseCard: View, Equatable {
                     Button("Move Down", systemImage: "arrow.down") { move(1) }.disabled(index >= count - 1)
                     Button("Remove Exercise", systemImage: "trash", role: .destructive) { if let i = session.blockIndex(blockID) { session.removeExercise(at: i) } }
                 } label: {
-                    Image(systemName: "ellipsis").font(.title3).foregroundStyle(Theme.dim).frame(width: 44, height: 44)
+                    Image(systemName: "ellipsis").font(.title3).foregroundStyle(ThemeColor.dim).frame(width: Target.minimum, height: Target.minimum)
                 }
                 .accessibilityLabel("Exercise options")
             }
             if !alternatives.isEmpty, !block.sets.contains(where: \.completed) { alternativesRow }
             TextField("", text: Binding(get: { block.notes ?? "" }, set: { text in if let i = session.blockIndex(blockID) { session.setNotes(exercise: i, text) } }),
-                      prompt: Text("Notes").foregroundStyle(Theme.dim))
-                .font(.subheadline)
-                .padding(.bottom, 6)
-            HStack(spacing: 8) {
+                      prompt: Text("Notes").foregroundStyle(ThemeColor.dim))
+                .textRole(.secondary)
+                .padding(.bottom, Space.s)
+            HStack(spacing: Space.s) {
                 Text("SET").frame(width: 32)
                 Text("PREVIOUS").frame(maxWidth: .infinity)
                 ForEach(tracking.columns, id: \.self) { Text($0.title(unit: unit, tracking: tracking)).frame(width: 64) }
-                Spacer().frame(width: 44)
+                Spacer().frame(width: Target.minimum)
             }
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(Theme.dim)
-            VStack(spacing: 4) {
+            .foregroundStyle(ThemeColor.dim)
+            VStack(spacing: Space.xs) {
                 ForEach(SetRowItem.items(sets: block.sets, ids: setIDs, previous: previous)) { row in
                     SetRow(session: session, blockID: blockID, setID: row.id, entry: row.entry, previous: row.previous,
                            label: row.label, tracking: tracking, unit: unit)
@@ -269,13 +269,13 @@ private struct ExerciseCard: View, Equatable {
                 }
             }
             .motion(value: setIDs)
-            if tracking.columns.contains(.duration) { stopwatchRow.padding(.top, 6) }
+            if tracking.columns.contains(.duration) { stopwatchRow.padding(.top, Space.s) }
             Button { if let i = session.blockIndex(blockID) { session.addSet(toExercise: i) } } label: { Label("Add Set", systemImage: "plus") }
                 .buttonStyle(QuietButtonStyle())
-                .padding(.top, 6)
+                .padding(.top, Space.s)
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Theme.card))
+        .padding(Space.l)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(ThemeColor.card))
     }
 
     private func move(_ delta: Int) {
@@ -285,14 +285,14 @@ private struct ExerciseCard: View, Equatable {
     /// "or …": tap one to do it instead. Offered until a set is ticked.
     private var alternativesRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Text("or").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
+            HStack(spacing: Space.s) {
+                Text("or").textRole(.columnHeader).foregroundStyle(ThemeColor.dim)
                 ForEach(alternatives) { choice in
                     Button { if let i = session.blockIndex(blockID) { session.chooseAlternative(exercise: i, choice.id) } } label: {
-                        Text(choice.name).font(.caption.weight(.semibold)).lineLimit(1)
-                            .padding(.horizontal, 12).frame(minHeight: 44)
-                            .foregroundStyle(Theme.text)
-                            .background(Capsule().fill(Theme.field).frame(height: 30))
+                        Text(choice.name).textRole(.columnHeader).lineLimit(1)
+                            .padding(.horizontal, Space.m).frame(minHeight: Target.minimum)
+                            .foregroundStyle(ThemeColor.text)
+                            .background(Capsule().fill(ThemeColor.field).frame(height: 30))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())
@@ -305,17 +305,17 @@ private struct ExerciseCard: View, Equatable {
     /// Timed exercises (a run, a hold) get a stopwatch; stopping it writes the time into the next set that isn't done.
     @ViewBuilder private var stopwatchRow: some View {
         if let stopwatch {
-            HStack(spacing: 10) {
+            HStack(spacing: Space.m) {
                 if let startedAt = stopwatch.startedAt {
                     TimelineView(.periodic(from: startedAt, by: 1)) { context in
                         Text(Units.clock(seconds: stopwatch.elapsedSeconds(now: context.date)))
-                            .font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Theme.accent)
+                            .font(.title.weight(.bold).monospacedDigit()).foregroundStyle(ThemeColor.accent)
                             .contentTransition(.numericText())
                     }
                     .accessibilityLabel("Stopwatch")
                 } else {
                     Text(Units.clock(seconds: stopwatch.elapsedSeconds(now: Date())))
-                        .font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Theme.dim)
+                        .font(.title.weight(.bold).monospacedDigit()).foregroundStyle(ThemeColor.dim)
                         .accessibilityLabel("Stopwatch, paused")
                 }
                 Spacer()
@@ -344,14 +344,14 @@ private struct ExerciseCard: View, Equatable {
                 }
             }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: Space.xs) {
                 Image(systemName: block.restSeconds == ExerciseBlock.restOff ? "timer.slash" : "timer")
                 Text(RestOptions.shortLabel(for: block.restSeconds, defaultSeconds: defaultRest)).monospacedDigit()
             }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(block.restSeconds == ExerciseBlock.restOff ? Theme.dim : Theme.accent)
-            .padding(.horizontal, 10)
-            .frame(minHeight: 44)
+            .textRole(.columnHeader)
+            .foregroundStyle(block.restSeconds == ExerciseBlock.restOff ? ThemeColor.dim : ThemeColor.accent)
+            .padding(.horizontal, Space.m)
+            .frame(minHeight: Target.minimum)
             .contentShape(Rectangle())
         }
         .accessibilityLabel("Rest timer")
@@ -380,7 +380,7 @@ private struct SetRow: View, Equatable {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Space.s) {
             Menu {
                 ForEach([SetType.normal, .warmup, .failure, .drop], id: \.self) { type in
                     Button(type.rawValue.capitalized) { edit { s, b, j in s.update(exercise: b, set: j) { $0.type = type } } }
@@ -388,12 +388,12 @@ private struct SetRow: View, Equatable {
                 Button("Delete Set", systemImage: "trash", role: .destructive) { edit { s, b, j in s.removeSet(exercise: b, set: j) } }
             } label: {
                 Text(label).font(.headline.monospacedDigit())
-                    .foregroundStyle(entry.type == .normal ? Theme.text : Theme.accent)
-                    .frame(width: 32, height: 44)
+                    .foregroundStyle(entry.type == .normal ? ThemeColor.text : ThemeColor.accent)
+                    .frame(width: 32, height: Target.minimum)
             }
             .accessibilityLabel("Set \(label) options")
             Text(previous.map { SetFormat.describe($0, tracking: tracking, unit: unit) } ?? "–")
-                .font(.footnote.monospacedDigit()).foregroundStyle(Theme.dim).frame(maxWidth: .infinity)
+                .font(.footnote.monospacedDigit()).foregroundStyle(ThemeColor.dim).frame(maxWidth: .infinity)
             ForEach(tracking.columns, id: \.self) { column in
                 ValueField(placeholder: previous.map { column.text(of: $0, unit: unit) } ?? "", initial: column.text(of: entry, unit: unit)) { text in
                     edit { s, b, j in s.update(exercise: b, set: j) { column.apply(text, to: &$0, unit: unit) } }
@@ -403,10 +403,10 @@ private struct SetRow: View, Equatable {
             Button { edit { s, b, j in s.toggleComplete(exercise: b, set: j) } } label: {
                 Image(systemName: entry.completed ? "checkmark.circle.fill" : "circle")
                     .font(.title)
-                    .foregroundStyle(entry.completed ? Theme.done : Theme.faint)
+                    .foregroundStyle(entry.completed ? ThemeColor.done : ThemeColor.faint)
                     .contentTransition(.symbolEffect(.replace))
                     .symbolEffect(.bounce, value: entry.completed)
-                    .frame(width: 44, height: 44)
+                    .frame(width: Target.minimum, height: Target.minimum)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(entry.completed ? "Set \(label) done" : "Mark set \(label) done")
@@ -414,7 +414,7 @@ private struct SetRow: View, Equatable {
             .sensoryFeedback(.success, trigger: entry.completed) { _, done in done }          // the app's heartbeat: a set ticked off
             #endif
         }
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(entry.completed ? Theme.done.opacity(0.12) : Theme.card))
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(entry.completed ? AnyShapeStyle(ThemeColor.done.opacity(0.12)) : AnyShapeStyle(ThemeColor.card)))
         .swipeToDelete(label: "Delete set \(label)") { edit { s, b, j in s.removeSet(exercise: b, set: j) } }
         .motion(value: entry.completed)
     }
@@ -429,12 +429,12 @@ private struct RestBar: View {
             let running = remaining > 0
             Group {
                 if running {
-                    VStack(spacing: 8) {
-                        HStack(spacing: 10) {
+                    VStack(spacing: Space.s) {
+                        HStack(spacing: Space.m) {
                             VStack(alignment: .leading, spacing: 0) {
-                                Text("Rest").font(.caption).foregroundStyle(Theme.dim)
+                                Text("Rest").textRole(.caption).foregroundStyle(ThemeColor.dim)
                                 Text(Units.clock(seconds: remaining))
-                                    .font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Theme.accent)
+                                    .font(.title.weight(.bold).monospacedDigit()).foregroundStyle(ThemeColor.accent)
                                     .contentTransition(.numericText(countsDown: true))
                                     .animation(.snappy(duration: 0.2), value: remaining)
                             }
@@ -443,11 +443,11 @@ private struct RestBar: View {
                             Button("+15") { session.adjustRest(by: 15) }.buttonStyle(QuietButtonStyle(fills: false))
                             Button("Skip") { session.skipRest() }.buttonStyle(AccentButtonStyle(compact: true))
                         }
-                        ProgressView(value: Double(remaining), total: Double(max(session.rest.totalSeconds, remaining))).tint(Theme.accent)
+                        ProgressView(value: Double(remaining), total: Double(max(session.rest.totalSeconds, remaining))).tint(ThemeColor.accent)
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .padding(.horizontal, Space.l).padding(.vertical, Space.m)
                     .background(.regularMaterial)
-                    .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 0.5) }
+                    .overlay(alignment: .top) { Rectangle().fill(ThemeColor.line).frame(height: 0.5) }
                     .accessibilityElement(children: .contain)
                     .appears(from: .bottom)
                 }
