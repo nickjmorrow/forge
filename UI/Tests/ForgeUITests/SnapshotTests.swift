@@ -94,6 +94,29 @@ import Testing
         }
     }
 
+    /// Before and after the depth cues, for a few figures named in FORGE_FIGURE_NAMES: each row is four moments flat, then four with depth.
+    @Test func figuresWithAndWithoutDepth() throws {
+        guard let path = ProcessInfo.processInfo.environment["FORGE_FIGURES_JSON"],
+              let names = ProcessInfo.processInfo.environment["FORGE_FIGURE_NAMES"]?.split(separator: ",").map(String.init) else { return }
+        let library = try JSONDecoder().decode([String: Figure].self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+        func cell(_ figure: Figure, _ phase: Double, depth: Bool) -> some View {
+            Canvas { context, size in FigureDrawing.draw(figure, pose: figure.pose(at: phase), in: &context, side: size.width, depth: depth) }
+                .frame(width: 150, height: 150)
+                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ThemeColor.field))
+        }
+        let view = VStack(alignment: .leading, spacing: 10) {
+            ForEach(names, id: \.self) { name in
+                Text(name).font(.caption).foregroundStyle(ThemeColor.text)
+                HStack(spacing: 6) {
+                    ForEach(0..<4, id: \.self) { i in cell(library[name]!, Double(i) / 4, depth: false) }
+                    Rectangle().fill(ThemeColor.line).frame(width: 1, height: 150).padding(.horizontal, 6)
+                    ForEach(0..<4, id: \.self) { i in cell(library[name]!, Double(i) / 4, depth: true) }
+                }
+            }
+        }.padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(ThemeColor.background)
+        try png(view, width: 1265, height: CGFloat(names.count) * 182 + 20, name: "figures-depth.png")
+    }
+
     private func png<V: View>(_ view: V, width: CGFloat, height: CGFloat, name: String) throws {
         let renderer = ImageRenderer(content: view.frame(width: width, height: height).environment(\.colorScheme, .dark).sharedTheme(.forge))
         renderer.scale = 1
