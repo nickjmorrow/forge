@@ -36,11 +36,16 @@ struct FinishSummaryView: View {
         NavigationStack {
             List {
                 Section {
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        Text("Workout saved").textRole(.display)
-                        StatLine(parts: [DisplayFormat.duration(seconds: durationSeconds),
-                                         Format.volume(kg: summary.volumeKg, unit: model.unit),
-                                         "\(summary.setCount) \(summary.setCount == 1 ? "set" : "sets")"])
+                    VStack(alignment: .leading, spacing: Space.m) {
+                        VStack(alignment: .leading, spacing: Space.xxs) {
+                            Label("Workout saved", systemImage: "checkmark").textRole(.caption).foregroundStyle(ThemeColor.accent)
+                            Text(workout?.title ?? "Workout").textRole(.display)
+                        }
+                        HStack(spacing: Space.s) {
+                            StatTile(value: DisplayFormat.duration(seconds: durationSeconds), label: "Duration")
+                            StatTile(value: "\(summary.setCount)", label: summary.setCount == 1 ? "Set" : "Sets")
+                            StatTile(value: Format.volume(kg: summary.volumeKg, unit: model.unit), label: "Volume")
+                        }
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 12, leading: 4, bottom: 4, trailing: 4))
@@ -61,7 +66,7 @@ struct FinishSummaryView: View {
                                     Text(record.exerciseName).textRole(.body).foregroundStyle(ThemeColor.text)
                                     Text(RecordText.detail(record, unit: model.unit)).textRole(.figureFootnote).foregroundStyle(ThemeColor.dim)
                                 }
-                            } icon: { Image(systemName: "trophy.fill").foregroundStyle(ThemeColor.record) }
+                            } icon: { IconTile(systemImage: "trophy.fill", tint: ThemeColor.record) }
                                 .accessibilityElement(children: .combine)
                         }
                     } header: {
@@ -77,7 +82,7 @@ struct FinishSummaryView: View {
                                 Text("Saved to your history. Your routine and next time's numbers are unchanged.")
                                     .textRole(.footnote).foregroundStyle(ThemeColor.dim)
                             }
-                        } icon: { Image(systemName: "moon.fill").foregroundStyle(ThemeColor.accent) }
+                        } icon: { IconTile(systemImage: "moon.fill") }
                     }
                     .listRowBackground(ThemeColor.card.view)
                 }
@@ -89,7 +94,7 @@ struct FinishSummaryView: View {
                                 Text("The weights and reps you used are now its plan. Nothing was removed.")
                                     .textRole(.footnote).foregroundStyle(ThemeColor.dim)
                             }
-                        } icon: { Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(ThemeColor.accent) }
+                        } icon: { IconTile(systemImage: "arrow.triangle.2.circlepath") }
                     }
                     .listRowBackground(ThemeColor.card.view)
                 }
@@ -106,5 +111,38 @@ struct FinishSummaryView: View {
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 420)
         #endif
+    }
+}
+
+/// One figure of the summary in a small tile: the value large, what it is under it.
+/// Forge-local until shared-ui has a stat tile (requested).
+private struct StatTile: View {
+    let value: String
+    let label: String
+
+    var body: some View {
+        VStack(spacing: Space.xxs) {
+            Text(value).textRole(.headline).monospacedDigit().foregroundStyle(ThemeColor.text).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).textRole(.caption).foregroundStyle(ThemeColor.dim)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Space.s)
+        .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ThemeColor.field))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A row's icon on a small tinted square, as the redesign draws record and routine rows.
+/// Forge-local until shared-ui has an icon tile (requested).
+struct IconTile: View {
+    let systemImage: String
+    var tint: ThemeColor = .accent
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .textRole(.callout)
+            .foregroundStyle(tint)
+            .frame(width: Target.minimum * 0.7, height: Target.minimum * 0.7)
+            .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(tint.soft(.chip)))
     }
 }
