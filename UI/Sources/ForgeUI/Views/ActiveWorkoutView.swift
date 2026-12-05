@@ -189,16 +189,27 @@ struct Alternative: Equatable, Identifiable {
     let name: String
 }
 
-/// The line under an exercise's name that says what its rep range asks for today.
+/// The line under an exercise's name that says what its rep range asks for today, with today's goal in numbers.
 enum Aim {
     static func text(block: ExerciseBlock, previous: [SetEntry], tracking: TrackingType, stepKg: Double, unit: WeightUnit) -> String? {
         guard let range = block.repRange, Progression.applies(to: tracking) else { return nil }
         let reps = "\(range.lowerBound)–\(range.upperBound) reps"
         guard let next = Progression.next(after: previous, range: range, stepKg: stepKg) else { return reps }
-        switch next.step {
-        case .addReps: return "\(reps) · one more rep than last time"
-        case .addWeight: return "\(reps) · up \(Units.format(kg: stepKg, unit: unit)) \(unit.rawValue), back to \(range.lowerBound)"
+        let step = next.step == .addWeight ? "up \(Units.format(kg: stepKg, unit: unit)) \(unit.rawValue): " : "goal "
+        return "\(reps) · \(step)\(goal(next.sets, unit: unit))"
+    }
+
+    /// "60 kg × 9, 9, 8", one weight with the reps of each set; sets at another weight follow after " · ".
+    static func goal(_ sets: [SetEntry], unit: WeightUnit) -> String {
+        var groups: [(weightKg: Double, reps: [Int])] = []
+        for set in sets {
+            guard let weightKg = set.weightKg, let reps = set.reps else { continue }
+            if groups.last?.weightKg == weightKg { groups[groups.count - 1].reps.append(reps) } else { groups.append((weightKg, [reps])) }
         }
+        return groups.map { group in
+            let reps = group.reps.map(String.init).joined(separator: ", ")
+            return group.weightKg > 0 ? "\(Units.format(kg: group.weightKg, unit: unit)) \(unit.rawValue) × \(reps)" : "\(reps) reps"
+        }.joined(separator: " · ")
     }
 }
 

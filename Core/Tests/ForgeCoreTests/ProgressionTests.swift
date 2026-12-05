@@ -21,6 +21,19 @@ private func done(_ w: Double?, _ r: Int?, _ type: SetType = .normal) -> SetEntr
         #expect(next?.sets.map(\.reps) == [8, 8])
     }
 
+    @Test func aStepTooBigForTheWeightWaitsForThreeRepsPastTheTop() {
+        // 2.5 kg on 12 kg is about 21%: keep adding reps up to 15 first.
+        let more = Progression.next(after: [done(12, 12), done(12, 12)], range: 8...12, stepKg: 2.5)
+        #expect(more?.step == .addReps)
+        #expect(more?.sets.map(\.reps) == [13, 13])
+        let heavier = Progression.next(after: [done(12, 15), done(12, 15)], range: 8...12, stepKg: 2.5)
+        #expect(heavier?.step == .addWeight)
+        #expect(heavier?.sets.map(\.weightKg) == [14.5, 14.5])
+        #expect(heavier?.sets.map(\.reps) == [8, 8])
+        // 2.5 kg on 25 kg is exactly 10%: the usual top.
+        #expect(Progression.next(after: [done(25, 12)], range: 8...12, stepKg: 2.5)?.step == .addWeight)
+    }
+
     @Test func warmupsAndSetsWithoutNumbersAreIgnored() {
         let next = Progression.next(after: [done(20, 15, .warmup), done(50, 12), done(nil, 5), done(50, nil)], range: 8...12, stepKg: 2.5)
         #expect(next?.sets.count == 1)

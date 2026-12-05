@@ -1,8 +1,13 @@
 import Foundation
 
 /// What to aim for next on an exercise that progresses in a rep range ("double progression"): add a rep to every working
-/// set until all of them reach the top of the range, then add weight and start again at the bottom.
+/// set until all of them reach the top of the range, then add weight and start again at the bottom. Where the rules come
+/// from: docs/progression.md.
 public enum Progression {
+    /// A weight step bigger than this share of the working weight (5 lb on a 30 lb dumbbell) is too big a jump: the reps go
+    /// `extraReps` past the top of the range first (ACSM 2009 puts a load jump at 2–10%; the extra 3 reps are a rule of thumb).
+    public static let largestStepShare = 0.10, extraReps = 3
+
     public enum Step: Equatable, Sendable {
         case addReps
         case addWeight
@@ -22,12 +27,19 @@ public enum Progression {
     public static func next(after previous: [SetEntry], range: ClosedRange<Int>, stepKg: Double) -> Suggestion? {
         let working = previous.filter { $0.type != .warmup && $0.weightKg != nil && ($0.reps ?? 0) > 0 }
         guard !working.isEmpty else { return nil }
-        let addsWeight = working.allSatisfy { $0.reps! >= range.upperBound }
+        let top = repsBeforeAddingWeight(range: range, weightKg: working.map { $0.weightKg! }.max()!, stepKg: stepKg)
+        let addsWeight = working.allSatisfy { $0.reps! >= top }
         let sets = working.map { done in
             SetEntry(type: done.type, weightKg: addsWeight ? done.weightKg! + stepKg : done.weightKg,
-                     reps: addsWeight ? range.lowerBound : (done.reps! >= range.upperBound ? done.reps : done.reps! + 1))
+                     reps: addsWeight ? range.lowerBound : (done.reps! >= top ? done.reps : done.reps! + 1))
         }
         return Suggestion(sets: sets, step: addsWeight ? .addWeight : .addReps)
+    }
+
+    /// The reps every set must reach before the weight goes up: the top of the range, or a few past it when one weight step
+    /// would be too big a jump for this weight.
+    public static func repsBeforeAddingWeight(range: ClosedRange<Int>, weightKg: Double, stepKg: Double) -> Int {
+        weightKg > 0 && stepKg / weightKg > largestStepShare ? range.upperBound + extraReps : range.upperBound
     }
 
     /// `planned` with its working sets replaced by the suggestion (a plan with more sets repeats the last target).
