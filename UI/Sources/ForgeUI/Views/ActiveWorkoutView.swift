@@ -32,7 +32,7 @@ public struct ActiveWorkoutView: View {
             }
             .animate(value: reordering)
             .background(ThemeColor.background)
-            .safeAreaInset(edge: .bottom) { RestBar(session: session) }
+            .safeAreaInset(edge: .bottom) { RestBar(session: session, warns: model.warnBeforeRestEnds) }
             .navigationTitle(session.workout.title)
             .inlineTitle()
             .toolbar {
@@ -279,6 +279,7 @@ private struct ExerciseCard: View, Equatable {
     let onSwap: () -> Void
     /// Switches the screen to the one-line-per-exercise list for dragging; nil when there is nothing to reorder.
     let onReorder: (() -> Void)?
+    @State private var customRest = false
 
     /// Everything the card shows; the session and the closure are how it acts, not what it displays.
     static func == (a: ExerciseCard, b: ExerciseCard) -> Bool {
@@ -389,14 +390,9 @@ private struct ExerciseCard: View, Equatable {
     /// The rest after this exercise's sets, adjustable per exercise: Off, the app default, or a fixed time.
     private var restChip: some View {
         Menu {
-            ForEach(RestOptions.choices, id: \.self) { seconds in
-                Button {
-                    if let i = session.blockIndex(blockID) { session.setRest(exercise: i, seconds: seconds) }
-                } label: {
-                    if block.restSeconds == seconds { Label(RestOptions.label(for: seconds, defaultSeconds: defaultRest), systemImage: "checkmark") }
-                    else { Text(RestOptions.label(for: seconds, defaultSeconds: defaultRest)) }
-                }
-            }
+            RestMenuItems(seconds: block.restSeconds, defaultSeconds: defaultRest) { seconds in
+                if let i = session.blockIndex(blockID) { session.setRest(exercise: i, seconds: seconds) }
+            } onCustom: { customRest = true }
         } label: {
             HStack(spacing: Space.xs) {
                 Image(systemName: block.restSeconds == ExerciseBlock.restOff ? "timer.slash" : "timer")
@@ -410,6 +406,11 @@ private struct ExerciseCard: View, Equatable {
         }
         .accessibilityLabel("Rest timer")
         .accessibilityValue(RestOptions.label(for: block.restSeconds, defaultSeconds: defaultRest))
+        .sheet(isPresented: $customRest) {
+            RestCustomSheet(initial: RestOptions.customStart(for: block.restSeconds, defaultSeconds: defaultRest)) { seconds in
+                if let i = session.blockIndex(blockID) { session.setRest(exercise: i, seconds: seconds) }
+            }
+        }
     }
 }
 
@@ -476,11 +477,16 @@ private struct SetRow: View, Equatable {
 
 private struct RestBar: View {
     let session: WorkoutSession
+    /// Whether to buzz when 10 seconds of the rest are left.
+    let warns: Bool
+    /// Set when the 10-second buzz has gone for this rest, so it comes once; cleared when the rest ends.
+    @State private var warned = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
             let remaining = session.rest.remaining(at: context.date)
             let running = remaining > 0
+            let due = RestOptions.warningIsDue(enabled: warns, totalSeconds: session.rest.totalSeconds, remaining: remaining)
             Group {
                 if running {
                     VStack(spacing: Space.s) {
@@ -507,8 +513,11 @@ private struct RestBar: View {
                 }
             }
             .animate(value: running)
+            .onChange(of: due) { _, now in if now && !warned { warned = true } }
+            .onChange(of: running) { _, now in if !now { warned = false } }
             #if os(iOS)
             .sensoryFeedback(.impact(weight: .medium), trigger: running) { was, now in was && !now }   // rest is over
+            .sensoryFeedback(.impact(weight: .light), trigger: warned) { _, now in now }               // 10 seconds left
             #endif
         }
     }

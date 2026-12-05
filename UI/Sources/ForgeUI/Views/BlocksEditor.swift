@@ -14,6 +14,7 @@ struct BlocksEditor: View {
     @State private var showPicker = false
     /// The exercise an alternative is being picked for.
     @State private var alternativeFor: Int?
+    @State private var customRestFor: Int?
     @State private var revision = 0
 
     private func tracking(_ id: String) -> TrackingType { model.exercises.first { $0.id == id }?.tracking ?? .weightReps }
@@ -60,8 +61,15 @@ struct BlocksEditor: View {
         let trackingType = tracking(blocks[i].exerciseID)
         Section {
             if showsRest {
-                Picker("Rest", selection: $blocks[i].restSeconds) {
-                    ForEach(RestOptions.choices, id: \.self) { Text(RestOptions.label(for: $0, defaultSeconds: model.defaultRestSeconds)).tag($0) }
+                Menu {
+                    RestMenuItems(seconds: blocks[i].restSeconds, defaultSeconds: model.defaultRestSeconds) { blocks[i].restSeconds = $0 } onCustom: { customRestFor = i }
+                } label: {
+                    LabeledContent("Rest") {
+                        Text(RestOptions.label(for: blocks[i].restSeconds, defaultSeconds: model.defaultRestSeconds)).foregroundStyle(ThemeColor.dim)
+                    }
+                }
+                .sheet(isPresented: Binding(get: { customRestFor == i }, set: { if !$0 { customRestFor = nil } })) {
+                    RestCustomSheet(initial: RestOptions.customStart(for: blocks[i].restSeconds, defaultSeconds: model.defaultRestSeconds)) { blocks[i].restSeconds = $0 }
                 }
                 if Progression.applies(to: trackingType) {
                     Picker("Progress in", selection: $blocks[i].progression) {

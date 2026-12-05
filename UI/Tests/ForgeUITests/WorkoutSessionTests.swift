@@ -434,6 +434,26 @@ private final class SpyAlerts: RestAlerting {
         #expect(RestOptions.choices.first == ExerciseBlock.restOff && RestOptions.choices.contains(0) && RestOptions.choices.contains(90))
         #expect(RestOptions.choices == RestOptions.choices.sorted())
     }
+
+    @Test func customRestsSnapAndShowAsTheirOwnTime() {
+        #expect(RestOptions.label(for: 95, defaultSeconds: 90) == "1:35")
+        #expect(RestOptions.isQuickChoice(90) && !RestOptions.isQuickChoice(95))
+        #expect(RestOptions.clampedCustom(0) == 5 && RestOptions.clampedCustom(7) == 5 && RestOptions.clampedCustom(8) == 10)
+        #expect(RestOptions.clampedCustom(601) == 600 && RestOptions.clampedCustom(1000) == 600)
+        #expect(RestOptions.customStart(for: 0, defaultSeconds: 90) == 90)
+        #expect(RestOptions.customStart(for: ExerciseBlock.restOff, defaultSeconds: 90) == 90)
+        #expect(RestOptions.customStart(for: 125, defaultSeconds: 90) == 125)
+    }
+
+    @Test func theRestWarningComesOnlyForLongerRestsInTheLastTenSeconds() {
+        #expect(RestOptions.warningIsDue(enabled: true, totalSeconds: 90, remaining: 10))
+        #expect(RestOptions.warningIsDue(enabled: true, totalSeconds: 90, remaining: 1))
+        #expect(!RestOptions.warningIsDue(enabled: true, totalSeconds: 90, remaining: 11))
+        #expect(!RestOptions.warningIsDue(enabled: true, totalSeconds: 90, remaining: 0))
+        #expect(!RestOptions.warningIsDue(enabled: false, totalSeconds: 90, remaining: 5))
+        #expect(!RestOptions.warningIsDue(enabled: true, totalSeconds: 15, remaining: 5))
+        #expect(RestOptions.warningIsDue(enabled: true, totalSeconds: 16, remaining: 5))
+    }
 }
 
 private final class RecordingStore: DraftStore, @unchecked Sendable {

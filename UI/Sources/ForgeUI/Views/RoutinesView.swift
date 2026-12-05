@@ -308,6 +308,7 @@ private struct ExerciseRow: View {
     @Binding var block: ExerciseBlock
     let onRemove: () -> Void
     @State private var pickingAlternative = false
+    @State private var customRest = false
 
     private var tracking: TrackingType { model.exercise(for: block.exerciseID)?.tracking ?? .weightReps }
 
@@ -334,10 +335,7 @@ private struct ExerciseRow: View {
                         .help("Rep range to progress in: reps climb to the top, then the weight goes up")
                     }
                     Menu {
-                        Picker("Rest", selection: $block.restSeconds) {
-                            ForEach(RestOptions.choices, id: \.self) { Text(RestOptions.label(for: $0, defaultSeconds: model.defaultRestSeconds)).tag($0) }
-                        }
-                        .pickerStyle(.inline)
+                        RestMenuItems(seconds: block.restSeconds, defaultSeconds: model.defaultRestSeconds) { block.restSeconds = $0 } onCustom: { customRest = true }
                     } label: {
                         Label("Rest " + RestOptions.shortLabel(for: block.restSeconds, defaultSeconds: model.defaultRestSeconds), systemImage: "timer")
                             .textRole(.figureCallout)
@@ -347,6 +345,9 @@ private struct ExerciseRow: View {
                     .fixedSize()
                     .tint(ThemeColor.dim)
                     .help("Rest between sets")
+                    .sheet(isPresented: $customRest) {
+                        RestCustomSheet(initial: RestOptions.customStart(for: block.restSeconds, defaultSeconds: model.defaultRestSeconds)) { block.restSeconds = $0 }
+                    }
                     Menu {
                         Button("Add Set", systemImage: "plus", action: addSet)
                         Button("Add Alternative…", systemImage: "arrow.triangle.branch") { pickingAlternative = true }
