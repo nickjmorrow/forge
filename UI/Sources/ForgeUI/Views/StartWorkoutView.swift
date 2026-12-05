@@ -28,22 +28,25 @@ public struct StartWorkoutView: View {
                 }
                 Section("Workouts") {
                     ForEach(model.routines) { r in
-                        Button { model.startWorkout(routine: r) } label: {
-                            HStack(spacing: Space.m) {
-                                VStack(alignment: .leading, spacing: Space.xs) {
-                                    Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
-                                    Text(r.exercises.map { model.name(for: $0.exerciseID) }.prefix(4).joined(separator: ", ") + (r.exercises.count > 4 ? "…" : ""))
-                                        .textRole(.caption).foregroundStyle(ThemeColor.dim).lineLimit(2)
+                        HStack(spacing: Space.m) {
+                            Button { model.startWorkout(routine: r) } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: Space.xs) {
+                                        Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
+                                        Text(r.exercises.map { model.name(for: $0.exerciseID) }.prefix(4).joined(separator: ", ") + (r.exercises.count > 4 ? "…" : ""))
+                                            .textRole(.caption).foregroundStyle(ThemeColor.dim).lineLimit(2)
+                                    }
+                                    Spacer(minLength: 0)
                                 }
-                                Spacer(minLength: 8)
-                                Text("Start").textRole(.caption).foregroundStyle(ThemeColor.onAccent)
-                                    .padding(.horizontal, Space.m).padding(.vertical, Space.xs)
-                                    .background(Capsule().fill(ThemeColor.accent))
-                                    .accessibilityHidden(true)
+                                .contentShape(Rectangle())
                             }
-                            .contentShape(Rectangle())
+                            .buttonStyle(.pressable)
+                            .accessibilityHint("Starts this workout")
+                            // The whole row starts the workout too; the pill is the visible cue, so VoiceOver hears the row once.
+                            Button("Start") { model.startWorkout(routine: r) }
+                                .buttonStyle(.primary(compact: true, capsule: true))
+                                .accessibilityHidden(true)
                         }
-                        .buttonStyle(.pressable)
                         .contextMenu {
                             Button("Edit", systemImage: "pencil") { editing = EditTarget(routine: r) }
                             Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateRoutine(id: r.id) }
