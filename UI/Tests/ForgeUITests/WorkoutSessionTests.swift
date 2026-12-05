@@ -141,7 +141,25 @@ private func done(_ w: Double, _ r: Int) -> SetEntry { SetEntry(weightKg: w, rep
         s.update(exercise: 0, set: 0) { $0.weightKg = 90; $0.reps = 5 }
         s.toggleComplete(exercise: 0, set: 0, now: t0)
         let summary = try s.finish(now: t0.addingTimeInterval(600))
-        #expect(summary.newRecords == ["Bench Press"])
+        #expect(summary.newRecords == [NewRecord(exerciseName: "Bench Press", weightKg: 90, reps: 5, kind: .heaviest)])
+    }
+
+    @Test func moreRepsAtTheSameWeightIsAnEstimatedMaxRecord() throws {
+        let f = try lib()
+        try f.perform([.putWorkout(Workout(id: "old", title: "Old", startedAt: 1000, exercises: [ExerciseBlock(exerciseID: "bench", sets: [done(80, 5)])]))], author: .me)
+        let s = try WorkoutSession.start(routine: nil, forge: f, store: nil, now: t0)
+        s.addExercise("bench")
+        s.update(exercise: 0, set: 0) { $0.weightKg = 80; $0.reps = 8 }
+        s.toggleComplete(exercise: 0, set: 0, now: t0)
+        let record = try #require(try s.finish(now: t0.addingTimeInterval(600)).newRecords.first)
+        #expect(record.reps == 8 && record.weightKg == 80)
+        #expect(record.kind == .estimatedMax(kg: e1RM(weightKg: 80, reps: 8)))
+        #expect(RecordText.detail(record, unit: .kg) == "80 kg × 8 · best est. 1-rep max (101 kg)")
+    }
+
+    @Test func aRecordSaysWhichSetSetIt() {
+        let record = NewRecord(exerciseName: "Bench Press", weightKg: Units.kg(fromPounds: 185), reps: 5, kind: .heaviest)
+        #expect(RecordText.detail(record, unit: .lb) == "185 lb × 5 · heaviest yet")
     }
 
     @Test func firstEverWorkoutOfAnExerciseIsNotCalledARecord() throws {

@@ -11,11 +11,26 @@ public struct FinishSummary: Equatable {
     public var durationSeconds: Int
     public var volumeKg: Double
     public var setCount: Int
-    /// Names of exercises where this workout beat an earlier best (heaviest weight or estimated 1-rep max).
-    public var newRecords: [String]
+    /// The exercises where this workout beat an earlier best (heaviest weight or estimated 1-rep max), in workout order.
+    public var newRecords: [NewRecord]
     /// The routine as it is now that this workout's numbers were written into it; nil when nothing differed from the plan.
     /// Finishing only ever changes the numbers of sets that were done (and adds extra sets); it never removes an exercise or a set.
     public var routineUpdate: Routine?
+}
+
+/// A personal best set in the workout just finished: the set that set it, and which best it beat.
+public struct NewRecord: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        /// The heaviest weight ever lifted on it (a heavier set may also have a better estimated max; heaviest is what's named).
+        case heaviest
+        /// Not heavier, but more reps made it the best estimated one-rep max.
+        case estimatedMax(kg: Double)
+    }
+
+    public var exerciseName: String
+    public var weightKg: Double
+    public var reps: Int
+    public var kind: Kind
 }
 
 /// A stopwatch counting up on one exercise, stored as its start time so it stays correct while the app is suspended.
@@ -374,17 +389,21 @@ public final class WorkoutSession {
         guard !saved.exercises.isEmpty else { throw WorkoutSessionError.nothingToSave }
         saved.endedAt = Self.millis(now)
 
-        var records: [String] = []
+        var records: [NewRecord] = []
         for block in saved.exercises {
             let prior = try forge.personalRecords(exerciseID: block.exerciseID)
-            guard let priorHeaviest = prior.heaviestKg else { continue }
-            let counted = block.sets.filter { $0.type != .warmup }.compactMap { s -> (Double, Double)? in
+            guard let priorHeaviest = prior.heaviestKg, let name = try forge.exercise(id: block.exerciseID)?.name else { continue }
+            let counted = block.sets.filter { $0.type != .warmup }.compactMap { s -> (weight: Double, reps: Int)? in
                 guard let w = s.weightKg, let r = s.reps, r > 0 else { return nil }
-                return (w, e1RM(weightKg: w, reps: r))
+                return (w, r)
             }
-            let beatsWeight = (counted.map(\.0).max() ?? 0) > priorHeaviest
-            let beatsE1RM = (counted.map(\.1).max() ?? 0) > (prior.bestE1RMKg ?? 0)
-            if beatsWeight || beatsE1RM, let name = try forge.exercise(id: block.exerciseID)?.name { records.append(name) }
+            if let heaviest = counted.max(by: { ($0.weight, $0.reps) < ($1.weight, $1.reps) }), heaviest.weight > priorHeaviest {
+                records.append(NewRecord(exerciseName: name, weightKg: heaviest.weight, reps: heaviest.reps, kind: .heaviest))
+            } else if let best = counted.max(by: { e1RM(weightKg: $0.weight, reps: $0.reps) < e1RM(weightKg: $1.weight, reps: $1.reps) }),
+                      e1RM(weightKg: best.weight, reps: best.reps) > (prior.bestE1RMKg ?? 0) {
+                records.append(NewRecord(exerciseName: name, weightKg: best.weight, reps: best.reps,
+                                         kind: .estimatedMax(kg: e1RM(weightKg: best.weight, reps: best.reps))))
+            }
         }
 
         // The workout and the routine's new numbers are one change, so one undo reverses both.

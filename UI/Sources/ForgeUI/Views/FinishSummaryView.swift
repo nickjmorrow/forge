@@ -2,6 +2,19 @@ import ForgeCore
 import SharedUI
 import SwiftUI
 
+/// The line under a new record's exercise: the set, and which best it beat.
+enum RecordText {
+    static func detail(_ record: NewRecord, unit: WeightUnit) -> String {
+        let set = "\(Units.format(kg: record.weightKg, unit: unit)) \(unit.rawValue) × \(record.reps)"
+        switch record.kind {
+        case .heaviest: return set + " · heaviest yet"
+        case .estimatedMax(let kg):
+            let estimate = unit == .lb ? Units.pounds(fromKg: kg) : kg        // an estimate: whole units, not false precision
+            return set + " · best est. 1-rep max (\(Int(estimate.rounded())) \(unit.rawValue))"
+        }
+    }
+}
+
 struct FinishSummaryView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -41,10 +54,18 @@ struct FinishSummaryView: View {
                     .listRowBackground(ThemeColor.card.view)
                 }
                 if !summary.newRecords.isEmpty {
-                    Section("New records") {
-                        ForEach(summary.newRecords, id: \.self) { name in
-                            Label { Text(name).foregroundStyle(ThemeColor.text) } icon: { Image(systemName: "trophy.fill").foregroundStyle(ThemeColor.record) }
+                    Section {
+                        ForEach(Array(summary.newRecords.enumerated()), id: \.offset) { _, record in
+                            Label {
+                                VStack(alignment: .leading, spacing: Space.xxs) {
+                                    Text(record.exerciseName).textRole(.body).foregroundStyle(ThemeColor.text)
+                                    Text(RecordText.detail(record, unit: model.unit)).textRole(.figureFootnote).foregroundStyle(ThemeColor.dim)
+                                }
+                            } icon: { Image(systemName: "trophy.fill").foregroundStyle(ThemeColor.record) }
+                                .accessibilityElement(children: .combine)
                         }
+                    } header: {
+                        SectionLabel("New records", count: summary.newRecords.count)
                     }
                     .listRowBackground(ThemeColor.card.view)
                 }
