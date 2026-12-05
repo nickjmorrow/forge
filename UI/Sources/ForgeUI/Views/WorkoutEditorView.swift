@@ -11,6 +11,7 @@ struct WorkoutEditorView: View {
     @State private var ended: Date
     @State private var hasEnd: Bool
     private let isNew: Bool
+    @State private var reordering = false
 
     init(workout: Workout, isNew: Bool = false) {
         self.isNew = isNew
@@ -33,10 +34,14 @@ struct WorkoutEditorView: View {
                 } footer: {
                     Text("An off day stays in your history but is never used as \u{201C}last time\u{201D}.").foregroundStyle(ThemeColor.dim)
                 }.listRowBackground(ThemeColor.card.view)
-                BlocksEditor(blocks: $draft.exercises, showsRest: false, showsCompletion: true)
+                BlocksEditor(blocks: $draft.exercises, reordering: $reordering, showsRest: false, showsCompletion: true)
             }
             .formStyle(.grouped)
             .listSurface()
+            #if os(iOS)
+            .environment(\.editMode, .constant(reordering ? .active : .inactive))     // shows the drag handles
+            #endif
+            .animate(value: reordering)
             .navigationTitle(isNew ? "Log Workout" : "Edit Workout")
             .inlineTitle()
             .toolbar {

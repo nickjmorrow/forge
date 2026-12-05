@@ -17,6 +17,8 @@ public struct ActiveWorkoutView: View {
     @State private var confirmLeave = false
     @State private var message: String?
     @State private var showGuides = false
+    /// Reordering shows each exercise as one draggable line; the cards come back when it ends.
+    @State private var reordering = false
 
     public init(session: WorkoutSession) { self.session = session }
 
@@ -25,42 +27,10 @@ public struct ActiveWorkoutView: View {
 
     public var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVStack(spacing: Space.m) {
-                    ElapsedHeader(startedAt: session.workout.startedAt, offDay: session.workout.isOffDay) { session.setOffDay(!session.workout.isOffDay) }
-                    ForEach(BlockRowItem.items(workout: session.workout, ids: session.blockIDs, setIDs: session.setIDs)) { row in
-                        let block = row.block
-                        let exercise = model.exercise(for: block.exerciseID)
-                        ExerciseCard(session: session, blockID: row.id, index: row.index, count: session.blockIDs.count, block: block,
-                                     setIDs: row.setIDs, previous: session.previous[block.exerciseID] ?? [],
-                                     alternatives: (block.alternatives ?? []).compactMap { id in model.exercise(for: id).map { Alternative(id: id, name: $0.name) } },
-                                     aim: session.workout.isOffDay ? nil : Aim.text(block: block, previous: session.previous[block.exerciseID] ?? [],
-                                                                                    tracking: exercise?.tracking ?? .weightReps, stepKg: model.weightStepKg, unit: model.unit),
-                                     stopwatch: session.stopwatch?.blockID == row.id ? session.stopwatch : nil,
-                                     name: model.name(for: block.exerciseID),
-                                     caption: [exercise?.primaryMuscle.map(Muscles.title), exercise?.equipment.map(Muscles.title)].compactMap { $0 }.joined(separator: " · "),
-                                     tracking: exercise?.tracking ?? .weightReps, unit: model.unit, defaultRest: model.defaultRestSeconds,
-                                     onSwap: { swapIndex = session.blockIndex(row.id) })
-                            .equatable()
-                            .enters(from: .bottom)
-                    }
-                    Button { showPicker = true } label: { Label("Add Exercise", systemImage: "plus") }
-                        .buttonStyle(.secondary)
-                        .padding(.top, Space.xs)
-                    // Finishing is also here, where the thumb already is after the last set; it lights up once every set is ticked.
-                    if loggedCount > 0 {
-                        if loggedCount == allSets.count {
-                            Button("Finish Workout") { finish() }.buttonStyle(.primary)
-                        } else {
-                            Button("Finish Workout") { finish() }.buttonStyle(.secondary)
-                        }
-                    }
-                }
-                .padding(.horizontal, Space.l)
-                .padding(.bottom, Space.xl)
-                .animate(value: session.blockIDs)
+            Group {
+                if reordering { reorderList } else { cards }
             }
-            .scrollDismissesKeyboard(.interactively)
+            .animate(value: reordering)
             .background(ThemeColor.background)
             .safeAreaInset(edge: .bottom) { RestBar(session: session) }
             .navigationTitle(session.workout.title)
@@ -69,13 +39,13 @@ public struct ActiveWorkoutView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { leave() } label: { Label("Leave workout", systemImage: "xmark") }
                 }
-                if !model.guides.isEmpty {
+                if !model.guides.isEmpty, !reordering {
                     ToolbarItem(placement: .primaryAction) {
                         Button { showGuides = true } label: { Label("Mobility & Flexibility", systemImage: "book") }
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Finish") { finish() }.bold()
+                    if reordering { Button("Done") { reordering = false }.bold() } else { Button("Finish") { finish() }.bold() }
                 }
                 #if os(iOS)
                 ToolbarItemGroup(placement: .keyboard) {
@@ -97,6 +67,69 @@ public struct ActiveWorkoutView: View {
                 Button("OK") {}
             } message: { Text(message ?? "") }
         }
+    }
+
+    /// One line per exercise, dragged into order. Reached by a long press on an exercise's name.
+    private var reorderList: some View {
+        List {
+            Section {
+                ForEach(BlockRowItem.items(workout: session.workout, ids: session.blockIDs, setIDs: session.setIDs)) { row in
+                    ReorderRow(name: model.name(for: row.block.exerciseID), setCount: row.block.sets.count)
+                }
+                .onMove { source, destination in
+                    // One row is dragged at a time; the list reports where it lands as a gap, the session wants its final place.
+                    guard let from = source.first else { return }
+                    session.moveExercise(from: from, to: destination > from ? destination - 1 : destination)
+                }
+                .listRowBackground(ThemeColor.card.view)
+            } footer: {
+                Text("Drag to reorder, then tap Done.").foregroundStyle(ThemeColor.dim)
+            }
+        }
+        .listSurface()
+        #if os(iOS)
+        .environment(\.editMode, .constant(.active))     // shows the drag handles
+        #endif
+    }
+
+    private var cards: some View {
+            ScrollView {
+                LazyVStack(spacing: Space.m) {
+                    ElapsedHeader(startedAt: session.workout.startedAt, offDay: session.workout.isOffDay) { session.setOffDay(!session.workout.isOffDay) }
+                    ForEach(BlockRowItem.items(workout: session.workout, ids: session.blockIDs, setIDs: session.setIDs)) { row in
+                        let block = row.block
+                        let exercise = model.exercise(for: block.exerciseID)
+                        ExerciseCard(session: session, blockID: row.id, block: block,
+                                     setIDs: row.setIDs, previous: session.previous[block.exerciseID] ?? [],
+                                     alternatives: (block.alternatives ?? []).compactMap { id in model.exercise(for: id).map { Alternative(id: id, name: $0.name) } },
+                                     aim: session.workout.isOffDay ? nil : Aim.text(block: block, previous: session.previous[block.exerciseID] ?? [],
+                                                                                    tracking: exercise?.tracking ?? .weightReps, stepKg: model.weightStepKg, unit: model.unit),
+                                     stopwatch: session.stopwatch?.blockID == row.id ? session.stopwatch : nil,
+                                     name: model.name(for: block.exerciseID),
+                                     caption: [exercise?.primaryMuscle.map(Muscles.title), exercise?.equipment.map(Muscles.title)].compactMap { $0 }.joined(separator: " · "),
+                                     tracking: exercise?.tracking ?? .weightReps, unit: model.unit, defaultRest: model.defaultRestSeconds,
+                                     onSwap: { swapIndex = session.blockIndex(row.id) },
+                                     onReorder: session.blockIDs.count > 1 ? { reordering = true } : nil)
+                            .equatable()
+                            .enters(from: .bottom)
+                    }
+                    Button { showPicker = true } label: { Label("Add Exercise", systemImage: "plus") }
+                        .buttonStyle(.secondary)
+                        .padding(.top, Space.xs)
+                    // Finishing is also here, where the thumb already is after the last set; it lights up once every set is ticked.
+                    if loggedCount > 0 {
+                        if loggedCount == allSets.count {
+                            Button("Finish Workout") { finish() }.buttonStyle(.primary)
+                        } else {
+                            Button("Finish Workout") { finish() }.buttonStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(.horizontal, Space.l)
+                .padding(.bottom, Space.xl)
+                .animate(value: session.blockIDs)
+            }
+            .scrollDismissesKeyboard(.interactively)
     }
 
     /// Nothing logged yet (a misclick) leaves straight away; otherwise it asks first.
@@ -169,6 +202,21 @@ enum Aim {
     }
 }
 
+/// An exercise as one line, for the reorder lists: its name and how many sets it has.
+struct ReorderRow: View {
+    let name: String
+    let setCount: Int
+
+    var body: some View {
+        HStack {
+            Text(name).foregroundStyle(ThemeColor.text).lineLimit(1)
+            Spacer(minLength: Space.s)
+            Text(RoutineMath.sets(setCount)).textRole(.secondary).foregroundStyle(ThemeColor.dim)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct ElapsedHeader: View {
     let startedAt: Int64
     let offDay: Bool
@@ -203,8 +251,6 @@ private struct ElapsedHeader: View {
 private struct ExerciseCard: View, Equatable {
     let session: WorkoutSession
     let blockID: UUID
-    let index: Int
-    let count: Int
     let block: ExerciseBlock
     let setIDs: [UUID]
     let previous: [SetEntry]
@@ -220,10 +266,12 @@ private struct ExerciseCard: View, Equatable {
     let unit: WeightUnit
     let defaultRest: Int
     let onSwap: () -> Void
+    /// Switches the screen to the one-line-per-exercise list for dragging; nil when there is nothing to reorder.
+    let onReorder: (() -> Void)?
 
     /// Everything the card shows; the session and the closure are how it acts, not what it displays.
     static func == (a: ExerciseCard, b: ExerciseCard) -> Bool {
-        a.blockID == b.blockID && a.index == b.index && a.count == b.count && a.block == b.block && a.setIDs == b.setIDs && a.previous == b.previous
+        a.blockID == b.blockID && (a.onReorder == nil) == (b.onReorder == nil) && a.block == b.block && a.setIDs == b.setIDs && a.previous == b.previous
             && a.alternatives == b.alternatives && a.aim == b.aim && a.stopwatch == b.stopwatch && a.name == b.name && a.caption == b.caption && a.tracking == b.tracking && a.unit == b.unit && a.defaultRest == b.defaultRest
     }
 
@@ -235,12 +283,13 @@ private struct ExerciseCard: View, Equatable {
                     if !caption.isEmpty { Text(caption).textRole(.caption).foregroundStyle(ThemeColor.dim) }
                     if let aim { Label(aim, systemImage: "arrow.up.right").textRole(.columnHeader).foregroundStyle(ThemeColor.accent) }
                 }
+                .contentShape(Rectangle())
+                .onLongPressGesture { onReorder?() }
                 Spacer(minLength: 4)
                 restChip
                 Menu {
                     Button("Swap Exercise", systemImage: "arrow.left.arrow.right", action: onSwap)
-                    Button("Move Up", systemImage: "arrow.up") { move(-1) }.disabled(index == 0)
-                    Button("Move Down", systemImage: "arrow.down") { move(1) }.disabled(index >= count - 1)
+                    if let onReorder { Button("Reorder Exercises", systemImage: "arrow.up.arrow.down", action: onReorder) }
                     Button("Remove Exercise", systemImage: "trash", role: .destructive) { if let i = session.blockIndex(blockID) { session.removeExercise(at: i) } }
                 } label: {
                     Image(systemName: "ellipsis").font(.title3).foregroundStyle(ThemeColor.dim).frame(width: Target.minimum, height: Target.minimum)
@@ -275,10 +324,6 @@ private struct ExerciseCard: View, Equatable {
                 .padding(.top, Space.s)
         }
         .cardSurface()
-    }
-
-    private func move(_ delta: Int) {
-        if let i = session.blockIndex(blockID) { session.moveExercise(from: i, to: min(max(0, i + delta), count - 1)) }
     }
 
     /// "or …": tap one to do it instead. Offered until a set is ticked.

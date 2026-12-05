@@ -3,10 +3,12 @@ import SharedUI
 import SwiftUI
 
 /// Edits a list of exercises with their sets: used for routines (planned sets) and for past workouts (logged sets).
-/// Place it inside a `Form`; it contributes the exercise sections and an "Add Exercise" row.
+/// Place it inside a `Form`; it contributes the exercise sections and an "Add Exercise" row. A long press on an exercise's name
+/// (or Reorder in its menu) sets `reordering`, which swaps the sections for one draggable line per exercise.
 struct BlocksEditor: View {
     @Environment(AppModel.self) private var model
     @Binding var blocks: [ExerciseBlock]
+    @Binding var reordering: Bool
     var showsRest = true
     var showsCompletion = false
     @State private var showPicker = false
@@ -17,6 +19,24 @@ struct BlocksEditor: View {
     private func tracking(_ id: String) -> TrackingType { model.exercises.first { $0.id == id }?.tracking ?? .weightReps }
 
     var body: some View {
+        if reordering { reorderSections } else { editSections }
+    }
+
+    @ViewBuilder private var reorderSections: some View {
+        Section {
+            ForEach(Array(blocks.indices), id: \.self) { i in
+                ReorderRow(name: model.name(for: blocks[i].exerciseID), setCount: blocks[i].sets.count)
+            }
+            .onMove { source, destination in blocks.move(fromOffsets: source, toOffset: destination); revision += 1 }
+        } footer: {
+            Text("Drag to reorder.").foregroundStyle(ThemeColor.dim)
+        }.listRowBackground(ThemeColor.card.view)
+        Section {
+            Button { reordering = false } label: { Label("Done Reordering", systemImage: "checkmark") }
+        }.listRowBackground(ThemeColor.card.view)
+    }
+
+    private var editSections: some View {
         Group {
             ForEach(Array(blocks.indices), id: \.self) { i in
                 if blocks.indices.contains(i) { blockSection(i) }
@@ -72,11 +92,12 @@ struct BlocksEditor: View {
         } header: {
             HStack {
                 Text(model.name(for: blocks[i].exerciseID))
+                    .contentShape(Rectangle())
+                    .onLongPressGesture { if blocks.count > 1 { reordering = true } }
                 Spacer()
                 Menu {
                     if showsRest { Button("Add Alternative", systemImage: "arrow.triangle.branch") { alternativeFor = i } }
-                    Button("Move Up", systemImage: "arrow.up") { move(i, by: -1) }.disabled(i == 0)
-                    Button("Move Down", systemImage: "arrow.down") { move(i, by: 1) }.disabled(i == blocks.count - 1)
+                    if blocks.count > 1 { Button("Reorder Exercises", systemImage: "arrow.up.arrow.down") { reordering = true } }
                     Button("Remove", systemImage: "trash", role: .destructive) { blocks.remove(at: i); revision += 1 }
                 } label: { Image(systemName: "ellipsis.circle") }
             }
@@ -130,13 +151,6 @@ struct BlocksEditor: View {
     private func removeAlternative(_ i: Int, _ id: String) {
         let rest = (blocks[i].alternatives ?? []).filter { $0 != id }
         blocks[i].alternatives = rest.isEmpty ? nil : rest
-        revision += 1
-    }
-
-    private func move(_ i: Int, by delta: Int) {
-        let to = i + delta
-        guard blocks.indices.contains(to) else { return }
-        blocks.insert(blocks.remove(at: i), at: to)
         revision += 1
     }
 }
