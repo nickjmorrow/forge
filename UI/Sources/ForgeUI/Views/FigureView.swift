@@ -27,7 +27,7 @@ struct FigureView: View {
     }
 
     private func canvas(_ pose: Figure.Pose) -> some View {
-        Canvas { context, size in FigureDrawing.draw(figure, pose: pose, in: &context, side: min(size.width, size.height)) }
+        Canvas { context, size in FigureDrawing.draw(figure, pose: pose, in: &context, side: min(size.width, size.height), depth: true) }
     }
 }
 
@@ -65,7 +65,7 @@ enum FigureDrawing {
         }
     }
 
-    /// Depth cues: far-side limbs thinner, near ones edged in the background color where they cross in front of a far one,
+    /// Depth cues (on in the app): far-side limbs thinner, near ones edged in the background color where they cross in front of a far one,
     /// and a soft contact shadow on the ground under the lowest points.
     static let farWidth = 0.7, haloWidth = 3.0, shadowHeight = 4.0
 
