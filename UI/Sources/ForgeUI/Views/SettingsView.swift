@@ -31,7 +31,6 @@ public struct SettingsView: View {
                 }.listRowBackground(ThemeColor.card.view)
                 Section("Training") {
                     Stepper("Default rest  \(Units.clock(seconds: model.defaultRestSeconds))", value: $model.defaultRestSeconds, in: 15...600, step: 15)
-                    Toggle("Warn 10 seconds before rest ends", isOn: $model.warnBeforeRestEnds)
                     NavigationLink("Bodyweight") { BodyweightView() }
                     NavigationLink("Changes and undo") { ChangesView() }
                 }.listRowBackground(ThemeColor.card.view)

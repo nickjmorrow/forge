@@ -444,16 +444,6 @@ private final class SpyAlerts: RestAlerting {
         #expect(RestOptions.customStart(for: ExerciseBlock.restOff, defaultSeconds: 90) == 90)
         #expect(RestOptions.customStart(for: 125, defaultSeconds: 90) == 125)
     }
-
-    @Test func theRestWarningComesOnlyForLongerRestsInTheLastTenSeconds() {
-        #expect(RestOptions.warningIsDue(enabled: true, totalSeconds: 90, remaining: 10))
-        #expect(RestOptions.warningIsDue(enabled: true, totalSeconds: 90, remaining: 1))
-        #expect(!RestOptions.warningIsDue(enabled: true, totalSeconds: 90, remaining: 11))
-        #expect(!RestOptions.warningIsDue(enabled: true, totalSeconds: 90, remaining: 0))
-        #expect(!RestOptions.warningIsDue(enabled: false, totalSeconds: 90, remaining: 5))
-        #expect(!RestOptions.warningIsDue(enabled: true, totalSeconds: 15, remaining: 5))
-        #expect(RestOptions.warningIsDue(enabled: true, totalSeconds: 16, remaining: 5))
-    }
 }
 
 private final class RecordingStore: DraftStore, @unchecked Sendable {

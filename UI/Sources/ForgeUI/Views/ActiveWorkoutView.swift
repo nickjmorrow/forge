@@ -32,7 +32,7 @@ public struct ActiveWorkoutView: View {
             }
             .animate(value: reordering)
             .background(ThemeColor.background)
-            .safeAreaInset(edge: .bottom) { RestBar(session: session, warns: model.warnBeforeRestEnds) }
+            .safeAreaInset(edge: .bottom) { RestBar(session: session) }
             .navigationTitle(session.workout.title)
             .inlineTitle()
             .toolbar {
@@ -482,16 +482,11 @@ private struct SetRow: View, Equatable {
 
 private struct RestBar: View {
     let session: WorkoutSession
-    /// Whether to buzz when 10 seconds of the rest are left.
-    let warns: Bool
-    /// Set when the 10-second buzz has gone for this rest, so it comes once; cleared when the rest ends.
-    @State private var warned = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
             let remaining = session.rest.remaining(at: context.date)
             let running = remaining > 0
-            let due = RestOptions.warningIsDue(enabled: warns, totalSeconds: session.rest.totalSeconds, remaining: remaining)
             Group {
                 if running {
                     VStack(spacing: Space.s) {
@@ -518,11 +513,8 @@ private struct RestBar: View {
                 }
             }
             .animate(value: running)
-            .onChange(of: due) { _, now in if now && !warned { warned = true } }
-            .onChange(of: running) { _, now in if !now { warned = false } }
             #if os(iOS)
             .sensoryFeedback(.impact(weight: .medium), trigger: running) { was, now in was && !now }   // rest is over
-            .sensoryFeedback(.impact(weight: .light), trigger: warned) { _, now in now }               // 10 seconds left
             #endif
         }
     }

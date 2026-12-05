@@ -239,14 +239,6 @@ private final class Flag: @unchecked Sendable { var raised = false }
         #expect(routine.exercises[0].sets[0].weightKg == 100 && routine.exercises[0].restSeconds == 120 && routine.exercises[0].notes == "slow")
     }
 
-    @Test func theRestWarningIsOnByDefaultAndRemembered() throws {
-        let defaults = UserDefaults(suiteName: "forge-test-\(UUID().uuidString)")!
-        let m = AppModel(forge: try Forge.inMemory(), draftStore: nil, defaults: defaults)
-        #expect(m.warnBeforeRestEnds)
-        m.warnBeforeRestEnds = false
-        #expect(!AppModel(forge: try Forge.inMemory(), draftStore: nil, defaults: defaults).warnBeforeRestEnds)
-    }
-
     @Test func theDefaultRestTimeIsRememberedAndUsed() throws {
         let defaults = UserDefaults(suiteName: "forge-test-\(UUID().uuidString)")!
         let m = AppModel(forge: try Forge.inMemory(), draftStore: nil, defaults: defaults)

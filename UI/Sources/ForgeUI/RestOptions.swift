@@ -35,14 +35,4 @@ public enum RestOptions {
     public static func customStart(for seconds: Int, defaultSeconds: Int) -> Int {
         clampedCustom(seconds > 0 ? seconds : defaultSeconds)
     }
-
-    /// A rest this long or shorter gets no warning before it ends.
-    public static let warningMinimumTotal = 15
-    /// How many seconds before the end the warning comes.
-    public static let warningLead = 10
-
-    /// Whether the "rest ends soon" buzz is due: the setting is on, the rest is longer than 15 seconds, and 10 or fewer seconds are left.
-    public static func warningIsDue(enabled: Bool, totalSeconds: Int, remaining: Int) -> Bool {
-        enabled && totalSeconds > warningMinimumTotal && remaining > 0 && remaining <= warningLead
-    }
 }
