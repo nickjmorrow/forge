@@ -290,7 +290,7 @@ private struct ExerciseSummaryRow: View {
                 ForEach(Array(SetRowItem.items(sets: block.sets, ids: block.sets.map { _ in UUID() }, previous: []).enumerated()), id: \.offset) { _, set in
                     HStack(spacing: Space.s) {
                         Text(set.label).font(.caption.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(set.entry.type == .normal ? ThemeColor.dim : ThemeColor.accent)
+                            .foregroundStyle(set.entry.type == .normal ? AnyShapeStyle(ThemeColor.dim) : AnyShapeStyle(ThemeColor.accent.onField))
                         Text(SetFormat.describe(set.entry, tracking: tracking, unit: model.unit)).textRole(.figureCallout)
                     }
                     .padding(.horizontal, Space.m)

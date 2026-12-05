@@ -104,7 +104,7 @@ struct FinishSummaryView: View {
                 Button("Done") { model.lastSummary = nil; dismiss() }
                     .buttonStyle(.primary)
                     .padding(.horizontal, Space.l).padding(.vertical, Space.m)
-                    .background(.bar)
+                    .bottomBarSurface()
             }
             .inlineTitle()
         }
