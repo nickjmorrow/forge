@@ -348,15 +348,8 @@ private struct ExerciseCard: View, Equatable {
             HStack(spacing: Space.s) {
                 Text("or").textRole(.columnHeader).foregroundStyle(ThemeColor.dim)
                 ForEach(alternatives) { choice in
-                    Button { if let i = session.blockIndex(blockID) { session.chooseAlternative(exercise: i, choice.id) } } label: {
-                        Text(choice.name).textRole(.columnHeader).lineLimit(1)
-                            .padding(.horizontal, Space.m).frame(minHeight: Target.minimum)
-                            .foregroundStyle(ThemeColor.text)
-                            .background(Capsule().fill(ThemeColor.field).frame(height: 30))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("Do \(choice.name) instead")
+                    FilterChip(choice.name, isOn: false) { if let i = session.blockIndex(blockID) { session.chooseAlternative(exercise: i, choice.id) } }
+                        .accessibilityLabel("Do \(choice.name) instead")
                 }
             }
         }
@@ -394,21 +387,15 @@ private struct ExerciseCard: View, Equatable {
 
     /// The rest after this exercise's sets, adjustable per exercise: Off, the app default, or a fixed time.
     private var restChip: some View {
-        Menu {
+        let isOff = block.restSeconds == ExerciseBlock.restOff
+        return MenuChip("Rest", systemImage: isOff ? "timer.slash" : "timer",
+                        value: RestOptions.shortLabel(for: block.restSeconds, defaultSeconds: defaultRest), isActive: !isOff) {
             RestMenuItems(seconds: block.restSeconds, defaultSeconds: defaultRest) { seconds in
                 if let i = session.blockIndex(blockID) { session.setRest(exercise: i, seconds: seconds) }
             } onCustom: { customRest = true }
-        } label: {
-            HStack(spacing: Space.xs) {
-                Image(systemName: block.restSeconds == ExerciseBlock.restOff ? "timer.slash" : "timer")
-                Text(RestOptions.shortLabel(for: block.restSeconds, defaultSeconds: defaultRest)).monospacedDigit()
-            }
-            .textRole(.columnHeader)
-            .foregroundStyle(block.restSeconds == ExerciseBlock.restOff ? ThemeColor.dim : ThemeColor.accent)
-            .padding(.horizontal, Space.m)
-            .frame(minHeight: Target.minimum)
-            .contentShape(Rectangle())
         }
+        // Plain: the time in the accent beside the exercise name, as before; a filled chip crowded long names.
+        .menuChipStyle(.plain)
         .accessibilityLabel("Rest timer")
         .accessibilityValue(RestOptions.label(for: block.restSeconds, defaultSeconds: defaultRest))
         .sheet(isPresented: $customRest) {

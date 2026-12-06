@@ -10,10 +10,9 @@ struct RestMenuItems: View {
     let onCustom: () -> Void
 
     var body: some View {
-        ForEach(RestOptions.choices, id: \.self) { choice in item(choice) }
-        if !RestOptions.isQuickChoice(seconds) {
-            Divider()
-            item(seconds)
+        ForEach(RestOptions.menuChoices(including: seconds), id: \.self) { choice in
+            if choice == seconds, !RestOptions.isQuickChoice(seconds) { Divider() }
+            item(choice)
         }
         Divider()
         Button("Custom…", systemImage: "slider.horizontal.3", action: onCustom)

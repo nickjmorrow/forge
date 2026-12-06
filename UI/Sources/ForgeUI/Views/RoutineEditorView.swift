@@ -22,6 +22,7 @@ struct RoutineEditorView: View {
                 BlocksEditor(blocks: $draft.exercises, reordering: $reordering)
             }
             .formStyle(.grouped)
+            .rowsInList()
             .listSurface()
             #if os(iOS)
             .environment(\.editMode, .constant(reordering ? .active : .inactive))     // shows the drag handles

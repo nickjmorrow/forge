@@ -23,11 +23,9 @@ struct ExercisePickerView: View {
         NavigationStack {
             List {
                 if !muscles.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            FilterChip("All", isOn: muscle == nil) { muscle = nil }
-                            ForEach(muscles, id: \.self) { m in FilterChip(Muscles.title(m), isOn: muscle == m) { muscle = m } }
-                        }
+                    FilterBar {
+                        FilterChip("All", isOn: muscle == nil) { muscle = nil }
+                        ForEach(muscles, id: \.self) { m in FilterChip(Muscles.title(m), isOn: muscle == m) { muscle = m } }
                     }
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 0)).listRowBackground(Color.clear)
                 }

@@ -61,20 +61,15 @@ struct BlocksEditor: View {
         let trackingType = tracking(blocks[i].exerciseID)
         Section {
             if showsRest {
-                Menu {
-                    RestMenuItems(seconds: blocks[i].restSeconds, defaultSeconds: model.defaultRestSeconds) { blocks[i].restSeconds = $0 } onCustom: { customRestFor = i }
-                } label: {
-                    LabeledContent("Rest") {
-                        Text(RestOptions.label(for: blocks[i].restSeconds, defaultSeconds: model.defaultRestSeconds)).foregroundStyle(ThemeColor.dim)
-                    }
+                PickerRow("Rest", selection: $blocks[i].restSeconds, options: RestOptions.menuChoices(including: blocks[i].restSeconds)) {
+                    RestOptions.label(for: $0, defaultSeconds: model.defaultRestSeconds)
                 }
+                .menuFooter { Button("Custom…", systemImage: "slider.horizontal.3") { customRestFor = i } }
                 .sheet(isPresented: Binding(get: { customRestFor == i }, set: { if !$0 { customRestFor = nil } })) {
                     RestCustomSheet(initial: RestOptions.customStart(for: blocks[i].restSeconds, defaultSeconds: model.defaultRestSeconds)) { blocks[i].restSeconds = $0 }
                 }
                 if Progression.applies(to: trackingType) {
-                    Picker("Progress in", selection: $blocks[i].progression) {
-                        ForEach(RepRangeOptions.choices, id: \.self) { Text(RepRangeOptions.label(for: $0)).tag($0) }
-                    }
+                    PickerRow("Progress in", selection: $blocks[i].progression, options: RepRangeOptions.choices) { RepRangeOptions.label(for: $0) }
                 }
             }
             if showsRest {

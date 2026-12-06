@@ -13,6 +13,21 @@ struct ExerciseEditorView: View {
     @State private var muscle: String
     @State private var tracking: TrackingType
 
+    static let trackingChoices: [TrackingType] = [.weightReps, .repsOnly, .weightedBodyweight, .assistedBodyweight, .duration, .weightDuration, .distance, .distanceDuration]
+
+    static func trackingName(_ tracking: TrackingType) -> String {
+        switch tracking {
+        case .weightReps: "Weight & reps"
+        case .repsOnly: "Reps only"
+        case .weightedBodyweight: "Bodyweight + weight"
+        case .assistedBodyweight: "Assisted bodyweight"
+        case .duration: "Duration"
+        case .weightDuration: "Weight & duration"
+        case .distance: "Distance"
+        case .distanceDuration: "Distance & duration"
+        }
+    }
+
     static let equipmentChoices = ["barbell", "dumbbell", "machine", "cable", "kettlebell", "band", "none", "other"]
 
     /// `suggestedName` starts a new exercise's name, e.g. with what was typed into the search that found nothing.
@@ -30,25 +45,15 @@ struct ExerciseEditorView: View {
             Form {
               Section {
                 TextField("Name", text: $name)
-                Picker("Equipment", selection: $equipment) {
-                    ForEach(Self.equipmentChoices + (Self.equipmentChoices.contains(equipment) ? [] : [equipment]), id: \.self) { Text(Muscles.title($0)).tag($0) }
-                }
-                Picker("Primary muscle", selection: $muscle) {
-                    ForEach(Muscles.all + (Muscles.all.contains(muscle) ? [] : [muscle]), id: \.self) { Text(Muscles.title($0)).tag($0) }
-                }
-                Picker("Tracks", selection: $tracking) {
-                    Text("Weight & reps").tag(TrackingType.weightReps)
-                    Text("Reps only").tag(TrackingType.repsOnly)
-                    Text("Bodyweight + weight").tag(TrackingType.weightedBodyweight)
-                    Text("Assisted bodyweight").tag(TrackingType.assistedBodyweight)
-                    Text("Duration").tag(TrackingType.duration)
-                    Text("Weight & duration").tag(TrackingType.weightDuration)
-                    Text("Distance").tag(TrackingType.distance)
-                    Text("Distance & duration").tag(TrackingType.distanceDuration)
-                }
+                PickerRow("Equipment", selection: $equipment,
+                          options: Self.equipmentChoices + (Self.equipmentChoices.contains(equipment) ? [] : [equipment])) { Muscles.title($0) }
+                PickerRow("Primary muscle", selection: $muscle, options: Muscles.all + (Muscles.all.contains(muscle) ? [] : [muscle])) { Muscles.title($0) }
+                    .searchPrompt("Search muscles")
+                PickerRow("Tracks", selection: $tracking, options: Self.trackingChoices) { Self.trackingName($0) }
               }.listRowBackground(ThemeColor.card.view)
             }
             .formStyle(.grouped)
+            .rowsInList()
             .listSurface()
             .navigationTitle(original == nil ? "New Exercise" : "Edit Exercise")
             .inlineTitle()

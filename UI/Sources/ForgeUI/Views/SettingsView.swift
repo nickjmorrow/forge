@@ -24,10 +24,7 @@ public struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Units") {
-                    Picker("Weight", selection: $model.unit) {
-                        Text("Pounds (lb)").tag(WeightUnit.lb)
-                        Text("Kilograms (kg)").tag(WeightUnit.kg)
-                    }
+                    PickerRow("Weight", selection: $model.unit, options: [WeightUnit.lb, .kg]) { $0 == .lb ? "Pounds (lb)" : "Kilograms (kg)" }
                 }.listRowBackground(ThemeColor.card.view)
                 Section("Training") {
                     StepperRow("Default rest", value: $model.defaultRestSeconds, in: 15...600, step: 15) { Units.clock(seconds: $0) }

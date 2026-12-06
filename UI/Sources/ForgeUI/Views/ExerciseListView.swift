@@ -41,13 +41,9 @@ public struct ExerciseListView: View {
             .navigationDestination(for: String.self) { ExerciseDetailView(exerciseID: $0) }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { Button("New", systemImage: "plus") { showNew = true } }
-                ToolbarItem(placement: .automatic) {
-                    Menu {
-                        Button("All muscles") { muscle = nil }
-                        ForEach(Array(Set(model.exercises.compactMap(\.primaryMuscle))).sorted(), id: \.self) { m in
-                            Button(Muscles.title(m)) { muscle = m }
-                        }
-                    } label: { Label(muscle.map(Muscles.title) ?? "Filter", systemImage: "line.3.horizontal.decrease.circle") }
+                ControlToolbarItem(placement: .automatic) {
+                    MenuChip("Muscle", systemImage: "line.3.horizontal.decrease.circle", selection: $muscle,
+                             options: Array(Set(model.exercises.compactMap(\.primaryMuscle))).sorted(), noneLabel: "All muscles") { Muscles.title($0) }
                 }
             }
             .sheet(isPresented: $showNew) { ExerciseEditorView(exercise: nil, suggestedName: search) }

@@ -319,31 +319,15 @@ private struct ExerciseRow: View {
                     Text(model.name(for: block.exerciseID)).textRole(.headline).lineLimit(1)
                     Spacer(minLength: 8)
                     if Progression.applies(to: tracking) {
-                        Menu {
-                            Picker("Progress in", selection: $block.progression) {
-                                ForEach(RepRangeOptions.choices, id: \.self) { Text(RepRangeOptions.label(for: $0)).tag($0) }
-                            }
-                            .pickerStyle(.inline)
-                        } label: {
-                            Label(block.repRange.map { RepRangeOptions.label(for: $0) } ?? "No rep range", systemImage: "arrow.up.right")
-                                .textRole(.figureCallout)
-                        }
-                        .menuStyle(.borderlessButton)
-                        .menuIndicator(.hidden)
-                        .fixedSize()
-                        .tint(block.repRange == nil ? ThemeColor.dim : ThemeColor.accent)
-                        .help("Rep range to progress in: reps climb to the top, then the weight goes up")
+                        MenuChip("No rep range", systemImage: "arrow.up.right", selection: $block.progression,
+                                 options: RepRangeOptions.choices.compactMap { $0 }, noneLabel: RepRangeOptions.label(for: nil)) { RepRangeOptions.label(for: $0) }
+                            .help("Rep range to progress in: reps climb to the top, then the weight goes up")
                     }
-                    Menu {
+                    MenuChip("Rest", systemImage: block.restSeconds == ExerciseBlock.restOff ? "timer.slash" : "timer",
+                             value: RestOptions.shortLabel(for: block.restSeconds, defaultSeconds: model.defaultRestSeconds),
+                             isActive: block.restSeconds != ExerciseBlock.restOff) {
                         RestMenuItems(seconds: block.restSeconds, defaultSeconds: model.defaultRestSeconds) { block.restSeconds = $0 } onCustom: { customRest = true }
-                    } label: {
-                        Label("Rest " + RestOptions.shortLabel(for: block.restSeconds, defaultSeconds: model.defaultRestSeconds), systemImage: "timer")
-                            .textRole(.figureCallout)
                     }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .tint(ThemeColor.dim)
                     .help("Rest between sets")
                     .sheet(isPresented: $customRest) {
                         RestCustomSheet(initial: RestOptions.customStart(for: block.restSeconds, defaultSeconds: model.defaultRestSeconds)) { block.restSeconds = $0 }
@@ -360,6 +344,8 @@ private struct ExerciseRow: View {
                         .tint(ThemeColor.dim)
                         .help("More")
                 }
+                // As on the phone: the rep range and rest in the accent with a chevron, no filled ground.
+                .menuChipStyle(.plain)
                 if let alternatives = block.alternatives {
                     FlowLayout(spacing: Space.s) {
                         Text("or").textRole(.callout).foregroundStyle(ThemeColor.dim).frame(height: 26)
@@ -465,45 +451,6 @@ private struct ExerciseRow: View {
 
     private func addSet() {
         block.sets.append(block.sets.last.map { var s = $0; s.completed = false; return s } ?? SetEntry())
-    }
-}
-
-/// Lays children out left to right and wraps onto a new line when the row is full.
-struct FlowLayout: Layout {
-    var spacing: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
-        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
-        return CGSize(width: rows.map(\.width).max() ?? 0, height: rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(rows.count - 1, 0)))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
-        var y = bounds.minY
-        for row in arrange(width: bounds.width, subviews: subviews) {
-            var x = bounds.minX
-            for i in row.indices {
-                let size = subviews[i].sizeThatFits(.unspecified)
-                subviews[i].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: ProposedViewSize(size))
-                x += size.width + spacing
-            }
-            y += row.height + spacing
-        }
-    }
-
-    private struct Row { var indices: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
-
-    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
-        var rows = [Row()]
-        for i in subviews.indices {
-            let size = subviews[i].sizeThatFits(.unspecified)
-            if !rows[rows.count - 1].indices.isEmpty && rows[rows.count - 1].width + spacing + size.width > width { rows.append(Row()) }
-            var row = rows[rows.count - 1]
-            row.width += (row.indices.isEmpty ? 0 : spacing) + size.width
-            row.height = max(row.height, size.height)
-            row.indices.append(i)
-            rows[rows.count - 1] = row
-        }
-        return rows
     }
 }
 #endif

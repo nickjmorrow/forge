@@ -25,6 +25,9 @@ public enum RestOptions {
     /// Whether `seconds` is one of the quick choices (so it needs no extra menu item of its own).
     public static func isQuickChoice(_ seconds: Int) -> Bool { choices.contains(seconds) }
 
+    /// The quick choices, then the current rest when it is a custom length, so a menu can show it ticked.
+    public static func menuChoices(including seconds: Int) -> [Int] { isQuickChoice(seconds) ? choices : choices + [seconds] }
+
     /// A custom rest snapped to the sheet's steps and range.
     public static func clampedCustom(_ seconds: Int) -> Int {
         let snapped = Int((Double(seconds) / Double(customStep)).rounded()) * customStep
