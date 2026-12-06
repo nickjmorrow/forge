@@ -1,5 +1,5 @@
 {
-  "originHash" : "5222f5f2647df47f4d7aa5f9394672d7b3d4f5235075ca0e33dbb26983f666ea",
+  "originHash" : "f26b9e6ca8efe2df12b3e8d53edc9251b01f30fe39eb0ba453b81d95289b6617",
   "pins" : [
     {
       "identity" : "grdb.swift",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/nickjmorrow/shared-ui",
       "state" : {
-        "revision" : "2c8e25604c16dab7ceef6f262a379457d2aad705",
-        "version" : "0.6.5"
+        "revision" : "675123ccda534fbf690e7882b4ecbd50e8a82864",
+        "version" : "0.6.10"
       }
     }
   ],
