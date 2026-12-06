@@ -240,16 +240,8 @@ private struct ElapsedHeader: View {
                 Text(Units.clock(seconds: elapsed)).monospacedDigit().contentTransition(.numericText())
                     .accessibilityLabel("Elapsed").accessibilityValue(Units.clock(seconds: elapsed))
                 Spacer()
-                Button(action: toggleOffDay) {
-                    Label(offDay ? "Off day · 80%" : "Off day", systemImage: offDay ? "moon.fill" : "moon")
-                        .textRole(.columnHeader)
-                        .padding(.horizontal, Space.m).frame(minHeight: Target.minimum)
-                        .foregroundStyle(offDay ? ThemeColor.onAccent : ThemeColor.dim)
-                        .background(Capsule().fill(offDay ? ThemeColor.accent : ThemeColor.field).frame(height: 30))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel("Off day")
+                FilterChip(offDay ? "Off day · 80%" : "Off day", systemImage: offDay ? "moon.fill" : "moon", isOn: offDay, action: toggleOffDay)
+                    .accessibilityLabel("Off day")
                 .accessibilityValue(offDay ? "On, weights at 80 percent" : "Off")
                 .accessibilityHint("Lighter weights today. Your routine and next time's numbers stay as they are.")
             }
@@ -344,13 +336,11 @@ private struct ExerciseCard: View, Equatable {
 
     /// "or …": tap one to do it instead. Offered until a set is ticked.
     private var alternativesRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Space.s) {
-                Text("or").textRole(.columnHeader).foregroundStyle(ThemeColor.dim)
-                ForEach(alternatives) { choice in
-                    FilterChip(choice.name, isOn: false) { if let i = session.blockIndex(blockID) { session.chooseAlternative(exercise: i, choice.id) } }
-                        .accessibilityLabel("Do \(choice.name) instead")
-                }
+        FilterBar {
+            Text("or").textRole(.columnHeader).foregroundStyle(ThemeColor.dim)
+            ForEach(alternatives) { choice in
+                FilterChip(choice.name, isOn: false) { if let i = session.blockIndex(blockID) { session.chooseAlternative(exercise: i, choice.id) } }
+                    .accessibilityLabel("Do \(choice.name) instead")
             }
         }
     }

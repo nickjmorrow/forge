@@ -322,6 +322,7 @@ private struct ExerciseRow: View {
                         MenuChip("No rep range", systemImage: "arrow.up.right", selection: $block.progression,
                                  options: RepRangeOptions.choices.compactMap { $0 }, noneLabel: RepRangeOptions.label(for: nil)) { RepRangeOptions.label(for: $0) }
                             .help("Rep range to progress in: reps climb to the top, then the weight goes up")
+                            .accessibilityValue(RepRangeOptions.label(for: block.repRange))
                     }
                     MenuChip("Rest", systemImage: block.restSeconds == ExerciseBlock.restOff ? "timer.slash" : "timer",
                              value: RestOptions.shortLabel(for: block.restSeconds, defaultSeconds: model.defaultRestSeconds),
@@ -329,6 +330,7 @@ private struct ExerciseRow: View {
                         RestMenuItems(seconds: block.restSeconds, defaultSeconds: model.defaultRestSeconds) { block.restSeconds = $0 } onCustom: { customRest = true }
                     }
                     .help("Rest between sets")
+                    .accessibilityValue(RestOptions.label(for: block.restSeconds, defaultSeconds: model.defaultRestSeconds))
                     .sheet(isPresented: $customRest) {
                         RestCustomSheet(initial: RestOptions.customStart(for: block.restSeconds, defaultSeconds: model.defaultRestSeconds)) { block.restSeconds = $0 }
                     }
@@ -350,15 +352,9 @@ private struct ExerciseRow: View {
                     FlowLayout(spacing: Space.s) {
                         Text("or").textRole(.callout).foregroundStyle(ThemeColor.dim).frame(height: 26)
                         ForEach(alternatives, id: \.self) { id in
-                            HStack(spacing: Space.xs) {
-                                Text(model.name(for: id)).textRole(.callout).lineLimit(1)
-                                Button { removeAlternative(id) } label: { Image(systemName: "xmark").font(.caption2.weight(.bold)) }
-                                    .buttonStyle(.pressable).foregroundStyle(ThemeColor.dim)
-                                    .help("Remove this alternative")
-                                    .accessibilityLabel("Remove \(model.name(for: id)) as an alternative")
-                            }
-                            .padding(.horizontal, Space.m).frame(height: 26)
-                            .background(Capsule().fill(ThemeColor.field))
+                            FilterChip(model.name(for: id), trailingSystemImage: "xmark", isOn: false) { removeAlternative(id) }
+                                .help("Remove this alternative")
+                                .accessibilityLabel("Remove \(model.name(for: id)) as an alternative")
                         }
                     }
                 }
