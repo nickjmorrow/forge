@@ -52,7 +52,7 @@ struct FinishSummaryView: View {
                 }
                 if let workout {
                     Section {
-                        DatePicker("Ended", selection: endBinding(workout), in: Format.date(workout.startedAt)...Date.now)
+                        DateRow("Ended", date: endBinding(workout), in: Format.date(workout.startedAt)...Date.now, components: [.date, .hourAndMinute])
                     } footer: {
                         Text("Forgot to finish? Set when you actually stopped.").foregroundStyle(ThemeColor.dim)
                     }
@@ -99,6 +99,7 @@ struct FinishSummaryView: View {
                     .listRowBackground(ThemeColor.card.view)
                 }
             }
+            .rowsInList()
             .listSurface()
             .safeAreaInset(edge: .bottom) {
                 Button("Done") { model.lastSummary = nil; dismiss() }

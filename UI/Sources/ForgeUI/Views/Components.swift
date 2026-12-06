@@ -24,7 +24,7 @@ extension View {
 }
 
 /// A number field that keeps what is being typed (so "62." survives) and reports each edit.
-/// 44 pt tall, oxblood fill, a vermilion outline while it has focus, placeholders at 7:1.
+/// SharedUI's field surface, with an accent outline while it has focus.
 struct ValueField: View {
     let placeholder: String
     /// What the model currently holds for this field; the field follows it unless it is being typed in.
@@ -63,9 +63,7 @@ struct ValueField: View {
         } else {
             field
                 .textRole(.figure)
-                .frame(minHeight: Target.minimum)
-                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ThemeColor.field))
-                .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).stroke(focused ? AnyShapeStyle(ThemeColor.accent) : AnyShapeStyle(ThemeColor.line.opacity(0.7)), lineWidth: focused ? 1.5 : 1))
+                .fieldSurface(isFocused: focused)
         }
     }
 

@@ -141,8 +141,7 @@ struct BlocksEditor: View {
             }
             if showsCompletion {
                 Button { blocks[i].sets[j].completed.toggle(); revision += 1 } label: {
-                    Image(systemName: blocks[i].sets[j].completed ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(blocks[i].sets[j].completed ? ThemeColor.done : ThemeColor.dim)
+                    CheckCircle(isDone: blocks[i].sets[j].completed)
                         .frame(width: Target.minimum, height: Target.minimum)
                         .contentShape(Rectangle())
                 }
@@ -151,7 +150,7 @@ struct BlocksEditor: View {
             }
         }
         .swipeActions(edge: .trailing) {
-            Button("Delete", systemImage: "trash", role: .destructive) { blocks[i].sets.remove(at: j); revision += 1 }
+            Button("Delete", systemImage: "trash", role: .destructive) { blocks[i].sets.remove(at: j); revision += 1 }.tint(ThemeColor.danger)
         }
     }
 

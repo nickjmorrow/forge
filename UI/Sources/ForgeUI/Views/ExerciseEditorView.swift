@@ -52,12 +52,8 @@ struct ExerciseEditorView: View {
             .listSurface()
             .navigationTitle(original == nil ? "New Exercise" : "Edit Exercise")
             .inlineTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
+            .sheetActions(doneTitle: "Save", doneDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty,
+                          onCancel: { dismiss() }, onDone: save)
         }
         #if os(macOS)
         .frame(minWidth: 380, minHeight: 320)

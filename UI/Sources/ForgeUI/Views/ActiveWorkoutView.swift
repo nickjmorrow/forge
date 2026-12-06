@@ -461,12 +461,9 @@ private struct SetRow: View, Equatable {
                 .frame(width: 64)
             }
             Button { edit { s, b, j in s.toggleComplete(exercise: b, set: j) } } label: {
-                Image(systemName: entry.completed ? "checkmark.circle.fill" : "circle")
-                    .font(.title)
-                    .foregroundStyle(entry.completed ? ThemeColor.done : ThemeColor.faint)
-                    .contentTransition(.symbolEffect(.replace))
-                    .symbolEffect(.bounce, value: entry.completed)
+                CheckCircle(isDone: entry.completed)
                     .frame(width: Target.minimum, height: Target.minimum)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
             .accessibilityLabel(entry.completed ? "Set \(label) done" : "Mark set \(label) done")

@@ -30,7 +30,7 @@ public struct SettingsView: View {
                     }
                 }.listRowBackground(ThemeColor.card.view)
                 Section("Training") {
-                    Stepper("Default rest  \(Units.clock(seconds: model.defaultRestSeconds))", value: $model.defaultRestSeconds, in: 15...600, step: 15)
+                    StepperRow("Default rest", value: $model.defaultRestSeconds, in: 15...600, step: 15) { Units.clock(seconds: $0) }
                     NavigationLink("Bodyweight") { BodyweightView() }
                     NavigationLink("Changes and undo") { ChangesView() }
                 }.listRowBackground(ThemeColor.card.view)
@@ -108,6 +108,7 @@ public struct SettingsView: View {
                 }
             }
             .formStyle(.grouped)
+            .rowsInList()
             .listSurface()
             .navigationTitle("Settings")
             .fileExporter(isPresented: $exporting, document: exportDocument, contentType: .json, defaultFilename: "forge-export") { _ in }

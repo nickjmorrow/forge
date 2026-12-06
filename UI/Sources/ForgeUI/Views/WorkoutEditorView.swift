@@ -26,17 +26,18 @@ struct WorkoutEditorView: View {
             Form {
                 Section {
                     TextField("Title", text: $draft.title)
-                    DatePicker("Started", selection: $started)
-                    Toggle("Has an end time", isOn: $hasEnd)
-                    if hasEnd { DatePicker("Ended", selection: $ended, in: started...) }
+                    DateRow("Started", date: $started, components: [.date, .hourAndMinute])
+                    ToggleRow("Has an end time", isOn: $hasEnd)
+                    if hasEnd { DateRow("Ended", date: $ended, in: started...Date.distantFuture, components: [.date, .hourAndMinute]) }
                     TextField("Notes", text: Binding(get: { draft.notes ?? "" }, set: { draft.notes = $0.isEmpty ? nil : $0 }), axis: .vertical)
-                    Toggle("Off day", isOn: Binding(get: { draft.isOffDay }, set: { draft.offDay = $0 ? true : nil }))
+                    ToggleRow("Off day", isOn: Binding(get: { draft.isOffDay }, set: { draft.offDay = $0 ? true : nil }))
                 } footer: {
                     Text("An off day stays in your history but is never used as \u{201C}last time\u{201D}.").foregroundStyle(ThemeColor.dim)
                 }.listRowBackground(ThemeColor.card.view)
                 BlocksEditor(blocks: $draft.exercises, reordering: $reordering, showsRest: false, showsCompletion: true)
             }
             .formStyle(.grouped)
+            .rowsInList()
             .listSurface()
             #if os(iOS)
             .environment(\.editMode, .constant(reordering ? .active : .inactive))     // shows the drag handles
@@ -44,18 +45,13 @@ struct WorkoutEditorView: View {
             .animate(value: reordering)
             .navigationTitle(isNew ? "Log Workout" : "Edit Workout")
             .inlineTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        draft.startedAt = Int64(started.timeIntervalSince1970 * 1000)
-                        draft.endedAt = hasEnd ? Int64(ended.timeIntervalSince1970 * 1000) : nil
-                        model.saveWorkout(draft)
-                        dismiss()
-                    }
-                    .disabled(draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
+            .sheetActions(doneTitle: "Save", doneDisabled: draft.title.trimmingCharacters(in: .whitespaces).isEmpty,
+                          onCancel: { dismiss() }, onDone: {
+                draft.startedAt = Int64(started.timeIntervalSince1970 * 1000)
+                draft.endedAt = hasEnd ? Int64(ended.timeIntervalSince1970 * 1000) : nil
+                model.saveWorkout(draft)
+                dismiss()
+            })
         }
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 620)

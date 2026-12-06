@@ -67,7 +67,7 @@ private struct AddBodyweightSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    DatePicker("Day", selection: $day, in: ...Date(), displayedComponents: .date)
+                    DateRow("Day", date: $day, in: Date.distantPast...Date())
                     HStack {
                         Text("Weight (\(model.unit.rawValue))")
                         Spacer()
@@ -75,15 +75,13 @@ private struct AddBodyweightSheet: View {
                     }
                 }.listRowBackground(ThemeColor.card.view)
             }
+            .rowsInList()
             .listSurface()
             .navigationTitle("Add Bodyweight")
             .inlineTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { if let value { model.addBodyweight(on: day, value: value); dismiss() } }.disabled(value == nil)
-                }
-            }
+            .sheetActions(doneTitle: "Save", doneDisabled: value == nil, onCancel: { dismiss() }, onDone: {
+                if let value { model.addBodyweight(on: day, value: value); dismiss() }
+            })
         }
         #if os(macOS)
         .frame(minWidth: 360, minHeight: 240)

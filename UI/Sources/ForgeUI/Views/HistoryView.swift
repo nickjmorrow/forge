@@ -53,6 +53,7 @@ public struct HistoryView: View {
                 Section {
                     ForEach(rows) { w in
                         NavigationLink(value: w.id) { WorkoutRow(workout: w) }
+                            .rowsInList()
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button("Delete", role: .destructive) { deleting = w }.tint(ThemeColor.danger)
                                 Button("Edit") { editing = w }.tint(ThemeColor.info)
@@ -191,16 +192,13 @@ struct WorkoutRow: View {
     let workout: Workout
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Text(workout.title).textRole(.headline)
-            Text([Format.date(workout.startedAt).formatted(date: .abbreviated, time: .shortened),
-                  WorkoutMath.seconds(workout).map(DisplayFormat.duration(seconds:)),
-                  Format.volume(kg: WorkoutMath.volumeKg(workout), unit: model.unit),
-                  workout.isOffDay ? "Off day" : nil].compactMap { $0 }.joined(separator: " · "))
-                .textRole(.caption).foregroundStyle(ThemeColor.dim)
-            Text(workout.exercises.map { model.name(for: $0.exerciseID) }.joined(separator: ", "))
-                .textRole(.caption).foregroundStyle(ThemeColor.dim).lineLimit(1)
-        }
+        let meta = [Format.date(workout.startedAt).formatted(date: .abbreviated, time: .shortened),
+                    WorkoutMath.seconds(workout).map(DisplayFormat.duration(seconds:)),
+                    Format.volume(kg: WorkoutMath.volumeKg(workout), unit: model.unit),
+                    workout.isOffDay ? "Off day" : nil].compactMap { $0 }.joined(separator: " · ")
+        let exercises = workout.exercises.map { model.name(for: $0.exerciseID) }.joined(separator: ", ")
+        // The subtitle is two lines at most: the facts, then the exercises (cut short when long).
+        ListRow(workout.title, subtitle: exercises.isEmpty ? meta : meta + "\n" + exercises)
     }
 }
 

@@ -29,17 +29,12 @@ struct RoutineEditorView: View {
             .animate(value: reordering)
             .navigationTitle(isNew ? "New Workout" : "Edit Workout")
             .inlineTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        if isNew { draft.position = model.routines.count }
-                        model.saveRoutine(draft)
-                        dismiss()
-                    }
-                    .disabled(draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
+            .sheetActions(doneTitle: "Save", doneDisabled: draft.title.trimmingCharacters(in: .whitespaces).isEmpty,
+                          onCancel: { dismiss() }, onDone: {
+                if isNew { draft.position = model.routines.count }
+                model.saveRoutine(draft)
+                dismiss()
+            })
         }
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 560)
