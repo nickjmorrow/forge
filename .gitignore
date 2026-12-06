@@ -16,6 +16,7 @@ xcuserdata/
 .DS_Store
 .superpowers/
 CLAUDE.local.md
+.claude/
 docs/superpowers/
 
 # Icon design explorations (only the final sources used by tools/make-icon.sh are tracked)
