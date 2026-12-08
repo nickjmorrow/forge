@@ -12,9 +12,26 @@ struct ForgeCommand: AsyncParsableCommand {
 
 /// The icons a routine or guide can have, for `icon` in `routine put` and `guide put`.
 struct IconsCommand: ParsableCommand {
-    static let configuration = CommandConfiguration(commandName: "icons", abstract: "The SF Symbol names a routine or guide may use as its icon.")
-    struct Entry: Codable { let symbol: String; let label: String }
-    func run() throws { try Output.json(RoutineIcon.choices.map { Entry(symbol: $0.symbol, label: $0.label) }) }
+    static let configuration = CommandConfiguration(commandName: "icons", abstract: "The SF Symbol names a routine or guide may use as its icon, and setting one.",
+                                                    subcommands: [List.self, Set.self], defaultSubcommand: List.self)
+
+    struct List: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "The icons to choose from.")
+        struct Entry: Codable { let symbol: String; let label: String }
+        func run() throws { try Output.json(RoutineIcon.choices.map { Entry(symbol: $0.symbol, label: $0.label) }) }
+    }
+
+    struct Set: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Set only the icon of a routine or guide (\"\" clears it).")
+        @OptionGroup var global: GlobalOptions
+        @Argument var id: String
+        @Argument var icon: String
+        struct Result: Codable { let id: String; let icon: String; let changeId: Int64? }
+        func run() throws {
+            let changeId = try global.open().setIcon(id: id, icon: icon, author: global.author)
+            try Output.json(Result(id: id, icon: icon, changeId: changeId))
+        }
+    }
 }
 
 // MARK: exercises

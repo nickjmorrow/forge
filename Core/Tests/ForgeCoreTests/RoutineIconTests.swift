@@ -62,4 +62,19 @@ import Testing
         _ = try f.undo(author: .claude)
         #expect(try f.routine(id: r.id)?.icon == "figure.strengthtraining.functional")
     }
+
+    @Test func setIconChangesOnlyTheIcon() throws {
+        let f = try Forge.inMemory()
+        let r = try f.putRoutine(RoutineInput(title: "Leg Day", folder: "Lifts"), author: .me)
+        let g = try f.putGuide(GuideInput(title: "Stretch", notes: "Hold 30 s", sections: []), author: .me)
+        #expect(try f.setIcon(id: r.id, icon: "figure.hiking", author: .claude) != nil)
+        #expect(try f.setIcon(id: r.id, icon: "figure.hiking", author: .claude) == nil)
+        let after = try #require(try f.routine(id: r.id))
+        #expect(after.icon == "figure.hiking" && after.folder == "Lifts" && after.title == "Leg Day")
+        try f.setIcon(id: g.id, icon: "figure.yoga", author: .claude)
+        #expect(try f.guide(id: g.id)?.notes == "Hold 30 s")
+        #expect(try f.guide(id: g.id)?.icon == "figure.yoga")
+        #expect(throws: ForgeError.self) { try f.setIcon(id: "nope", icon: "figure.yoga", author: .claude) }
+        #expect(throws: ForgeError.self) { try f.setIcon(id: g.id, icon: "star", author: .claude) }
+    }
 }

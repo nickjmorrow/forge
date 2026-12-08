@@ -70,3 +70,25 @@ extension Guide {
     /// The icon to draw: its own, or one suggested by its title.
     public var shownIcon: String { icon ?? RoutineIcon.suggested(for: title, isGuide: true) }
 }
+
+extension Forge {
+    /// Sets only the icon of the routine or guide with this id ("" clears it), leaving everything else as it is.
+    /// Returns the change id, or nil if the icon was already that.
+    @discardableResult
+    public func setIcon(id: String, icon: String, author: Author) throws -> Int64? {
+        let symbol = try RoutineIcon.normalized(icon)
+        if var routine = try routine(id: id) {
+            guard routine.icon != symbol else { return nil }
+            routine.icon = symbol
+            routine.updatedAt = clock()
+            return try perform([.putRoutine(routine)], author: author)
+        }
+        if var guide = try guide(id: id) {
+            guard guide.icon != symbol else { return nil }
+            guide.icon = symbol
+            guide.updatedAt = clock()
+            return try perform([.putGuide(guide)], author: author)
+        }
+        throw ForgeError.notFound("routine or guide \(id)")
+    }
+}
