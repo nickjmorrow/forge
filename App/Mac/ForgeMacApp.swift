@@ -8,6 +8,7 @@ struct ForgeMacApp: App {
 
     init() {
         SharedTheme.appDefault = .forge
+        LiveReload.start()
         do { _model = State(initialValue: try AppModel.openDefault()) } catch { fatalError("Can't open the Forge database: \(error)") }
     }
 

@@ -56,6 +56,7 @@ public struct MacRootView: View {
             case .settings: SettingsView()
             }
         }
+        .holdsLiveReload(routineHasUnsavedEdits || guideHasUnsavedEdits)   // a new build waits while a draft is open
         .sharedTheme(.forge)
         .frame(minWidth: 900, minHeight: 600)
         .confirmationDialog("Discard your changes?", isPresented: Binding(get: { pendingSection != nil }, set: { if !$0 { pendingSection = nil } }),

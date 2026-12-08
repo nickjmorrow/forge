@@ -52,8 +52,10 @@ cp .env.example .env            # set DEVELOPMENT_TEAM for iOS device builds
 **Mac app**
 
 ```bash
-scripts/build-mac.sh Release    # generates the Xcode project, builds App/build.noindex/.../Forge.app
+scripts/build-mac.sh Release    # generates the Xcode project, builds App/build.noindex/.../Forge.app and installs it
 ```
+
+The install goes through SharedUI's `install-mac-app`: with Forge running, the new build is staged beside it and Forge reloads into it by itself once you aren't using it (it waits while a workout or routine has unsaved edits), coming back on the same section and item. Pass a second argument to install somewhere other than `/Applications/Forge.app`.
 
 **iPhone app**: run `scripts/generate-project.sh`, open `App/Forge.xcodeproj` and run the `ForgeiOS` scheme. Apple Health needs a signed build with the HealthKit entitlement, so it works on a device or a signed simulator build.
 

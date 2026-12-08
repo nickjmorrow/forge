@@ -6,7 +6,8 @@ import SwiftUI
 /// Mac routines: the list on the left (drag to reorder), the whole selected routine on the right, read-only until you press Edit.
 struct RoutinesView: View {
     @Environment(AppModel.self) private var model
-    @State private var selection: String?
+    /// Kept across launches, so a live reload comes back on the same workout.
+    @AppStorage("macRoutineSelection") private var selection: String?
     @State private var created: String?
     @State private var deleting: Routine?
     /// Set by the open routine while it has unsaved edits; leaving it then asks first.

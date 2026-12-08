@@ -6,7 +6,8 @@ import SwiftUI
 /// Mac guides: the list on the left (drag to reorder), the whole selected guide on the right, read-only until you press Edit.
 struct GuidesView: View {
     @Environment(AppModel.self) private var model
-    @State private var selection: String?
+    /// Kept across launches, so a live reload comes back on the same routine.
+    @AppStorage("macGuideSelection") private var selection: String?
     /// The guide just made with New Guide, which opens straight into editing.
     @State private var created: String?
     @State private var deleting: Guide?

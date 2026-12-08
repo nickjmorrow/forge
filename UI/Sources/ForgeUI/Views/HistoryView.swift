@@ -13,7 +13,16 @@ enum WorkoutMath {
 public struct HistoryView: View {
     @Environment(AppModel.self) private var model
     @State private var month: Date?
-    @State private var selectedDay: Date?
+    #if os(macOS)
+    /// The picked day as a time interval, kept across launches on the Mac so a live reload comes back on the same day.
+    @AppStorage("historySelectedDay") private var selectedDayInterval: Double?
+    #else
+    @State private var selectedDayInterval: Double?
+    #endif
+    private var selectedDay: Date? {
+        get { selectedDayInterval.map(Date.init(timeIntervalSince1970:)) }
+        nonmutating set { selectedDayInterval = newValue?.timeIntervalSince1970 }
+    }
     @State private var deleting: Workout?
     @State private var editing: Workout?
     @State private var logging = false
@@ -27,7 +36,10 @@ public struct HistoryView: View {
         return c
     }
 
-    private var shownMonth: Date { month ?? HistoryCalendar.initialMonth(workouts: model.workouts, now: Date(), calendar: calendar) }
+    private var shownMonth: Date {
+        month ?? selectedDay.flatMap { calendar.dateInterval(of: .month, for: $0)?.start }
+            ?? HistoryCalendar.initialMonth(workouts: model.workouts, now: Date(), calendar: calendar)
+    }
 
     /// The selected day's workouts, or everything in the month being shown.
     private var rows: [Workout] {
@@ -43,7 +55,7 @@ public struct HistoryView: View {
 
     private var calendarCard: some View {
         CalendarCard(month: shownMonth, counts: HistoryCalendar.counts(workouts: model.workouts, calendar: calendar), calendar: calendar,
-                     selectedDay: $selectedDay, onShift: { delta in
+                     selectedDay: Binding(get: { selectedDay }, set: { selectedDay = $0 }), onShift: { delta in
             month = HistoryCalendar.month(shownMonth, shiftedBy: delta, calendar: calendar)
             selectedDay = nil
         })
