@@ -5,8 +5,8 @@ import Foundation
 struct ForgeCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "forge",
-        abstract: "Workout tracker data: exercises, routines, guides, workouts, stats. Prints JSON.",
-        subcommands: [ExerciseGroup.self, RoutineGroup.self, GuideGroup.self, WorkoutGroup.self, StatsGroup.self, BodyweightGroup.self, RecoveryGroup.self,
+        abstract: "Workout tracker data: exercises, routines, guides, the plan, workouts, stats. Prints JSON.",
+        subcommands: [ExerciseGroup.self, RoutineGroup.self, GuideGroup.self, PlanGroup.self, WorkoutGroup.self, StatsGroup.self, BodyweightGroup.self, RecoveryGroup.self,
                       SchemaCommand.self, ExportCommand.self, SyncSetup.self, SyncCommand.self, SyncServe.self, SQLCommand.self, UndoCommand.self, ChangesCommand.self, ImportHevy.self])
 }
 
@@ -269,6 +269,82 @@ struct GuideGroup: ParsableCommand {
         @OptionGroup var global: GlobalOptions
         @Argument(help: "Every guide id, in the new order.") var ids: [String]
         func run() throws { try Output.json(["changeId": try global.open().reorderGuides(ids, author: global.author)]) }
+    }
+}
+
+// MARK: plan
+
+/// A plan line as the CLI prints it: the line, its cadence in words, the names it points to, and this week so far.
+struct PlanLineView: Encodable {
+    let item: PlanItem
+    let cadence: String
+    let routines: [String]
+    let guides: [String]
+    let week: PlanProgress
+    let forToday: Bool
+
+    init(_ item: PlanItem, forge: Forge, workouts: [Workout], now: Date) throws {
+        let routineTitles = Dictionary(uniqueKeysWithValues: try forge.routines().map { ($0.id, $0.title) })
+        let guideTitles = Dictionary(uniqueKeysWithValues: try forge.guides().map { ($0.id, $0.title) })
+        self.item = item
+        cadence = item.cadence
+        routines = item.routineIDs.compactMap { routineTitles[$0] }
+        guides = item.guideIDs.compactMap { guideTitles[$0] }
+        week = item.progress(workouts: workouts, now: now)
+        forToday = item.isForToday(week, now: now)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try item.encode(to: encoder)
+        var c = encoder.container(keyedBy: Key.self)
+        try c.encode(cadence, forKey: .cadence)
+        try c.encode(routines, forKey: .routines)
+        try c.encode(guides, forKey: .guides)
+        try c.encode(week, forKey: .week)
+        try c.encode(forToday, forKey: .forToday)
+    }
+
+    private enum Key: String, CodingKey { case cadence, routines, guides, week, forToday }
+}
+
+struct PlanGroup: ParsableCommand {
+    static let configuration = CommandConfiguration(commandName: "plan", abstract: "The plan: how often each kind of training is meant to happen, and how this week stands (weeks start Monday).",
+                                                    subcommands: [List.self, Show.self, Put.self, Delete.self])
+
+    static func views(_ items: [PlanItem], _ forge: Forge) throws -> [PlanLineView] {
+        let workouts = try forge.workouts(limit: 200)
+        return try items.map { try PlanLineView($0, forge: forge, workouts: workouts, now: Date()) }
+    }
+
+    struct List: ParsableCommand {
+        @OptionGroup var global: GlobalOptions
+        func run() throws { let forge = try global.open(); try Output.json(try PlanGroup.views(try forge.planItems(), forge)) }
+    }
+
+    struct Show: ParsableCommand {
+        @OptionGroup var global: GlobalOptions
+        @Argument var id: String
+        func run() throws {
+            let forge = try global.open()
+            guard let item = try forge.planItem(id: id) else { throw ForgeError.notFound("plan line \(id)") }
+            try Output.json(try PlanGroup.views([item], forge)[0])
+        }
+    }
+
+    struct Put: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Create a plan line, or replace one by id, from JSON (always the whole line). Fields: title, id, daysPerWeek (1-7, 7 is every day), weekdays ([1-7], 1 is Monday; omit for any day), partOfDay (morning|afternoon|evening), routineIDs (workouts from these count), guideIDs, notes, position.")
+        @OptionGroup var global: GlobalOptions
+        @Option(help: "The plan line as JSON.") var json: String
+        func run() throws {
+            let forge = try global.open()
+            try Output.json(try PlanGroup.views([try forge.putPlanItem(try decodeJSON(PlanItemInput.self, json), author: global.author)], forge)[0])
+        }
+    }
+
+    struct Delete: ParsableCommand {
+        @OptionGroup var global: GlobalOptions
+        @Argument var id: String
+        func run() throws { try Output.json(["changeId": try global.open().perform([.deletePlanItem(id: id)], author: global.author)]) }
     }
 }
 

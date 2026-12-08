@@ -1,0 +1,131 @@
+import Foundation
+import Testing
+@testable import ForgeCore
+
+/// A fixed calendar so weekdays don't depend on where the tests run.
+private let calendar: Calendar = {
+    var c = Calendar(identifier: .gregorian)
+    c.timeZone = TimeZone(identifier: "UTC")!
+    return c
+}()
+
+/// 2026-12-07 is a Monday.
+private func day(_ d: Int, hour: Int = 9) -> Date {
+    calendar.date(from: DateComponents(year: 2026, month: 12, day: d, hour: hour))!
+}
+
+private func workout(_ routine: String, on date: Date) -> Workout {
+    Workout(title: "W", startedAt: Int64(date.timeIntervalSince1970 * 1000), routineID: routine)
+}
+
+@Suite struct PlanTests {
+    @Test func putThenReadRoundTripsAndUndoRemovesIt() throws {
+        let f = try Forge.inMemory()
+        try f.perform([.putRoutine(Routine(id: "r", title: "Legs")), .putGuide(Guide(id: "g", title: "Mobility"))], author: .me)
+        let saved = try f.putPlanItem(PlanItemInput(title: "  Strength ", daysPerWeek: 4, weekdays: [3, 1, 1, 5, 2], partOfDay: .evening,
+                                                    routineIDs: ["r", "r"], guideIDs: ["g"], notes: " "), author: .claude)
+        #expect(saved.title == "Strength" && saved.weekdays == [1, 2, 3, 5] && saved.routineIDs == ["r"] && saved.notes == nil)
+        #expect(try f.planItems() == [saved])
+        _ = try f.undo(author: .claude)
+        #expect(try f.planItems().isEmpty)
+    }
+
+    @Test func replacingKeepsCreationTimeAndPosition() throws {
+        let f = try Forge.inMemory()
+        let first = try f.putPlanItem(PlanItemInput(title: "A", daysPerWeek: 7), author: .me)
+        let second = try f.putPlanItem(PlanItemInput(title: "B", daysPerWeek: 1), author: .me)
+        #expect(second.position == 1)
+        let edited = try f.putPlanItem(PlanItemInput(id: first.id, title: "A2", daysPerWeek: 6), author: .me)
+        #expect(edited.createdAt == first.createdAt && edited.position == 0)
+        #expect(try f.planItems().map(\.title) == ["A2", "B"])
+    }
+
+    @Test func badLinesAreRefusedWithAReason() throws {
+        let f = try Forge.inMemory()
+        #expect(throws: ForgeError.invalid("a plan line needs a title")) { try f.putPlanItem(PlanItemInput(title: " ", daysPerWeek: 1), author: .me) }
+        #expect(throws: ForgeError.invalid("daysPerWeek must be 1 to 7 (7 is every day)")) { try f.putPlanItem(PlanItemInput(title: "X", daysPerWeek: 8), author: .me) }
+        #expect(throws: ForgeError.invalid("weekdays are 1 (Monday) to 7 (Sunday)")) { try f.putPlanItem(PlanItemInput(title: "X", daysPerWeek: 1, weekdays: [0]), author: .me) }
+        #expect(throws: ForgeError.invalid("3 days a week don't fit in 2 allowed weekdays")) {
+            try f.putPlanItem(PlanItemInput(title: "X", daysPerWeek: 3, weekdays: [6, 7]), author: .me)
+        }
+        #expect(throws: ForgeError.notFound("routine nope")) { try f.putPlanItem(PlanItemInput(title: "X", daysPerWeek: 1, routineIDs: ["nope"]), author: .me) }
+        #expect(throws: ForgeError.notFound("guide nope")) { try f.putPlanItem(PlanItemInput(title: "X", daysPerWeek: 1, guideIDs: ["nope"]), author: .me) }
+    }
+
+    @Test func allSevenWeekdaysMeanAnyDay() throws {
+        let item = try PlanItem(title: "X", daysPerWeek: 2, weekdays: [1, 2, 3, 4, 5, 6, 7]).normalized()
+        #expect(item.weekdays == nil)
+    }
+
+    @Test func cadenceReadsInPlainWords() {
+        #expect(PlanItem(title: "", daysPerWeek: 7, partOfDay: .morning).cadence == "Every day, in the morning")
+        #expect(PlanItem(title: "", daysPerWeek: 4).cadence == "4 days a week")
+        #expect(PlanItem(title: "", daysPerWeek: 1).cadence == "Once a week")
+        #expect(PlanItem(title: "", daysPerWeek: 1, weekdays: [6, 7]).cadence == "Once on the weekend")
+        #expect(PlanItem(title: "", daysPerWeek: 2, weekdays: [6, 7]).cadence == "Sat and Sun")
+        #expect(PlanItem(title: "", daysPerWeek: 3, weekdays: [1, 3, 5]).cadence == "Mon, Wed and Fri")
+        #expect(PlanItem(title: "", daysPerWeek: 1, weekdays: [2, 4]).cadence == "Once, on Tue or Thu")
+        #expect(PlanItem(title: "", daysPerWeek: 5, weekdays: [1, 2, 3, 4, 5]).cadence == "Weekdays")
+        #expect(PlanItem(title: "", daysPerWeek: 2, weekdays: [1, 2, 3, 4, 5]).cadence == "2 days a week, Mon to Fri")
+    }
+
+    @Test func strengthCountsDistinctDaysFromItsRoutinesThisWeekOnly() {
+        let item = PlanItem(id: "s", title: "Strength", daysPerWeek: 4, routineIDs: ["legs", "back"])
+        let workouts = [
+            workout("legs", on: day(6)),                 // Sunday of last week: not counted
+            workout("legs", on: day(7)), workout("back", on: day(7, hour: 18)),   // two on Monday: one day
+            workout("other", on: day(8)),                // another routine: not counted
+            workout("back", on: day(9)),
+        ]
+        let p = item.progress(workouts: workouts, now: day(9, hour: 20), calendar: calendar)
+        #expect(p.doneDays == ["2026-12-07", "2026-12-09"])
+        #expect(p.doneToday && !p.dueToday)
+        #expect(p.status == .onTrack)   // 2 more needed, Thu to Sun left
+    }
+
+    @Test func behindWhenTheDaysLeftCantReachIt() {
+        let item = PlanItem(title: "Strength", daysPerWeek: 4, routineIDs: ["r"])
+        let p = item.progress(workouts: [workout("r", on: day(7))], now: day(12), calendar: calendar)   // Saturday, 1 done, 3 needed, 2 days left
+        #expect(p.status == .behind && p.dueToday)
+    }
+
+    @Test func doneOnceTheCountIsReached() {
+        let item = PlanItem(title: "Cardio", daysPerWeek: 1, weekdays: [6, 7], routineIDs: ["run"])
+        let p = item.progress(workouts: [workout("run", on: day(12))], now: day(13), calendar: calendar)
+        #expect(p.status == .done && !p.dueToday)
+    }
+
+    @Test func weekendLineIsOnTrackButNotDueOnAWeekday() {
+        let item = PlanItem(title: "Cardio", daysPerWeek: 1, weekdays: [6, 7], routineIDs: ["run"])
+        let p = item.progress(workouts: [], now: day(8), calendar: calendar)
+        #expect(p.status == .onTrack && !p.dueToday)
+        #expect(!item.isForToday(p, now: day(8), calendar: calendar))
+        let saturday = item.progress(workouts: [], now: day(12), calendar: calendar)
+        #expect(saturday.dueToday && item.isForToday(saturday, now: day(12), calendar: calendar))
+    }
+
+    @Test func aWorkoutLoggedTodayCountsAndTodayIsNotOpenAgain() {
+        let item = PlanItem(title: "Bodyweight", daysPerWeek: 7, routineIDs: ["bw"])
+        let p = item.progress(workouts: [workout("bw", on: day(7))], now: day(7, hour: 22), calendar: calendar)
+        #expect(p.doneToday && !p.dueToday && p.status == .onTrack)
+        let missedMonday = item.progress(workouts: [], now: day(8), calendar: calendar)
+        #expect(missedMonday.status == .behind)
+    }
+
+    @Test func aGuideOnlyLineIsNotTrackedButStillForToday() {
+        let item = PlanItem(title: "Mobility", daysPerWeek: 7, partOfDay: .morning, guideIDs: ["g"])
+        let p = item.progress(workouts: [], now: day(8), calendar: calendar)
+        #expect(p.status == .notTracked && !p.dueToday)
+        #expect(item.isForToday(p, now: day(8), calendar: calendar))
+        #expect(!PlanItem(title: "X", daysPerWeek: 3, guideIDs: ["g"]).isForToday(p, now: day(8), calendar: calendar))
+    }
+
+    @Test func exportCarriesThePlanAndOldExportsStillRead() throws {
+        let f = try Forge.inMemory()
+        try f.putPlanItem(PlanItemInput(title: "Strength", daysPerWeek: 4), author: .me)
+        let export = try JSONDecoder().decode(ForgeExport.self, from: try f.exportAll())
+        #expect(export.plan.map(\.title) == ["Strength"])
+        let old = #"{"version":1,"exportedAt":"x","exercises":[],"routines":[],"workouts":[],"bodyweight":[],"recovery":[]}"#
+        #expect(try JSONDecoder().decode(ForgeExport.self, from: Data(old.utf8)).plan.isEmpty)
+    }
+}

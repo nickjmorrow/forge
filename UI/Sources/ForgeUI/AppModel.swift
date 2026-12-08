@@ -11,6 +11,7 @@ public final class AppModel {
     public private(set) var exercises: [Exercise] = []
     public private(set) var routines: [Routine] = []
     public private(set) var guides: [Guide] = []
+    public private(set) var plan: [PlanItem] = []
     public private(set) var workouts: [Workout] = []
     public private(set) var bodyweights: [BodyweightEntry] = []
     public private(set) var session: WorkoutSession?
@@ -80,6 +81,7 @@ public final class AppModel {
             exercises = try forge.exercises()
             routines = try forge.routines()
             guides = try forge.guides()
+            plan = try forge.planItems()
             workouts = try forge.workouts(limit: 1000)
             bodyweights = try forge.bodyweights()
             nameByID = Dictionary(exercises.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
@@ -254,6 +256,23 @@ public final class AppModel {
 
     public func deleteGuide(id: String) { act { try forge.perform([.deleteGuide(id: id)], author: .me) } }
     public func reorderGuides(_ ids: [String]) { act { try forge.reorderGuides(ids, author: .me) } }
+
+    // MARK: plan
+
+    /// Saves the line tidied up (see `PlanItem.normalized`). Returns false, with `lastError` set, when it can't be saved.
+    @discardableResult
+    public func savePlanItem(_ p: PlanItem) -> Bool {
+        var saved = false
+        act {
+            var edited = try p.normalized()
+            edited.updatedAt = Forge.nowMillis()
+            try forge.perform([.putPlanItem(edited)], author: .me)
+            saved = true
+        }
+        return saved
+    }
+
+    public func deletePlanItem(id: String) { act { try forge.perform([.deletePlanItem(id: id)], author: .me) } }
 
     // MARK: Sync
 

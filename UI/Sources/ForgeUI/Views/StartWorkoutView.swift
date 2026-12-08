@@ -2,7 +2,8 @@ import ForgeCore
 import SharedUI
 import SwiftUI
 
-/// Home of the Workout tab when nothing is in progress: routines to start from, guides to read, then the last weeks at a glance.
+/// Home of the Workout tab when nothing is in progress: this week against the plan, routines to start from, guides to read,
+/// then the last weeks at a glance.
 public struct StartWorkoutView: View {
     @Environment(AppModel.self) private var model
     @State private var editing: EditTarget?
@@ -26,6 +27,7 @@ public struct StartWorkoutView: View {
                         .padding(.vertical, Space.xs)
                     }.listRowBackground(ThemeColor.card.view)
                 }
+                PlanWeekSection()
                 Section("Workouts") {
                     ForEach(model.routines) { r in
                         HStack(spacing: Space.m) {

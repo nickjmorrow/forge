@@ -104,6 +104,22 @@ class McpTests(unittest.TestCase):
         names = {t["name"] for t in self.call("tools/list")["result"]["tools"]}
         self.assertTrue({"list_guides", "get_guide", "put_guide", "delete_guide", "reorder_guides"} <= names)
 
+    def test_plan_round_trip(self):
+        g = self.ok("put_guide", guide={"title": "Mobility", "sections": []})
+        line = self.ok("put_plan_item", item={"title": "Mobility", "daysPerWeek": 7, "partOfDay": "morning", "guideIDs": [g["id"]]})
+        self.assertEqual(line["cadence"], "Every day, in the morning")
+        self.assertEqual(line["week"]["status"], "notTracked")
+        self.assertTrue(line["forToday"])
+        self.ok("put_plan_item", item={"title": "Cardio", "daysPerWeek": 1, "weekdays": [6, 7]})
+        self.assertEqual([p["title"] for p in self.ok("list_plan")], ["Mobility", "Cardio"])
+        text, err = self.tool("put_plan_item", item={"title": "Bad", "daysPerWeek": 3, "weekdays": [6, 7]})
+        self.assertTrue(err)
+        self.assertIn("don't fit", text)
+        self.ok("delete_plan_item", id=line["id"])
+        self.assertEqual([p["title"] for p in self.ok("list_plan")], ["Cardio"])
+        names = {t["name"] for t in self.call("tools/list")["result"]["tools"]}
+        self.assertTrue({"list_plan", "put_plan_item", "delete_plan_item"} <= names)
+
     def test_put_workout_then_prs_and_history(self):
         bench, _, _ = self.seed()
         self.ok("put_workout", workout={"title": "Chest", "startedAt": "2026-10-19T17:00:00Z", "endedAt": "2026-10-19T18:00:00Z",

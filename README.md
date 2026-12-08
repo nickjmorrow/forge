@@ -10,6 +10,7 @@ A strength-training tracker for iPhone and Mac, with a JSON command line and an 
 - **Progress and off days**: give an exercise a rep range (say 8–12) and each workout starts one rep up from last time, then at the next weight once every set reaches the top. Mark a workout as an off day to lift at 80%: it is kept in history but never changes the routine or what "last time" means. A routine slot can list alternatives ("this or that"): during a workout, tap one to do it instead.
 - **Review and plan on Mac**: a dashboard (this week at a glance, training calendar, recent records, sleep against training), per-exercise progress charts, and workouts and routines laid out whole and edited in place with drag-to-reorder.
 - **Routines for mobility, flexibility, bodyweight and similar** (called guides in the CLI and tools): step lists kept beside your lifting workouts, grouped into sections, each step with an optional cue. They are for reading, not logging: open one from the Workout tab, or from a button during a workout, and edit it on either device.
+- **A plan for the week**: how often each kind of training should happen ("Strength, 4 days a week", "Mobility, every day in the morning", "Cardio, once on the weekend"), which workouts count toward it and which routines go with it. The Workout tab and the Mac's Plan page show each line against this week, day by day: done, due today, on track or behind.
 - **Progress stats**: estimated one-rep max (Epley), personal records recomputed from history, weekly working sets per muscle, and a forgiving exercise search that tolerates typos and abbreviations ("bnch", "extention").
 - **Every change is an undoable op**: all writes go through a log of typed operations with stored inverses. Undo is per author and refuses, rather than forces, when someone else has since edited the same thing.
 - **AI-safe agent interface**: the `forge` CLI and the MCP server expose everything the apps can do, including bulk edits with a preview step and read-only SQL. Deleting an exercise with history requires an explicit merge or force, so nothing is silently wiped.
@@ -95,6 +96,7 @@ forge routine remove-exercise Acme                  # one undoable change
 forge exercise delete <id> --merge-into <other id>  # history moves; --force removes it everywhere
 forge routine put --json '{"title":"Push","exercises":[{"exercise":"Bench Press (Barbell)","sets":[{"weightLb":135,"reps":8}]}]}'
 forge guide put --json '{"title":"Warm-up","notes":"5 each way","sections":[{"title":"Arms","steps":[{"name":"Wrist circles","cue":"Both directions"}]}]}'
+forge plan put --json '{"title":"Cardio","daysPerWeek":1,"weekdays":[6,7]}'   # once on Sat or Sun; `forge plan list` shows this week
 forge stats prs <exercise id>
 forge sql "select name, count(*) from exercises group by 1"   # read-only; `forge schema` lists the tables
 forge undo                                          # reverses the latest change by --author
@@ -111,7 +113,7 @@ swift test --package-path CLI                   # 23 tests
 swift build --package-path CLI -c release && python3 -m unittest discover -s mcp   # 14 tests, uses the release CLI
 ```
 
-About 370 tests in all. Core covers the op log and undo, routine edits and exercise merges, guides, stats, Hevy import, recovery, export, the read-only SQL guard, loading a thousand workouts quickly, and sync convergence (concurrent edits, deletes against edits, two connections to one file). UI covers the workout session, rest timer and units, search ranking, dashboard numbers, the history calendar, reordering inside a guide, rendered dashboard, guide and figure snapshots, and performance budgets for reloading the app model and typing into a live workout. CLI and MCP tests run the real commands and a real hub end to end against temporary databases.
+About 370 tests in all. Core covers the op log and undo, routine edits and exercise merges, guides, the plan and its weekly progress, stats, Hevy import, recovery, export, the read-only SQL guard, loading a thousand workouts quickly, and sync convergence (concurrent edits, deletes against edits, two connections to one file). UI covers the workout session, rest timer and units, search ranking, dashboard numbers, the history calendar, reordering inside a guide, rendered dashboard, guide and figure snapshots, and performance budgets for reloading the app model and typing into a live workout. CLI and MCP tests run the real commands and a real hub end to end against temporary databases.
 
 ## Project layout
 

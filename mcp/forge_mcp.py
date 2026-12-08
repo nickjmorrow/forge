@@ -14,7 +14,7 @@ PROTOCOL = "2025-06-18"
 FORGE = os.environ.get("FORGE_BIN") or shutil.which("forge") or os.path.expanduser("~/.local/bin/forge")
 
 INSTRUCTIONS = (
-    "Forge is the user's workout tracker (it replaces Hevy): exercise library, routines, logged workouts, bodyweight, and guides (shown as Routines in the app: step lists to read through, such as mobility, flexibility and bodyweight; read for reference, not logged). "
+    "Forge is the user's workout tracker (it replaces Hevy): exercise library, routines, logged workouts, bodyweight, guides (shown as Routines in the app: step lists to read through, such as mobility, flexibility and bodyweight; read for reference, not logged), and the plan (how often each kind of training is meant to happen, with this week's progress: list_plan). "
     "Weights are stored in kg; give weightLb in inputs when the user speaks in pounds, and tell them pounds. "
     "Anything the app can do you can do, including deleting custom exercises. Everything you write is logged as Claude and undone with undo_claude. "
     "Before a bulk change (removing an exercise from every routine, merging exercises) use preview_remove_exercise or list the matches first and tell the user what will change. "
@@ -46,6 +46,9 @@ WORKOUT_SHAPE = ("A workout object: {title, startedAt (ISO-8601, required), ende
                  "Sets default to completed. With an existing id it replaces that workout.")
 GUIDE_SHAPE = ("A guide object: {title, id?, notes? (one line for the whole guide, e.g. reps or hold time), position?, sections: [{title?, steps: [{name, cue? (how to do it), figure? (a looping line drawing of the movement: send it back exactly as you read it, because leaving it out removes it)}]}]}. "
                "With an existing id it replaces that guide, so send the whole guide.")
+PLAN_SHAPE = ("A plan line: {title, daysPerWeek (1-7; 7 is every day), weekdays? ([1-7], 1 is Monday: the days it may fall on; omit for any day), partOfDay?: morning|afternoon|evening, "
+              "routineIDs? (routines whose logged workouts count toward it), guideIDs? (guides that go with it; they are read, not logged, so a line of only guides has no tally), notes?, position?, id?}. "
+              "With an existing id it replaces that line, so send the whole line.")
 EXERCISE_SHAPE = ("An exercise object: {name, equipment?, primaryMuscle?, secondaryMuscles?: [..], tracking?: weightReps|repsOnly|weightedBodyweight|assistedBodyweight|duration|weightDuration|distance|distanceDuration, id?}. "
                   "With an existing id only the given fields change.")
 
@@ -80,6 +83,11 @@ TOOLS = {
     "remove_exercise_from_routines": (*S("Remove every exercise whose name contains any of these texts from ALL routines in one undoable change. Workout history is untouched. Preview first.",
                                          names=("array", "Name fragments, case-insensitive")),
                                       lambda a: ["routine", "remove-exercise", "--"] + list(a["names"])),
+    "list_plan": (*S("The plan: each line's cadence (how many days a week, which days, part of day), the routines and guides it covers, and this week so far (weeks start Monday): "
+                     "week.status is done, onTrack, behind or notTracked (guides only); week.doneDays; forToday says whether it is meant for today."), lambda a: ["plan", "list"]),
+    "put_plan_item": (*S("Create a plan line or replace one (change its cadence, days, part of day or what counts toward it).", item=("object", PLAN_SHAPE)),
+                      lambda a: put_json(["plan", "put"], a, "item")),
+    "delete_plan_item": (*S("Delete a plan line.", id=("string", "Plan line id")), lambda a: ["plan", "delete", a["id"]]),
     "list_workouts": (*S("Recent workouts, newest first, with exercise names and sets.", limit=("integer", "How many (default 20)", "opt")),
                       lambda a: opt(["workout", "list"], "--limit", a.get("limit"))),
     "get_workout": (*S("One workout.", id=("string", "Workout id")), lambda a: ["workout", "show", a["id"]]),
@@ -107,7 +115,7 @@ TOOLS = {
 }
 
 
-READ_ONLY = {"list_exercises", "get_exercise", "list_routines", "get_routine", "list_guides", "get_guide", "list_workouts", "get_workout", "exercise_prs", "exercise_history",
+READ_ONLY = {"list_exercises", "get_exercise", "list_routines", "get_routine", "list_guides", "get_guide", "list_plan", "list_workouts", "get_workout", "exercise_prs", "exercise_history",
              "weekly_sets", "list_bodyweight", "list_recovery", "schema", "sql", "changes", "preview_remove_exercise"}
 AUTOSYNC = os.environ.get("FORGE_AUTOSYNC", "1") != "0"
 

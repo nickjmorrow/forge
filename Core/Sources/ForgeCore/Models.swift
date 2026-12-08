@@ -162,3 +162,34 @@ public struct Guide: Codable, Sendable, Equatable, Identifiable {
 
     public var stepCount: Int { sections.reduce(0) { $0 + $1.steps.count } }
 }
+
+public enum PartOfDay: String, Codable, Sendable, CaseIterable { case morning, afternoon, evening }
+
+/// One line of the training plan: how often a kind of training is meant to happen ("Strength, 4 days a week"), the
+/// routines whose workouts count toward it, and the guides that go with it. Guides are never logged, so a line made only
+/// of guides states its cadence without a tally.
+public struct PlanItem: Codable, Sendable, Equatable, Identifiable {
+    public var id: String
+    public var title: String
+    /// How many days a week, 1 to 7. Seven is every day.
+    public var daysPerWeek: Int
+    /// The days it may fall on, ISO numbered (1 Monday … 7 Sunday), in order. Nil means any day.
+    public var weekdays: [Int]?
+    public var partOfDay: PartOfDay?
+    /// Routines whose workouts count toward the line: a day with a workout from any of them is a day done.
+    public var routineIDs: [String]
+    /// Guides that go with the line, read rather than logged.
+    public var guideIDs: [String]
+    public var notes: String?
+    public var position: Int
+    public var createdAt: Int64
+    public var updatedAt: Int64
+
+    public init(id: String = UUID().uuidString, title: String, daysPerWeek: Int, weekdays: [Int]? = nil, partOfDay: PartOfDay? = nil,
+                routineIDs: [String] = [], guideIDs: [String] = [], notes: String? = nil, position: Int = 0,
+                createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis()) {
+        self.id = id; self.title = title; self.daysPerWeek = daysPerWeek; self.weekdays = weekdays; self.partOfDay = partOfDay
+        self.routineIDs = routineIDs; self.guideIDs = guideIDs; self.notes = notes; self.position = position
+        self.createdAt = createdAt; self.updatedAt = updatedAt
+    }
+}

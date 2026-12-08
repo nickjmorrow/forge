@@ -68,6 +68,28 @@ enum Store {
                        arguments: [g.id, g.title, g.notes, g.position, String(decoding: try encoder.encode(g.sections), as: UTF8.self), g.createdAt, g.updatedAt])
     }
 
+    static func planItem(_ id: String, _ db: Database) throws -> PlanItem? {
+        try Row.fetchOne(db, sql: "SELECT * FROM plan_items WHERE id = ?", arguments: [id]).map(decodePlanItem)
+    }
+
+    static func decodePlanItem(_ r: Row) throws -> PlanItem {
+        func ids(_ column: String) throws -> [String] { try JSONDecoder().decode([String].self, from: Data((r[column] as String).utf8)) }
+        let weekdays = try (r["weekdays"] as String?).map { try JSONDecoder().decode([Int].self, from: Data($0.utf8)) }
+        return PlanItem(id: r["id"], title: r["title"], daysPerWeek: r["days_per_week"], weekdays: weekdays,
+                        partOfDay: (r["part_of_day"] as String?).flatMap(PartOfDay.init(rawValue:)),
+                        routineIDs: try ids("routine_ids"), guideIDs: try ids("guide_ids"), notes: r["notes"], position: r["position"],
+                        createdAt: r["created_at"], updatedAt: r["updated_at"])
+    }
+
+    static func writePlanItem(_ p: PlanItem, _ db: Database) throws {
+        func json(_ value: some Encodable) throws -> String { String(decoding: try JSONEncoder().encode(value), as: UTF8.self) }
+        try db.execute(sql: """
+            INSERT OR REPLACE INTO plan_items (id, title, days_per_week, weekdays, part_of_day, routine_ids, guide_ids, notes, position, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, arguments: [p.id, p.title, p.daysPerWeek, try p.weekdays.map(json), p.partOfDay?.rawValue, try json(p.routineIDs),
+                               try json(p.guideIDs), p.notes, p.position, p.createdAt, p.updatedAt])
+    }
+
     static func workout(_ id: String, _ db: Database) throws -> Workout? {
         try Row.fetchOne(db, sql: "SELECT * FROM workouts WHERE id = ?", arguments: [id]).map { try decodeWorkout($0, db) }
     }
@@ -173,6 +195,7 @@ extension Forge {
     public func routine(id: String) throws -> Routine? { try db.read { try Store.routine(id, $0) } }
     public func workout(id: String) throws -> Workout? { try db.read { try Store.workout(id, $0) } }
     public func guide(id: String) throws -> Guide? { try db.read { try Store.guide(id, $0) } }
+    public func planItem(id: String) throws -> PlanItem? { try db.read { try Store.planItem(id, $0) } }
     public func bodyweight(date: String) throws -> Double? {
         try db.read { try Double.fetchOne($0, sql: "SELECT kg FROM bodyweight WHERE date = ?", arguments: [date]) }
     }

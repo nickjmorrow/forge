@@ -159,6 +159,32 @@ private func json(_ s: String) throws -> [String: Any] {
         #expect(try json(gone.err)["error"] as? String == "not found: guide \(a)")
     }
 
+    @Test func planPutListShowAndDelete() async throws {
+        let path = tempDB()
+        let f = try seed(path)
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        try f.perform([.putWorkout(Workout(id: "w2", title: "Back day", startedAt: now, routineID: "r1"))], author: .me)
+        let put = await Runner.run(["plan", "put", "--json", #"{"title":"Strength","daysPerWeek":4,"routineIDs":["r1"]}"#, "--db", path])
+        #expect(put.code == 0, "\(put.err)")
+        let line = try json(put.out)
+        let id = try #require(line["id"] as? String)
+        #expect(line["cadence"] as? String == "4 days a week")
+        #expect(line["routines"] as? [String] == ["Back"])
+        let week = try #require(line["week"] as? [String: Any])
+        #expect((week["doneDays"] as? [String])?.count == 1 && week["doneToday"] as? Bool == true)
+
+        let listed = try #require(JSONSerialization.jsonObject(with: Data(await Runner.run(["plan", "list", "--db", path]).out.utf8)) as? [[String: Any]])
+        #expect(listed.map { $0["title"] as? String } == ["Strength"])
+        #expect(try json(await Runner.run(["plan", "show", id, "--db", path]).out)["daysPerWeek"] as? Int == 4)
+
+        let bad = await Runner.run(["plan", "put", "--json", #"{"title":"X","daysPerWeek":9}"#, "--db", path])
+        let badError = try json(bad.err)["error"] as? String
+        #expect(bad.code == 1 && badError?.contains("daysPerWeek") == true)
+
+        #expect(await Runner.run(["plan", "delete", id, "--db", path]).code == 0)
+        #expect(await Runner.run(["plan", "show", id, "--db", path]).code == 1)
+    }
+
     @Test(arguments: [#"{"title":" ","sections":[]}"#, #"{"title":"X","sections":[{"steps":[{"name":""}]}]}"#, #"{"title":"X"}"#])
     func guidePutRejectsBadInputAsAJSONError(_ body: String) async throws {
         let path = tempDB()

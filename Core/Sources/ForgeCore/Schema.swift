@@ -169,6 +169,24 @@ enum Schema {
             );
             """)
         }
+        m.registerMigration("v8") { db in
+            // The plan: how often each kind of training is meant to happen. Id lists and weekdays are JSON arrays.
+            try db.execute(sql: """
+            CREATE TABLE plan_items (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              days_per_week INTEGER NOT NULL,
+              weekdays TEXT,
+              part_of_day TEXT,
+              routine_ids TEXT NOT NULL DEFAULT '[]',
+              guide_ids TEXT NOT NULL DEFAULT '[]',
+              notes TEXT,
+              position INTEGER NOT NULL,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            );
+            """)
+        }
         return m
     }
 }

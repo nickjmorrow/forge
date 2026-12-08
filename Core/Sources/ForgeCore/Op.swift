@@ -16,6 +16,8 @@ public indirect enum Op: Codable, Sendable, Equatable {
     case deleteRecovery(date: String, source: String)
     case putGuide(Guide)
     case deleteGuide(id: String)
+    case putPlanItem(PlanItem)
+    case deletePlanItem(id: String)
     case batch([Op])
 
     var kind: String { Mirror(reflecting: self).children.first?.label ?? "\(self)" }
@@ -36,6 +38,8 @@ public indirect enum Op: Codable, Sendable, Equatable {
         case let .deleteRecovery(date, source): return "Removed recovery for \(date) (\(source))"
         case let .putGuide(g): return "Saved guide “\(g.title)”"
         case .deleteGuide: return "Deleted a guide"
+        case let .putPlanItem(p): return "Saved plan line “\(p.title)”"
+        case .deletePlanItem: return "Deleted a plan line"
         case let .batch(ops):
             let kinds = Set(ops.map(\.kind))
             if ops.count > 1, kinds.count == 1, let noun = ops[0].plural {
@@ -47,8 +51,8 @@ public indirect enum Op: Codable, Sendable, Equatable {
 
     private var verb: String {
         switch self {
-        case .putExercise, .putRoutine, .putWorkout, .putBodyweight, .putRecovery, .putGuide: return "Saved"
-        case .deleteExercise, .deleteRoutine, .deleteWorkout, .deleteBodyweight, .deleteRecovery, .deleteGuide: return "Deleted"
+        case .putExercise, .putRoutine, .putWorkout, .putBodyweight, .putRecovery, .putGuide, .putPlanItem: return "Saved"
+        case .deleteExercise, .deleteRoutine, .deleteWorkout, .deleteBodyweight, .deleteRecovery, .deleteGuide, .deletePlanItem: return "Deleted"
         default: return "Changed"
         }
     }
@@ -61,6 +65,7 @@ public indirect enum Op: Codable, Sendable, Equatable {
         case .putBodyweight, .deleteBodyweight: return "bodyweight entries"
         case .putRecovery, .deleteRecovery: return "recovery rows"
         case .putGuide, .deleteGuide: return "guides"
+        case .putPlanItem, .deletePlanItem: return "plan lines"
         default: return nil
         }
     }
@@ -81,6 +86,8 @@ public indirect enum Op: Codable, Sendable, Equatable {
         case let .deleteRecovery(date, source): return ["recovery:\(date)|\(source)"]
         case let .putGuide(g): return ["guide:\(g.id)"]
         case let .deleteGuide(id): return ["guide:\(id)"]
+        case let .putPlanItem(p): return ["plan:\(p.id)"]
+        case let .deletePlanItem(id): return ["plan:\(id)"]
         case let .batch(ops): return ops.reduce(into: Set<String>()) { $0.formUnion($1.entityKeys) }
         }
     }
