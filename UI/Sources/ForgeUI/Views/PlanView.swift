@@ -23,16 +23,30 @@ struct PlanLine: Identifiable {
         return ([item.cadence] + (names.isEmpty ? [] : [names.joined(separator: ", ")])).joined(separator: " · ")
     }
 
-    /// The week at a glance: "Done", "Today · 1 of 4", "Behind · 1 of 4", "2 of 4", or "Today" for a line with nothing to count.
-    @ViewBuilder var statusChip: some View {
-        let tally = "\(progress.doneCount) of \(progress.target)"
+    /// The week at a glance, said by what was done and never by what wasn't: "Done" once the week's count is reached,
+    /// "Done today", "Today" (with "· 2 this week" when some are in), "2 this week", or nothing before the first one.
+    /// There is no "behind" and no warning color: the plan is a habit to come back to, not a grade.
+    static func chipText(_ progress: PlanProgress, forToday: Bool) -> String? {
+        let soFar = progress.doneCount > 0 ? "\(progress.doneCount) this week" : nil
         switch progress.status {
-        case .done: Chip("Done", systemImage: "checkmark", tone: .done)
-        case .behind: Chip("Behind · \(tally)", systemImage: "exclamationmark.triangle", tone: .warning)
-        case .onTrack:
-            if progress.dueToday { Chip("Today · \(tally)", tone: .accent) } else { Chip(tally) }
-        case .notTracked:
-            if forToday { Chip("Today", tone: .accent) }
+        case .done: return "Done"
+        case .open:
+            if progress.doneToday { return "Done today" }
+            if progress.dueToday { return (["Today"] + [soFar].compactMap(\.self)).joined(separator: " · ") }
+            return soFar
+        case .notTracked: return forToday ? "Today" : nil
+        }
+    }
+
+    @ViewBuilder var statusChip: some View {
+        if let text = Self.chipText(progress, forToday: forToday) {
+            if progress.status == .done || progress.doneToday {
+                Chip(text, systemImage: "checkmark", tone: .done)
+            } else if text.hasPrefix("Today") {
+                Chip(text, tone: .accent)
+            } else {
+                Chip(text)
+            }
         }
     }
 }
@@ -152,10 +166,10 @@ struct WeekStrip: View {
         .accessibilityLabel(Self.summary(days.filter(\.done).map(\.index)))
     }
 
-    /// "Done Monday and Wednesday", or "Nothing done yet this week".
+    /// "Done Monday and Wednesday", or "None yet this week".
     static func summary(_ done: [Int]) -> String {
         let words = done.map { names[$0] }
-        guard let last = words.last else { return "Nothing done yet this week" }
+        guard let last = words.last else { return "None yet this week" }
         return "Done " + (words.count == 1 ? last : words.dropLast().joined(separator: ", ") + " and " + last)
     }
 }

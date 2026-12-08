@@ -80,13 +80,13 @@ private func workout(_ routine: String, on date: Date) -> Workout {
         let p = item.progress(workouts: workouts, now: day(9, hour: 20), calendar: calendar)
         #expect(p.doneDays == ["2026-12-07", "2026-12-09"])
         #expect(p.doneToday && !p.dueToday)
-        #expect(p.status == .onTrack)   // 2 more needed, Thu to Sun left
+        #expect(p.status == .open)   // 2 more to go
     }
 
-    @Test func behindWhenTheDaysLeftCantReachIt() {
+    @Test func aWeekThatCanNoLongerReachItsCountIsStillJustOpen() {
         let item = PlanItem(title: "Strength", daysPerWeek: 4, routineIDs: ["r"])
-        let p = item.progress(workouts: [workout("r", on: day(7))], now: day(12), calendar: calendar)   // Saturday, 1 done, 3 needed, 2 days left
-        #expect(p.status == .behind && p.dueToday)
+        let p = item.progress(workouts: [workout("r", on: day(7))], now: day(12), calendar: calendar)   // Saturday, 1 done, 3 to go, 2 days left
+        #expect(p.status == .open && p.dueToday)   // no "behind": the plan is a habit, not a grade
     }
 
     @Test func doneOnceTheCountIsReached() {
@@ -95,10 +95,10 @@ private func workout(_ routine: String, on date: Date) -> Workout {
         #expect(p.status == .done && !p.dueToday)
     }
 
-    @Test func weekendLineIsOnTrackButNotDueOnAWeekday() {
+    @Test func weekendLineIsOpenButNotDueOnAWeekday() {
         let item = PlanItem(title: "Cardio", daysPerWeek: 1, weekdays: [6, 7], routineIDs: ["run"])
         let p = item.progress(workouts: [], now: day(8), calendar: calendar)
-        #expect(p.status == .onTrack && !p.dueToday)
+        #expect(p.status == .open && !p.dueToday)
         #expect(!item.isForToday(p, now: day(8), calendar: calendar))
         let saturday = item.progress(workouts: [], now: day(12), calendar: calendar)
         #expect(saturday.dueToday && item.isForToday(saturday, now: day(12), calendar: calendar))
@@ -107,9 +107,9 @@ private func workout(_ routine: String, on date: Date) -> Workout {
     @Test func aWorkoutLoggedTodayCountsAndTodayIsNotOpenAgain() {
         let item = PlanItem(title: "Bodyweight", daysPerWeek: 7, routineIDs: ["bw"])
         let p = item.progress(workouts: [workout("bw", on: day(7))], now: day(7, hour: 22), calendar: calendar)
-        #expect(p.doneToday && !p.dueToday && p.status == .onTrack)
-        let missedMonday = item.progress(workouts: [], now: day(8), calendar: calendar)
-        #expect(missedMonday.status == .behind)
+        #expect(p.doneToday && !p.dueToday && p.status == .open)
+        let nextDay = item.progress(workouts: [], now: day(8), calendar: calendar)
+        #expect(nextDay.status == .open && nextDay.dueToday)
     }
 
     @Test func aGuideLineCountsTheDaysItsGuidesWereMarkedDone() {
@@ -118,7 +118,7 @@ private func workout(_ routine: String, on date: Date) -> Workout {
                     GuideDone(guideID: "g", date: "2026-12-07"), GuideDone(guideID: "h", date: "2026-12-07"),   // one day
                     GuideDone(guideID: "other", date: "2026-12-08")]      // another guide: not counted
         let p = item.progress(workouts: [], guideDays: days, now: day(8), calendar: calendar)
-        #expect(p.doneDays == ["2026-12-07"] && !p.doneToday && p.dueToday && p.status == .onTrack)
+        #expect(p.doneDays == ["2026-12-07"] && !p.doneToday && p.dueToday && p.status == .open)
         #expect(item.isForToday(p, now: day(8), calendar: calendar))
         let marked = item.progress(workouts: [], guideDays: days + [GuideDone(guideID: "h", date: "2026-12-08")], now: day(8), calendar: calendar)
         #expect(marked.doneToday && !marked.dueToday && marked.doneCount == 2)

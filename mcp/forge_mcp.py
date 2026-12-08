@@ -91,7 +91,7 @@ TOOLS = {
                            id=("string", "Guide id"), date=("string", "Day YYYY-MM-DD (default today)", "opt"), done=("boolean", "false to unmark (default true)", "opt")),
                         lambda a: opt(["guide", "done" if a.get("done", True) is not False else "undone", a["id"]], "--date", a.get("date"))),
     "list_plan": (*S("The plan: each line's cadence (how many days a week, which days, part of day), the routines and guides it covers, and this week so far (weeks start Monday): "
-                     "week.status is done, onTrack, behind or notTracked (a line with no workouts or guides); guides count on days they were marked done; week.doneDays; forToday says whether it is meant for today."), lambda a: ["plan", "list"]),
+                     "week.status is done (the week's count reached), open (not yet) or notTracked (a line with no workouts or guides); the plan is a habit, so describe it by what was done, never as behind or missed; guides count on days they were marked done; week.doneDays; forToday says whether it is meant for today."), lambda a: ["plan", "list"]),
     "put_plan_item": (*S("Create a plan line or replace one (change its cadence, days, part of day or what counts toward it).", item=("object", PLAN_SHAPE)),
                       lambda a: put_json(["plan", "put"], a, "item")),
     "delete_plan_item": (*S("Delete a plan line.", id=("string", "Plan line id")), lambda a: ["plan", "delete", a["id"]]),

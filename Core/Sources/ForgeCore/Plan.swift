@@ -73,10 +73,9 @@ public struct PlanProgress: Codable, Sendable, Equatable {
     public enum Status: String, Codable, Sendable {
         /// The week's count is reached.
         case done
-        /// Still reachable on the allowed days left, today included.
-        case onTrack
-        /// Not reachable any more on the allowed days left.
-        case behind
+        /// The week's count isn't reached yet. There is deliberately no "behind": the plan is a habit to come back to, not
+        /// a grade, so nothing here says a week is lost.
+        case open
         /// The line names no workouts and no guides, so there is nothing to tally.
         case notTracked
     }
@@ -91,6 +90,15 @@ public struct PlanProgress: Codable, Sendable, Equatable {
     public var dueToday: Bool
 
     public var doneCount: Int { doneDays.count }
+
+    public init(itemID: String, status: Status, doneDays: [String], target: Int, doneToday: Bool, dueToday: Bool) {
+        self.itemID = itemID
+        self.status = status
+        self.doneDays = doneDays
+        self.target = target
+        self.doneToday = doneToday
+        self.dueToday = dueToday
+    }
 }
 
 extension PlanItem {
@@ -125,9 +133,7 @@ extension PlanItem {
         let doneDays = days.sorted().map(formatter.string(from:))
         let doneToday = days.contains(today)
         let needed = daysPerWeek - days.count
-        // Allowed days still open: today (unless already done) through Sunday.
         let todayISO = isoWeekday(now)
-        let open = (todayISO...7).filter { allowed.contains($0) && !($0 == todayISO && doneToday) }.count
         let status: PlanProgress.Status
         let tracked = !(routineIDs.isEmpty && guideIDs.isEmpty)
         if !tracked {
@@ -135,7 +141,7 @@ extension PlanItem {
         } else if needed <= 0 {
             status = .done
         } else {
-            status = needed > open ? .behind : .onTrack
+            status = .open
         }
         return PlanProgress(itemID: id, status: status, doneDays: doneDays, target: daysPerWeek, doneToday: doneToday,
                             dueToday: tracked && needed > 0 && !doneToday && allowed.contains(todayISO))

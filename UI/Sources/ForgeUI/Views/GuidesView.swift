@@ -70,7 +70,7 @@ struct GuidesView: View {
                 Button { leave(.select(g.id)) } label: {
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         Text(g.title).font(.body.weight(.medium)).foregroundStyle(ThemeColor.text).lineLimit(1)
-                        Text(GuideEdits.stepsLabel(g.stepCount) + " · " + GuideRow.weekLabel(model.guideDaysThisWeek(g.id)))
+                        Text(([GuideEdits.stepsLabel(g.stepCount)] + [GuideRow.weekLabel(model.guideDaysThisWeek(g.id))].compactMap(\.self)).joined(separator: " · "))
                             .textRole(.caption).foregroundStyle(ThemeColor.dim)
                     }
                     .padding(.horizontal, Space.m).padding(.vertical, Space.s)

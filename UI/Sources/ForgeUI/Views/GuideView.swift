@@ -86,16 +86,16 @@ struct GuideRow: View {
             IconTile(systemImage: "figure.flexibility").accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(guide.title).textRole(.headline).foregroundStyle(ThemeColor.text)
-                if let doneThisWeek { Text(GuideRow.weekLabel(doneThisWeek)).textRole(.caption).foregroundStyle(ThemeColor.dim) }
+                if let doneThisWeek, let label = GuideRow.weekLabel(doneThisWeek) { Text(label).textRole(.caption).foregroundStyle(ThemeColor.dim) }
             }
             Spacer(minLength: 8)
             Text(GuideEdits.stepsLabel(guide.stepCount)).textRole(.secondary).foregroundStyle(ThemeColor.dim)
         }
     }
 
-    /// "Not done yet this week", "Done 1 day this week", "Done 3 days this week".
-    static func weekLabel(_ days: Int) -> String {
-        days == 0 ? "Not done yet this week" : "Done \(days) day\(days == 1 ? "" : "s") this week"
+    /// "Done 1 day this week", "Done 3 days this week", or nothing before the first one (no "not done yet").
+    static func weekLabel(_ days: Int) -> String? {
+        days == 0 ? nil : "Done \(days) day\(days == 1 ? "" : "s") this week"
     }
 }
 

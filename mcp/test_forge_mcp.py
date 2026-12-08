@@ -108,7 +108,7 @@ class McpTests(unittest.TestCase):
         g = self.ok("put_guide", guide={"title": "Mobility", "sections": []})
         line = self.ok("put_plan_item", item={"title": "Mobility", "daysPerWeek": 7, "partOfDay": "morning", "guideIDs": [g["id"]]})
         self.assertEqual(line["cadence"], "Every day, in the morning")
-        self.assertIn(line["week"]["status"], ("onTrack", "behind"))  # which one depends on the weekday; guide lines are tracked now
+        self.assertEqual(line["week"]["status"], "open")  # guide lines are tracked; there is no "behind"
         self.assertTrue(line["forToday"])
         self.assertIsNotNone(self.ok("mark_guide_done", id=g["id"])["changeId"])
         self.assertTrue(self.ok("list_plan")[0]["week"]["doneToday"])
