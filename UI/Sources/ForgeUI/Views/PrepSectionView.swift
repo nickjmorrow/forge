@@ -55,7 +55,7 @@ struct PrepSectionView: View {
         .sheet(item: $openGuide) { target in
             NavigationStack {
                 GuideView(id: target.id, allowsEditing: false)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { openGuide = nil } } }
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { openGuide = nil } } }
             }
             .sharedTheme(.forge)
         }
@@ -82,7 +82,10 @@ struct PrepSectionView: View {
     }
 
     private var bullet: some View {
-        Image(systemName: "circle.fill").textRole(.fine).imageScale(.small).foregroundStyle(ThemeColor.dim).accessibilityHidden(true)
+        // A small dot sitting on the first line's x-height (a shape has no baseline of its own).
+        Circle().fill(ThemeColor.dim).frame(width: 5, height: 5)
+            .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
+            .accessibilityHidden(true)
     }
 }
 
