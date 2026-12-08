@@ -112,12 +112,30 @@ private func workout(_ routine: String, on date: Date) -> Workout {
         #expect(missedMonday.status == .behind)
     }
 
-    @Test func aGuideOnlyLineIsNotTrackedButStillForToday() {
-        let item = PlanItem(title: "Mobility", daysPerWeek: 7, partOfDay: .morning, guideIDs: ["g"])
+    @Test func aGuideLineCountsTheDaysItsGuidesWereMarkedDone() {
+        let item = PlanItem(title: "Mobility", daysPerWeek: 7, partOfDay: .morning, guideIDs: ["g", "h"])
+        let days = [GuideDone(guideID: "g", date: "2026-12-06"),            // last week: not counted
+                    GuideDone(guideID: "g", date: "2026-12-07"), GuideDone(guideID: "h", date: "2026-12-07"),   // one day
+                    GuideDone(guideID: "other", date: "2026-12-08")]      // another guide: not counted
+        let p = item.progress(workouts: [], guideDays: days, now: day(8), calendar: calendar)
+        #expect(p.doneDays == ["2026-12-07"] && !p.doneToday && p.dueToday && p.status == .onTrack)
+        #expect(item.isForToday(p, now: day(8), calendar: calendar))
+        let marked = item.progress(workouts: [], guideDays: days + [GuideDone(guideID: "h", date: "2026-12-08")], now: day(8), calendar: calendar)
+        #expect(marked.doneToday && !marked.dueToday && marked.doneCount == 2)
+    }
+
+    @Test func aLineWithWorkoutsAndGuidesCountsEitherOnce() {
+        let item = PlanItem(title: "Bodyweight", daysPerWeek: 7, routineIDs: ["bw"], guideIDs: ["g"])
+        let p = item.progress(workouts: [workout("bw", on: day(7))], guideDays: [GuideDone(guideID: "g", date: "2026-12-07"), GuideDone(guideID: "g", date: "2026-12-08")],
+                              now: day(8), calendar: calendar)
+        #expect(p.doneDays == ["2026-12-07", "2026-12-08"])
+    }
+
+    @Test func anEmptyLineIsNotTrackedButStillForToday() {
+        let item = PlanItem(title: "Rest", daysPerWeek: 7)
         let p = item.progress(workouts: [], now: day(8), calendar: calendar)
         #expect(p.status == .notTracked && !p.dueToday)
         #expect(item.isForToday(p, now: day(8), calendar: calendar))
-        #expect(!PlanItem(title: "X", daysPerWeek: 3, guideIDs: ["g"]).isForToday(p, now: day(8), calendar: calendar))
     }
 
     @Test func exportCarriesThePlanAndOldExportsStillRead() throws {

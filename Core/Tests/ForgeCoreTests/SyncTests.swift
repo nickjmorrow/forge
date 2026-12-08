@@ -41,6 +41,17 @@ private struct World {
 private func routine(_ id: String, _ title: String) -> Routine { Routine(id: id, title: title, createdAt: 1, updatedAt: 1) }
 
 @Suite struct SyncTests {
+    @Test func aGuideDayMarkedOnOneDeviceAndUnmarkedOnTheOtherEndsUnmarked() async throws {
+        let w = try World()
+        try w.a.perform([.putGuide(Guide(id: "g", title: "Mobility", createdAt: 1, updatedAt: 1))], author: .me)
+        w.clockA.tick(); try w.a.setGuideDone(guideID: "g", date: "2026-12-09", done: true, author: .me)
+        try await w.sync(w.a); try await w.sync(w.b)
+        #expect(try w.b.guideDays().map(\.date) == ["2026-12-09"])
+        w.clockB.tick(5000); try w.b.setGuideDone(guideID: "g", date: "2026-12-09", done: false, author: .me)
+        try await w.sync(w.b); try await w.sync(w.a)
+        #expect(try w.a.guideDays().isEmpty && w.b.guideDays().isEmpty)
+    }
+
     @Test func aPlanLineSyncsAndTheLaterEditWins() async throws {
         let w = try World()
         func line(_ days: Int) -> PlanItem { PlanItem(id: "p", title: "Strength", daysPerWeek: days, createdAt: 1, updatedAt: 1) }

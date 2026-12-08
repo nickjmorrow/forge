@@ -65,6 +65,14 @@ enum Applier {
             guard let previous = try Store.planItem(id, db) else { throw ForgeError.notFound("plan line \(id)") }
             try db.execute(sql: "DELETE FROM plan_items WHERE id = ?", arguments: [id])
             return .putPlanItem(previous)
+        case let .putGuideDone(d):
+            let previous = try Store.guideDone(d.guideID, d.date, db)
+            try db.execute(sql: "INSERT OR REPLACE INTO guide_done (guide_id, date, logged_at) VALUES (?, ?, ?)", arguments: [d.guideID, d.date, d.loggedAt])
+            return previous.map(Op.putGuideDone) ?? .deleteGuideDone(guideID: d.guideID, date: d.date)
+        case let .deleteGuideDone(guideID, date):
+            guard let previous = try Store.guideDone(guideID, date, db) else { throw ForgeError.notFound("routine \(guideID) done on \(date)") }
+            try db.execute(sql: "DELETE FROM guide_done WHERE guide_id = ? AND date = ?", arguments: [guideID, date])
+            return .putGuideDone(previous)
         case let .batch(ops):
             var inverses: [Op] = []
             for o in ops { inverses.append(try apply(o, in: db)) }

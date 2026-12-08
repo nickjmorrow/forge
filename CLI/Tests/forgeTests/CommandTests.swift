@@ -159,6 +159,26 @@ private func json(_ s: String) throws -> [String: Any] {
         #expect(try json(gone.err)["error"] as? String == "not found: guide \(a)")
     }
 
+    @Test func guideDoneUndoneDaysAndStats() async throws {
+        let path = tempDB()
+        _ = try seed(path)
+        let g = try #require(try json(await Runner.run(["guide", "put", "--json", #"{"title":"Mobility","sections":[]}"#, "--db", path]).out)["id"] as? String)
+        let first = try json(await Runner.run(["guide", "done", g, "--db", path]).out)
+        #expect(first["done"] as? Bool == true && first["changeId"] is NSNumber)
+        let again = try json(await Runner.run(["guide", "done", g, "--db", path]).out)
+        #expect(again["changeId"] is NSNull)
+        #expect(await Runner.run(["guide", "done", g, "--date", "2026-11-02", "--db", path]).code == 0)
+        let days = try #require(JSONSerialization.jsonObject(with: Data(await Runner.run(["guide", "days", "--db", path]).out.utf8)) as? [[String: Any]])
+        #expect(days.count == 2)
+        let stats = try #require(JSONSerialization.jsonObject(with: Data(await Runner.run(["guide", "stats", "--db", path]).out.utf8)) as? [[String: Any]])
+        #expect(stats.first?["title"] as? String == "Mobility" && stats.first?["doneToday"] as? Bool == true && stats.first?["lastDone"] is String)
+        #expect(await Runner.run(["guide", "undone", g, "--db", path]).code == 0)
+        let after = try #require(JSONSerialization.jsonObject(with: Data(await Runner.run(["guide", "stats", "--db", path]).out.utf8)) as? [[String: Any]])
+        #expect(after.first?["doneToday"] as? Bool == false)
+        let bad = await Runner.run(["guide", "done", g, "--date", "tomorrow", "--db", path])
+        #expect(bad.code == 1)
+    }
+
     @Test func planPutListShowAndDelete() async throws {
         let path = tempDB()
         let f = try seed(path)

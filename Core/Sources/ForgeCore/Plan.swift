@@ -77,13 +77,13 @@ public struct PlanProgress: Codable, Sendable, Equatable {
         case onTrack
         /// Not reachable any more on the allowed days left.
         case behind
-        /// The line counts no workouts (only guides), so there is nothing to tally.
+        /// The line names no workouts and no guides, so there is nothing to tally.
         case notTracked
     }
 
     public var itemID: String
     public var status: Status
-    /// Days this week with a workout that counts, as yyyy-MM-dd.
+    /// Days this week with a workout that counts or one of the line's guides marked done, as yyyy-MM-dd.
     public var doneDays: [String]
     public var target: Int
     public var doneToday: Bool
@@ -94,8 +94,9 @@ public struct PlanProgress: Codable, Sendable, Equatable {
 }
 
 extension PlanItem {
-    /// This week's standing, from logged workouts. Weeks start on Monday; a workout counts on the day it started.
-    public func progress(workouts: [Workout], now: Date, calendar base: Calendar = .current) -> PlanProgress {
+    /// This week's standing, from logged workouts and guides marked done. Weeks start on Monday; a workout counts on the
+    /// day it started, a guide on the day it was marked for.
+    public func progress(workouts: [Workout], guideDays: [GuideDone] = [], now: Date, calendar base: Calendar = .current) -> PlanProgress {
         var calendar = base
         calendar.firstWeekday = 2
         let isoWeekday = { (date: Date) in (calendar.component(.weekday, from: date) + 5) % 7 + 1 }
@@ -116,6 +117,11 @@ extension PlanItem {
         formatter.timeZone = calendar.timeZone
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
+        let guides = Set(guideIDs)
+        for d in guideDays where guides.contains(d.guideID) {
+            guard let day = formatter.date(from: d.date).map(calendar.startOfDay(for:)), day >= weekStart, day < weekEnd else { continue }
+            days.insert(day)
+        }
         let doneDays = days.sorted().map(formatter.string(from:))
         let doneToday = days.contains(today)
         let needed = daysPerWeek - days.count
@@ -123,7 +129,8 @@ extension PlanItem {
         let todayISO = isoWeekday(now)
         let open = (todayISO...7).filter { allowed.contains($0) && !($0 == todayISO && doneToday) }.count
         let status: PlanProgress.Status
-        if routineIDs.isEmpty {
+        let tracked = !(routineIDs.isEmpty && guideIDs.isEmpty)
+        if !tracked {
             status = .notTracked
         } else if needed <= 0 {
             status = .done
@@ -131,11 +138,11 @@ extension PlanItem {
             status = needed > open ? .behind : .onTrack
         }
         return PlanProgress(itemID: id, status: status, doneDays: doneDays, target: daysPerWeek, doneToday: doneToday,
-                            dueToday: !routineIDs.isEmpty && needed > 0 && !doneToday && allowed.contains(todayISO))
+                            dueToday: tracked && needed > 0 && !doneToday && allowed.contains(todayISO))
     }
 
     /// True when the line is meant for today: every day, or today is one of its weekdays and the week still needs it.
-    /// Unlike `PlanProgress.dueToday` this also covers lines made only of guides.
+    /// Unlike `PlanProgress.dueToday` this also covers a line with nothing to tally.
     public func isForToday(_ progress: PlanProgress, now: Date, calendar base: Calendar = .current) -> Bool {
         let todayISO = (base.component(.weekday, from: now) + 5) % 7 + 1
         if progress.status == .notTracked { return weekdays.map { $0.contains(todayISO) } ?? (daysPerWeek == 7) }

@@ -90,6 +90,12 @@ enum Store {
                                try json(p.guideIDs), p.notes, p.position, p.createdAt, p.updatedAt])
     }
 
+    static func guideDone(_ guideID: String, _ date: String, _ db: Database) throws -> GuideDone? {
+        try Row.fetchOne(db, sql: "SELECT * FROM guide_done WHERE guide_id = ? AND date = ?", arguments: [guideID, date]).map(decodeGuideDone)
+    }
+
+    static func decodeGuideDone(_ r: Row) -> GuideDone { GuideDone(guideID: r["guide_id"], date: r["date"], loggedAt: r["logged_at"]) }
+
     static func workout(_ id: String, _ db: Database) throws -> Workout? {
         try Row.fetchOne(db, sql: "SELECT * FROM workouts WHERE id = ?", arguments: [id]).map { try decodeWorkout($0, db) }
     }

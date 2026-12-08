@@ -12,6 +12,8 @@ public final class AppModel {
     public private(set) var routines: [Routine] = []
     public private(set) var guides: [Guide] = []
     public private(set) var plan: [PlanItem] = []
+    /// Guides marked done in the last five weeks, newest first.
+    public private(set) var guideDays: [GuideDone] = []
     public private(set) var workouts: [Workout] = []
     public private(set) var bodyweights: [BodyweightEntry] = []
     public private(set) var session: WorkoutSession?
@@ -82,6 +84,7 @@ public final class AppModel {
             routines = try forge.routines()
             guides = try forge.guides()
             plan = try forge.planItems()
+            guideDays = try forge.guideDays(since: Forge.dayString(Date().addingTimeInterval(-35 * 86_400)))
             workouts = try forge.workouts(limit: 1000)
             bodyweights = try forge.bodyweights()
             nameByID = Dictionary(exercises.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
@@ -273,6 +276,28 @@ public final class AppModel {
     }
 
     public func deletePlanItem(id: String) { act { try forge.perform([.deletePlanItem(id: id)], author: .me) } }
+
+    // MARK: guide days
+
+    public func isGuideDone(_ id: String, on date: Date = Date()) -> Bool {
+        let day = Forge.dayString(date)
+        return guideDays.contains { $0.guideID == id && $0.date == day }
+    }
+
+    /// Days this guide was done in the current week (Monday on).
+    public func guideDaysThisWeek(_ id: String, now: Date = Date()) -> Int {
+        var calendar = Calendar.current
+        calendar.firstWeekday = 2
+        let start = Forge.dayString(calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now)
+        let today = Forge.dayString(now)
+        return guideDays.filter { $0.guideID == id && $0.date >= start && $0.date <= today }.count
+    }
+
+    /// One tap marks the guide done today; another takes the mark away.
+    public func toggleGuideDone(_ id: String, on date: Date = Date()) {
+        let done = !isGuideDone(id, on: date)
+        act { try forge.setGuideDone(guideID: id, date: Forge.dayString(date), done: done, author: .me) }
+    }
 
     // MARK: Sync
 

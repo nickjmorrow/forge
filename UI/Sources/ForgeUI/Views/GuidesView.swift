@@ -66,10 +66,12 @@ struct GuidesView: View {
         // Selection is drawn here rather than by the system, which would paint it in the Mac's accent color instead of ink.
         List {
             ForEach(model.guides) { g in
+                HStack(spacing: 0) {
                 Button { leave(.select(g.id)) } label: {
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         Text(g.title).font(.body.weight(.medium)).foregroundStyle(ThemeColor.text).lineLimit(1)
-                        Text(GuideEdits.stepsLabel(g.stepCount)).textRole(.caption).foregroundStyle(ThemeColor.dim)
+                        Text(GuideEdits.stepsLabel(g.stepCount) + " · " + GuideRow.weekLabel(model.guideDaysThisWeek(g.id)))
+                            .textRole(.caption).foregroundStyle(ThemeColor.dim)
                     }
                     .padding(.horizontal, Space.m).padding(.vertical, Space.s)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,6 +79,8 @@ struct GuidesView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
+                GuideDoneButton(guide: g)
+                }
                 .listRowInsets(EdgeInsets(top: 1, leading: 10, bottom: 1, trailing: 10))
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
@@ -171,6 +175,7 @@ private struct GuideDetail: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if dirty { confirmDiscard = true } else { stopEditing() } } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save(force: false) }.disabled(!GuideEdits.canSave(draft)) }
             } else {
+                ToolbarItem(placement: .primaryAction) { GuideDoneToolbarButton(guide: guide) }
                 ToolbarItem(placement: .primaryAction) { Button("Delete", systemImage: "trash", action: onDelete).help("Delete Routine") }
                 ToolbarItem(placement: .primaryAction) { Button("Edit") { draft = guide; baseline = guide; editing = true } }
                 ToolbarItem(placement: .primaryAction) { Button("New Routine", systemImage: "plus", action: onNew).help("New Routine") }

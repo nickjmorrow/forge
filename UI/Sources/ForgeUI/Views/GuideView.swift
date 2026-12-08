@@ -78,14 +78,24 @@ private struct StepFigure: View {
 /// One line in a list of guides: its name and how long it is.
 struct GuideRow: View {
     let guide: Guide
+    /// Days done this week, shown under the title when given.
+    var doneThisWeek: Int?
 
     var body: some View {
         HStack(spacing: Space.m) {
             IconTile(systemImage: "figure.flexibility").accessibilityHidden(true)
-            Text(guide.title).textRole(.headline).foregroundStyle(ThemeColor.text)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(guide.title).textRole(.headline).foregroundStyle(ThemeColor.text)
+                if let doneThisWeek { Text(GuideRow.weekLabel(doneThisWeek)).textRole(.caption).foregroundStyle(ThemeColor.dim) }
+            }
             Spacer(minLength: 8)
             Text(GuideEdits.stepsLabel(guide.stepCount)).textRole(.secondary).foregroundStyle(ThemeColor.dim)
         }
+    }
+
+    /// "Not done yet this week", "Done 1 day this week", "Done 3 days this week".
+    static func weekLabel(_ days: Int) -> String {
+        days == 0 ? "Not done yet this week" : "Done \(days) day\(days == 1 ? "" : "s") this week"
     }
 }
 
@@ -145,8 +155,9 @@ struct GuideView: View {
             if let draft {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if hasChanges { confirmDiscard = true } else { stopEditing() } } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save(draft, force: false) }.disabled(!GuideEdits.canSave(draft)) }
-            } else if allowsEditing, let guide = current {
-                ToolbarItem(placement: .primaryAction) { Button("Edit") { draft = guide; baseline = guide } }
+            } else if let guide = current {
+                ToolbarItem(placement: .primaryAction) { GuideDoneToolbarButton(guide: guide) }
+                if allowsEditing { ToolbarItem(placement: .primaryAction) { Button("Edit") { draft = guide; baseline = guide } } }
             }
         }
         .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
@@ -217,7 +228,10 @@ struct GuidesHomeSection: View {
     var body: some View {
         Section("Routines") {
             ForEach(model.guides) { guide in
-                NavigationLink(value: GuideRoute(id: guide.id, editable: true)) { GuideRow(guide: guide) }
+                HStack(spacing: Space.s) {
+                    NavigationLink(value: GuideRoute(id: guide.id, editable: true)) { GuideRow(guide: guide, doneThisWeek: model.guideDaysThisWeek(guide.id)) }
+                    GuideDoneButton(guide: guide)
+                }
                     .contextMenu {
                         Button("Edit", systemImage: "pencil") { editing = EditTarget(guide: guide) }
                         Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateGuide(id: guide.id) }
@@ -244,5 +258,39 @@ struct GuidesHomeSection: View {
                 }
         }
         .listRowBackground(ThemeColor.card.view)
+    }
+}
+
+/// One tap marks a guide done today, another takes the mark away: the to-do circle, at a full tap target.
+struct GuideDoneButton: View {
+    @Environment(AppModel.self) private var model
+    let guide: Guide
+
+    var body: some View {
+        let done = model.isGuideDone(guide.id)
+        Button { model.toggleGuideDone(guide.id) } label: {
+            CheckCircle(isDone: done)
+                .frame(minWidth: Target.minimum, minHeight: Target.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(done ? "\(guide.title), done today" : "Mark \(guide.title) done today")
+        .accessibilityHint(done ? "Takes the mark away" : "")
+        .sensoryFeedback(.success, trigger: done) { _, now in now }
+    }
+}
+
+/// The toolbar form of `GuideDoneButton`, with words: "Mark Done", or "Done Today" with a tick once marked.
+struct GuideDoneToolbarButton: View {
+    @Environment(AppModel.self) private var model
+    let guide: Guide
+
+    var body: some View {
+        let done = model.isGuideDone(guide.id)
+        Button(done ? "Done Today" : "Mark Done", systemImage: done ? "checkmark.circle.fill" : "circle") { model.toggleGuideDone(guide.id) }
+            .labelStyle(.titleAndIcon)
+            .help(done ? "Take away today's done mark" : "Mark this routine done today")
+            .accessibilityHint(done ? "Takes the mark away" : "")
+            .sensoryFeedback(.success, trigger: done) { _, now in now }
     }
 }

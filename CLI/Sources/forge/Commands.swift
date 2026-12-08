@@ -236,11 +236,48 @@ struct WorkoutView: Codable {
 
 struct GuideGroup: ParsableCommand {
     static let configuration = CommandConfiguration(commandName: "guide", abstract: "Guides, shown as Routines in the app: step lists to read through (mobility, flexibility, bodyweight and similar). Never started or logged.",
-                                                    subcommands: [List.self, Show.self, Put.self, Delete.self, Reorder.self])
+                                                    subcommands: [List.self, Show.self, Put.self, Delete.self, Reorder.self, Done.self, Undone.self, Days.self, Stats.self])
 
     struct List: ParsableCommand {
         @OptionGroup var global: GlobalOptions
         func run() throws { try Output.json(try global.open().guides()) }
+    }
+
+    struct Done: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Mark a guide done on a day (today unless --date). Marking it again changes nothing.")
+        @OptionGroup var global: GlobalOptions
+        @Argument var id: String
+        @Option(help: "The day, like 2026-12-07. Default: today.") var date: String?
+        func run() throws {
+            let forge = try global.open()
+            let changeId = try forge.setGuideDone(guideID: id, date: date ?? Forge.dayString(Date()), done: true, author: global.author)
+            try Output.json(GuideDayResult(guideID: id, date: date ?? Forge.dayString(Date()), done: true, changeId: changeId))
+        }
+    }
+
+    struct Undone: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Take away a guide's done mark for a day (today unless --date).")
+        @OptionGroup var global: GlobalOptions
+        @Argument var id: String
+        @Option(help: "The day, like 2026-12-07. Default: today.") var date: String?
+        func run() throws {
+            let forge = try global.open()
+            let changeId = try forge.setGuideDone(guideID: id, date: date ?? Forge.dayString(Date()), done: false, author: global.author)
+            try Output.json(GuideDayResult(guideID: id, date: date ?? Forge.dayString(Date()), done: false, changeId: changeId))
+        }
+    }
+
+    struct Days: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Days guides were done, newest first.")
+        @OptionGroup var global: GlobalOptions
+        @Option(help: "First day, like 2026-11-01.") var since: String?
+        func run() throws { try Output.json(try global.open().guideDays(since: since)) }
+    }
+
+    struct Stats: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "How often each guide was done: days this week (Monday on), in the last 28 days, and the latest day.")
+        @OptionGroup var global: GlobalOptions
+        func run() throws { try Output.json(try global.open().guideStats()) }
     }
 
     struct Show: ParsableCommand {
@@ -272,6 +309,24 @@ struct GuideGroup: ParsableCommand {
     }
 }
 
+struct GuideDayResult: Encodable {
+    let guideID: String
+    let date: String
+    let done: Bool
+    /// Nil when nothing changed (already marked, or already unmarked).
+    let changeId: Int64?
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(guideID, forKey: .guideID)
+        try c.encode(date, forKey: .date)
+        try c.encode(done, forKey: .done)
+        try c.encode(changeId, forKey: .changeId)   // null rather than missing
+    }
+
+    private enum CodingKeys: String, CodingKey { case guideID, date, done, changeId }
+}
+
 // MARK: plan
 
 /// A plan line as the CLI prints it: the line, its cadence in words, the names it points to, and this week so far.
@@ -283,14 +338,14 @@ struct PlanLineView: Encodable {
     let week: PlanProgress
     let forToday: Bool
 
-    init(_ item: PlanItem, forge: Forge, workouts: [Workout], now: Date) throws {
+    init(_ item: PlanItem, forge: Forge, workouts: [Workout], guideDays: [GuideDone], now: Date) throws {
         let routineTitles = Dictionary(uniqueKeysWithValues: try forge.routines().map { ($0.id, $0.title) })
         let guideTitles = Dictionary(uniqueKeysWithValues: try forge.guides().map { ($0.id, $0.title) })
         self.item = item
         cadence = item.cadence
         routines = item.routineIDs.compactMap { routineTitles[$0] }
         guides = item.guideIDs.compactMap { guideTitles[$0] }
-        week = item.progress(workouts: workouts, now: now)
+        week = item.progress(workouts: workouts, guideDays: guideDays, now: now)
         forToday = item.isForToday(week, now: now)
     }
 
@@ -313,7 +368,9 @@ struct PlanGroup: ParsableCommand {
 
     static func views(_ items: [PlanItem], _ forge: Forge) throws -> [PlanLineView] {
         let workouts = try forge.workouts(limit: 200)
-        return try items.map { try PlanLineView($0, forge: forge, workouts: workouts, now: Date()) }
+        let since = Forge.dayString(Date().addingTimeInterval(-8 * 86_400))
+        let guideDays = try forge.guideDays(since: since)
+        return try items.map { try PlanLineView($0, forge: forge, workouts: workouts, guideDays: guideDays, now: Date()) }
     }
 
     struct List: ParsableCommand {

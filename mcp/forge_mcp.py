@@ -14,7 +14,7 @@ PROTOCOL = "2025-06-18"
 FORGE = os.environ.get("FORGE_BIN") or shutil.which("forge") or os.path.expanduser("~/.local/bin/forge")
 
 INSTRUCTIONS = (
-    "Forge is the user's workout tracker (it replaces Hevy): exercise library, routines, logged workouts, bodyweight, guides (shown as Routines in the app: step lists to read through, such as mobility, flexibility and bodyweight; read for reference, not logged), and the plan (how often each kind of training is meant to happen, with this week's progress: list_plan). "
+    "Forge is the user's workout tracker (it replaces Hevy): exercise library, routines, logged workouts, bodyweight, guides (shown as Routines in the app: step lists to read through, such as mobility, flexibility and bodyweight; read through and marked done for a day, with how often each is done: guide_stats), and the plan (how often each kind of training is meant to happen, with this week's progress: list_plan). "
     "Weights are stored in kg; give weightLb in inputs when the user speaks in pounds, and tell them pounds. "
     "Anything the app can do you can do, including deleting custom exercises. Everything you write is logged as Claude and undone with undo_claude. "
     "Before a bulk change (removing an exercise from every routine, merging exercises) use preview_remove_exercise or list the matches first and tell the user what will change. "
@@ -47,7 +47,7 @@ WORKOUT_SHAPE = ("A workout object: {title, startedAt (ISO-8601, required), ende
 GUIDE_SHAPE = ("A guide object: {title, id?, notes? (one line for the whole guide, e.g. reps or hold time), position?, sections: [{title?, steps: [{name, cue? (how to do it), figure? (a looping line drawing of the movement: send it back exactly as you read it, because leaving it out removes it)}]}]}. "
                "With an existing id it replaces that guide, so send the whole guide.")
 PLAN_SHAPE = ("A plan line: {title, daysPerWeek (1-7; 7 is every day), weekdays? ([1-7], 1 is Monday: the days it may fall on; omit for any day), partOfDay?: morning|afternoon|evening, "
-              "routineIDs? (routines whose logged workouts count toward it), guideIDs? (guides that go with it; they are read, not logged, so a line of only guides has no tally), notes?, position?, id?}. "
+              "routineIDs? (routines whose logged workouts count toward it), guideIDs? (guides whose days marked done count toward it), notes?, position?, id?}. "
               "With an existing id it replaces that line, so send the whole line.")
 EXERCISE_SHAPE = ("An exercise object: {name, equipment?, primaryMuscle?, secondaryMuscles?: [..], tracking?: weightReps|repsOnly|weightedBodyweight|assistedBodyweight|duration|weightDuration|distance|distanceDuration, id?}. "
                   "With an existing id only the given fields change.")
@@ -83,8 +83,15 @@ TOOLS = {
     "remove_exercise_from_routines": (*S("Remove every exercise whose name contains any of these texts from ALL routines in one undoable change. Workout history is untouched. Preview first.",
                                          names=("array", "Name fragments, case-insensitive")),
                                       lambda a: ["routine", "remove-exercise", "--"] + list(a["names"])),
+    "guide_stats": (*S("How often each guide (routine) has been done: thisWeek (days, weeks start Monday), last4Weeks (days in the last 28), lastDone (yyyy-MM-dd) and doneToday."),
+                    lambda a: ["guide", "stats"]),
+    "list_guide_days": (*S("Days guides were marked done, newest first.", since=("string", "First day YYYY-MM-DD", "opt")),
+                        lambda a: opt(["guide", "days"], "--since", a.get("since"))),
+    "mark_guide_done": (*S("Mark a guide (routine) done for a day, or take the mark away with done=false. Marking twice is the same as once.",
+                           id=("string", "Guide id"), date=("string", "Day YYYY-MM-DD (default today)", "opt"), done=("boolean", "false to unmark (default true)", "opt")),
+                        lambda a: opt(["guide", "done" if a.get("done", True) is not False else "undone", a["id"]], "--date", a.get("date"))),
     "list_plan": (*S("The plan: each line's cadence (how many days a week, which days, part of day), the routines and guides it covers, and this week so far (weeks start Monday): "
-                     "week.status is done, onTrack, behind or notTracked (guides only); week.doneDays; forToday says whether it is meant for today."), lambda a: ["plan", "list"]),
+                     "week.status is done, onTrack, behind or notTracked (a line with no workouts or guides); guides count on days they were marked done; week.doneDays; forToday says whether it is meant for today."), lambda a: ["plan", "list"]),
     "put_plan_item": (*S("Create a plan line or replace one (change its cadence, days, part of day or what counts toward it).", item=("object", PLAN_SHAPE)),
                       lambda a: put_json(["plan", "put"], a, "item")),
     "delete_plan_item": (*S("Delete a plan line.", id=("string", "Plan line id")), lambda a: ["plan", "delete", a["id"]]),
@@ -115,7 +122,7 @@ TOOLS = {
 }
 
 
-READ_ONLY = {"list_exercises", "get_exercise", "list_routines", "get_routine", "list_guides", "get_guide", "list_plan", "list_workouts", "get_workout", "exercise_prs", "exercise_history",
+READ_ONLY = {"list_exercises", "get_exercise", "list_routines", "get_routine", "list_guides", "get_guide", "guide_stats", "list_guide_days", "list_plan", "list_workouts", "get_workout", "exercise_prs", "exercise_history",
              "weekly_sets", "list_bodyweight", "list_recovery", "schema", "sql", "changes", "preview_remove_exercise"}
 AUTOSYNC = os.environ.get("FORGE_AUTOSYNC", "1") != "0"
 

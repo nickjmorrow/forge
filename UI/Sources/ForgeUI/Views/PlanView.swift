@@ -11,7 +11,7 @@ struct PlanLine: Identifiable {
 
     @MainActor static func all(_ model: AppModel, now: Date = .now) -> [PlanLine] {
         model.plan.map { item in
-            let progress = item.progress(workouts: model.workouts, now: now)
+            let progress = item.progress(workouts: model.workouts, guideDays: model.guideDays, now: now)
             return PlanLine(item: item, progress: progress, forToday: item.isForToday(progress, now: now))
         }
     }
@@ -23,7 +23,7 @@ struct PlanLine: Identifiable {
         return ([item.cadence] + (names.isEmpty ? [] : [names.joined(separator: ", ")])).joined(separator: " · ")
     }
 
-    /// The week at a glance: "Done", "Today · 1 of 4", "Behind · 1 of 4", "2 of 4", or "Today" for a line of routines only.
+    /// The week at a glance: "Done", "Today · 1 of 4", "Behind · 1 of 4", "2 of 4", or "Today" for a line with nothing to count.
     @ViewBuilder var statusChip: some View {
         let tally = "\(progress.doneCount) of \(progress.target)"
         switch progress.status {
@@ -93,7 +93,7 @@ struct PlanScreen: View {
                 }
                 Button { editing = EditTarget(item: nil) } label: { Label("New Line", systemImage: "plus") }
             } footer: {
-                Text("A day counts when a workout from the line's workouts is logged that day. Weeks start on Monday. Routines are read, not logged, so a line of routines only shows when it's due.")
+                Text("A day counts when a workout from the line is logged that day, or one of its routines is marked done. Weeks start on Monday.")
                     .textRole(.footnote).foregroundStyle(ThemeColor.dim)
             }
             .listRowBackground(ThemeColor.card.view)
@@ -218,7 +218,7 @@ struct PlanItemEditor: View {
                         model.guides.first { $0.id == id }?.title ?? ""
                     }
                 } footer: {
-                    Text("A day with a logged workout from any of these counts toward the week. Routines go with the line but aren't counted.")
+                    Text("A day with a logged workout from any of these, or one of these routines marked done, counts toward the week.")
                         .textRole(.footnote).foregroundStyle(ThemeColor.dim)
                 }
                 .listRowBackground(ThemeColor.card.view)

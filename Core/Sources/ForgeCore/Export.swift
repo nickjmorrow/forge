@@ -18,10 +18,11 @@ public struct ForgeExport: Codable, Sendable {
     public var recovery: [Recovery]
     public var guides: [Guide] = []
     public var plan: [PlanItem] = []
+    public var guideDays: [GuideDone] = []
 }
 
 extension ForgeExport {
-    /// Exports written before guides or the plan existed have no `guides` or `plan` key.
+    /// Exports written before guides, the plan or guide days existed have no key for them.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         version = try c.decode(Int.self, forKey: .version)
@@ -33,6 +34,7 @@ extension ForgeExport {
         recovery = try c.decode([Recovery].self, forKey: .recovery)
         guides = try c.decodeIfPresent([Guide].self, forKey: .guides) ?? []
         plan = try c.decodeIfPresent([PlanItem].self, forKey: .plan) ?? []
+        guideDays = try c.decodeIfPresent([GuideDone].self, forKey: .guideDays) ?? []
     }
 }
 
@@ -52,7 +54,7 @@ extension Forge {
     public func exportAll() throws -> Data {
         let export = ForgeExport(exportedAt: ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: Double(clock()) / 1000)),
                                  exercises: try exercises(), routines: try routines(), workouts: try workouts(limit: Int.max),
-                                 bodyweight: try bodyweights(), recovery: try recoveries(), guides: try guides(), plan: try planItems())
+                                 bodyweight: try bodyweights(), recovery: try recoveries(), guides: try guides(), plan: try planItems(), guideDays: try guideDays())
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(export)

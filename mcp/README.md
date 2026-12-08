@@ -6,6 +6,8 @@ Needs `forge` on PATH or at `~/.local/bin/forge`: `swift build --package-path CL
 
 Guides (step lists for mobility and stretching) have `list_guides`, `get_guide`, `put_guide`, `delete_guide` and `reorder_guides`. `put_guide` replaces the whole guide, so read it, change it and send it back.
 
+Marking a guide done for a day is `mark_guide_done` (done=false takes it away); `guide_stats` says how often each was done (this week, the last 28 days, the latest day) and `list_guide_days` lists the days.
+
 The plan (how often each kind of training is meant to happen) has `list_plan`, which also says how this week stands, `put_plan_item` and `delete_plan_item`.
 
 Add to Claude Code: `claude mcp add forge -- python3 <repo>/mcp/forge_mcp.py`

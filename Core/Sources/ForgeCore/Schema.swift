@@ -187,6 +187,17 @@ enum Schema {
             );
             """)
         }
+        m.registerMigration("v9") { db in
+            // Guides done, one row per guide per day (yyyy-MM-dd).
+            try db.execute(sql: """
+            CREATE TABLE guide_done (
+              guide_id TEXT NOT NULL,
+              date TEXT NOT NULL,
+              logged_at INTEGER NOT NULL,
+              PRIMARY KEY (guide_id, date)
+            );
+            """)
+        }
         return m
     }
 }
