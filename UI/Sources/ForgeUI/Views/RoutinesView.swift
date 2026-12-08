@@ -151,18 +151,15 @@ private struct RoutineDetail: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 24, leading: 28, bottom: 16, trailing: 28))
-            ForEach(Array(shown.exercises.indices), id: \.self) { i in
-                if shown.exercises.indices.contains(i) {
-                    row(i)
-                        .listRowInsets(EdgeInsets(top: reordering ? 6 : 12, leading: 28, bottom: reordering ? 6 : 12, trailing: 28))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparatorTint(SharedTheme.forge.color(.line).opacity(0.6))   // this API takes a Color, not a style
-                        // Full-width rules: left alone, the rule starts at the row's last text (the rest label) and reads as a stub.
-                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-                        .alignmentGuide(.listRowSeparatorTrailing) { d in d.width }
-                }
+            if reordering {
+                ForEach(Array(shown.exercises.indices), id: \.self) { i in listRow(i) }
+                    .onMove { source, destination in draft.exercises.move(fromOffsets: source, toOffset: destination) }
+            } else {
+                // Before you work out, the lifting, After you work out: each exercise under the part it belongs to.
+                part(.before)
+                ForEach(indices(nil), id: \.self) { i in listRow(i) }
+                part(.after)
             }
-            .onMove(perform: reordering ? { source, destination in draft.exercises.move(fromOffsets: source, toOffset: destination) } : nil)
             if editing && !reordering {
                 Button { showPicker = true } label: { Label("Add Exercise", systemImage: "plus") }
                     .buttonStyle(.secondary(fills: false))
@@ -183,6 +180,30 @@ private struct RoutineDetail: View {
         .onAppear { if editing { titleFocused = true } }
         .onChange(of: editing ? draft != routine : false) { _, dirty in hasUnsavedEdits = dirty }
         .onDisappear { hasUnsavedEdits = false }
+    }
+
+    private func indices(_ phase: BlockPhase?) -> [Int] { shown.exercises.indices.filter { shown.exercises[$0].phase == phase } }
+
+    @ViewBuilder private func part(_ phase: BlockPhase) -> some View {
+        if shown.hasSection(phase) {
+            PrepSectionView(phase: phase, prep: shown.prep(phase))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: phase == .before ? 4 : 24, leading: 28, bottom: 4, trailing: 28))
+            ForEach(indices(phase), id: \.self) { i in listRow(i) }
+        }
+    }
+
+    @ViewBuilder private func listRow(_ i: Int) -> some View {
+        if shown.exercises.indices.contains(i) {
+            row(i)
+                .listRowInsets(EdgeInsets(top: reordering ? 6 : 12, leading: 28, bottom: reordering ? 6 : 12, trailing: 28))
+                .listRowBackground(Color.clear)
+                .listRowSeparatorTint(SharedTheme.forge.color(.line).opacity(0.6))   // this API takes a Color, not a style
+                // Full-width rules: left alone, the rule starts at the row's last text (the rest label) and reads as a stub.
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                .alignmentGuide(.listRowSeparatorTrailing) { d in d.width }
+        }
     }
 
     @ViewBuilder private func row(_ i: Int) -> some View {

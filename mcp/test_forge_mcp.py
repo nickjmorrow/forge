@@ -121,6 +121,21 @@ class McpTests(unittest.TestCase):
         self.assertTrue(err)
         self.assertIn("icon must be one of", text)
 
+    def test_before_and_after_sections_round_trip(self):
+        g = self.ok("put_guide", guide={"title": "Warm-up", "sections": []})
+        self.ok("put_exercise", exercise={"name": "Bench Press (Barbell)"})
+        r = self.ok("put_routine", routine={"title": "Leg Day",
+                                            "before": {"steps": [{"text": "Warm-up, 3 min", "guideID": g["id"]}, {"text": "Ramp sets on the first lift"}], "note": "Keep it easy"},
+                                            "after": {"steps": [{"text": "Easy walk"}]},
+                                            "exercises": [{"exercise": "Bench Press (Barbell)", "phase": "before", "sets": [{"reps": 5}]},
+                                                          {"exercise": "Bench Press (Barbell)", "sets": [{"reps": 5, "weightKg": 60}]}]})
+        got = self.ok("get_routine", id=r["id"])
+        self.assertEqual([b.get("phase") for b in got["exercises"]], ["before", None])
+        self.assertEqual(got["before"]["steps"][0]["guideID"], g["id"])
+        self.assertEqual(got["after"]["steps"], [{"text": "Easy walk"}])
+        again = self.ok("put_routine", routine={"id": r["id"], "title": "Leg Day", "exercises": got["exercises"]})   # sections left out: kept
+        self.assertEqual(again["before"]["note"], "Keep it easy")
+
     def test_plan_round_trip(self):
         g = self.ok("put_guide", guide={"title": "Mobility", "sections": []})
         line = self.ok("put_plan_item", item={"title": "Mobility", "daysPerWeek": 7, "partOfDay": "morning", "guideIDs": [g["id"]]})

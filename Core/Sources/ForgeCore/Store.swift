@@ -41,13 +41,17 @@ enum Store {
         let id: String = r["id"]
         return Routine(id: id, title: r["title"], folder: r["folder"], position: r["position"],
                        exercises: try blocks(table: "routine_exercises", setTable: "routine_sets", keyColumn: "routine_id", key: id, db),
-                       hevyID: r["hevy_id"], createdAt: r["created_at"], updatedAt: r["updated_at"], icon: r["icon"])
+                       hevyID: r["hevy_id"], createdAt: r["created_at"], updatedAt: r["updated_at"], icon: r["icon"],
+                       before: decodePrep(r["before_prep"]), after: decodePrep(r["after_prep"]))
     }
 
     static func writeRoutine(_ r: Routine, _ db: Database) throws {
         try db.execute(sql: "DELETE FROM routines WHERE id = ?", arguments: [r.id])
-        try db.execute(sql: "INSERT INTO routines (id, title, folder, position, hevy_id, created_at, updated_at, icon) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                       arguments: [r.id, r.title, r.folder, r.position, r.hevyID, r.createdAt, r.updatedAt, r.icon])
+        try db.execute(sql: """
+                           INSERT INTO routines (id, title, folder, position, hevy_id, created_at, updated_at, icon, before_prep, after_prep)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           """,
+                       arguments: [r.id, r.title, r.folder, r.position, r.hevyID, r.createdAt, r.updatedAt, r.icon, try encodePrep(r.before), try encodePrep(r.after)])
         try writeBlocks(r.exercises, table: "routine_exercises", setTable: "routine_sets", keyColumn: "routine_id", key: r.id, db)
     }
 
@@ -137,8 +141,17 @@ enum Store {
             let position: Int = r["position"]
             return ExerciseBlock(exerciseID: r["exercise_id"], notes: r["notes"], restSeconds: r["rest_seconds"],
                                  supersetID: r["superset_id"], repsMin: r["reps_min"], repsMax: r["reps_max"],
-                                 alternatives: decodeAlternatives(r["alternatives"]), sets: setsByPosition[position] ?? [])
+                                 alternatives: decodeAlternatives(r["alternatives"]), sets: setsByPosition[position] ?? [],
+                                 phase: (r["phase"] as String?).flatMap(BlockPhase.init(rawValue:)))
         }
+    }
+
+    static func decodePrep(_ json: String?) -> RoutinePrep? {
+        json.flatMap { try? JSONDecoder().decode(RoutinePrep.self, from: Data($0.utf8)) }
+    }
+
+    static func encodePrep(_ prep: RoutinePrep?) throws -> String? {
+        try prep.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
     }
 
     static func decodeAlternatives(_ json: String?) -> [String]? {
@@ -155,7 +168,8 @@ enum Store {
         }
         return exerciseRows.map { r in
             ExerciseBlock(exerciseID: r[2], notes: r[3], restSeconds: r[4], supersetID: r[5], repsMin: r[6], repsMax: r[7],
-                          alternatives: decodeAlternatives(r[8]), sets: setsByPosition[r[1] as Int] ?? [])
+                          alternatives: decodeAlternatives(r[8]), sets: setsByPosition[r[1] as Int] ?? [],
+                          phase: (r[9] as String?).flatMap(BlockPhase.init(rawValue:)))
         }
     }
 
@@ -166,7 +180,7 @@ enum Store {
         for chunk in stride(from: 0, to: ids.count, by: 500).map({ Array(ids[$0..<min($0 + 500, ids.count)]) }) {
             let marks = chunk.map { _ in "?" }.joined(separator: ",")
             // Explicit column lists and index access: decoding by column name dominates when there are tens of thousands of sets.
-            for r in try Row.fetchAll(db, sql: "SELECT workout_id, position, exercise_id, notes, rest_seconds, superset_id, reps_min, reps_max, alternatives FROM workout_exercises WHERE workout_id IN (\(marks)) ORDER BY workout_id, position", arguments: StatementArguments(chunk)) {
+            for r in try Row.fetchAll(db, sql: "SELECT workout_id, position, exercise_id, notes, rest_seconds, superset_id, reps_min, reps_max, alternatives, phase FROM workout_exercises WHERE workout_id IN (\(marks)) ORDER BY workout_id, position", arguments: StatementArguments(chunk)) {
                 exercisesByWorkout[r[0], default: []].append(r)
             }
             for r in try Row.fetchAll(db, sql: "SELECT workout_id, exercise_position, type, weight_kg, reps, duration_seconds, distance_meters, rpe, completed FROM workout_sets WHERE workout_id IN (\(marks)) ORDER BY workout_id, exercise_position, position", arguments: StatementArguments(chunk)) {
@@ -183,9 +197,9 @@ enum Store {
 
     static func writeBlocks(_ blocks: [ExerciseBlock], table: String, setTable: String, keyColumn: String, key: String, _ db: Database) throws {
         for (i, b) in blocks.enumerated() {
-            try db.execute(sql: "INSERT INTO \(table) (\(keyColumn), position, exercise_id, notes, rest_seconds, superset_id, reps_min, reps_max, alternatives) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            try db.execute(sql: "INSERT INTO \(table) (\(keyColumn), position, exercise_id, notes, rest_seconds, superset_id, reps_min, reps_max, alternatives, phase) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                            arguments: [key, i, b.exerciseID, b.notes, b.restSeconds, b.supersetID, b.repsMin, b.repsMax,
-                                       try b.alternatives.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }])
+                                       try b.alternatives.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }, b.phase?.rawValue])
             for (j, s) in b.sets.enumerated() {
                 try db.execute(sql: """
                     INSERT INTO \(setTable) (\(keyColumn), exercise_position, position, type, weight_kg, reps, duration_seconds, distance_meters, rpe, completed)

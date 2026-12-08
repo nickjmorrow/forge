@@ -26,6 +26,8 @@ public struct BlockInput: Codable, Sendable {
     /// Other exercises that can fill this slot instead, by id or exact name.
     public var alternatives: [String]?
     public var sets: [SetInput]?
+    /// "before" or "after" to put the exercise in "Before you work out" or "After you work out"; left out, it is lifting.
+    public var phase: String?
 }
 
 public struct RoutineInput: Codable, Sendable {
@@ -37,6 +39,9 @@ public struct RoutineInput: Codable, Sendable {
     /// An SF Symbol from `RoutineIcon.symbols`. Left out keeps the routine's icon (a new one gets one suggested by its
     /// title); "" clears it.
     public var icon: String?
+    /// "Before you work out" and "After you work out": left out keeps what the routine has; {"steps": []} clears it.
+    public var before: RoutinePrep?
+    public var after: RoutinePrep?
 }
 
 public struct WorkoutInput: Codable, Sendable {
@@ -90,14 +95,20 @@ extension Forge {
             guard (b.repsMin == nil) == (b.repsMax == nil), b.repsMin.map({ $0 >= 1 && $0 <= b.repsMax! }) ?? true else {
                 throw ForgeError.invalid("repsMin and repsMax go together, with 1 <= repsMin <= repsMax (e.g. 8 and 12)")
             }
-            return ExerciseBlock(
+            var phase: BlockPhase?
+            if let text = b.phase?.trimmingCharacters(in: .whitespaces), !text.isEmpty {
+                guard let p = BlockPhase(rawValue: text) else { throw ForgeError.invalid("phase is \"before\" or \"after\" (leave it out for lifting)") }
+                phase = p
+            }
+            return try ExerciseBlock(
                 exerciseID: try resolveExercise(id: b.exerciseID, name: b.exercise), notes: b.notes, restSeconds: b.restSeconds ?? 0,
                 supersetID: b.supersetID, repsMin: b.repsMin, repsMax: b.repsMax,
                 alternatives: try b.alternatives?.map { try exercise(id: $0) != nil ? $0 : try resolveExercise(id: nil, name: $0) },
                 sets: (b.sets ?? []).map { s in
                     SetEntry(type: s.type ?? .normal, weightKg: s.weightKg ?? s.weightLb.map { $0 / WeightConversion.poundsPerKg }, reps: s.reps,
                              durationSeconds: s.durationSeconds, distanceMeters: s.distanceMeters, rpe: s.rpe, completed: s.completed ?? setsCompleted)
-                })
+                },
+                phase: phase)
         }
     }
 
@@ -113,16 +124,33 @@ extension Forge {
             routine.folder = input.folder ?? existing.folder
             routine.position = input.position ?? existing.position
             if input.icon != nil { routine.icon = try RoutineIcon.normalized(input.icon) }
+            if let before = input.before { routine.before = try normalized(before) }
+            if let after = input.after { routine.after = try normalized(after) }
         } else {
             let count = try routines().count
             routine = Routine(id: input.id ?? UUID().uuidString, title: input.title, folder: input.folder, position: input.position ?? count,
                               createdAt: now,
-                              icon: try RoutineIcon.normalized(input.icon) ?? RoutineIcon.suggested(for: input.title, isGuide: false))
+                              icon: try RoutineIcon.normalized(input.icon) ?? RoutineIcon.suggested(for: input.title, isGuide: false),
+                              before: try input.before.flatMap(normalized), after: try input.after.flatMap(normalized))
         }
         routine.exercises = blocks
         routine.updatedAt = now
         try perform([.putRoutine(routine)], author: author)
         return routine
+    }
+
+    /// A before or after section as it should be saved: lines trimmed, blank ones refused, a guide that exists; nil when
+    /// it has no steps and no note.
+    func normalized(_ prep: RoutinePrep) throws -> RoutinePrep? {
+        func trimmed(_ s: String?) -> String? { s.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 } }
+        let steps = try prep.steps.map { step in
+            guard let text = trimmed(step.text) else { throw ForgeError.invalid("every before or after step needs text") }
+            let guideID = trimmed(step.guideID)
+            if let guideID, try guide(id: guideID) == nil { throw ForgeError.notFound("guide \(guideID)") }
+            return PrepStep(text: text, guideID: guideID)
+        }
+        let note = trimmed(prep.note)
+        return steps.isEmpty && note == nil ? nil : RoutinePrep(steps: steps, note: note)
     }
 
     /// Creates a workout (sets default to completed), or replaces the one with the same id.

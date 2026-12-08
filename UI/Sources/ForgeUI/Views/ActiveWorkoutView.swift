@@ -96,26 +96,13 @@ public struct ActiveWorkoutView: View {
             ScrollView {
                 LazyVStack(spacing: Space.m) {
                     ElapsedHeader(startedAt: session.workout.startedAt, offDay: session.workout.isOffDay) { session.setOffDay(!session.workout.isOffDay) }
-                    ForEach(BlockRowItem.items(workout: session.workout, ids: session.blockIDs, setIDs: session.setIDs)) { row in
-                        let block = row.block
-                        let exercise = model.exercise(for: block.exerciseID)
-                        ExerciseCard(session: session, blockID: row.id, block: block,
-                                     setIDs: row.setIDs, previous: session.previous[block.exerciseID] ?? [],
-                                     alternatives: (block.alternatives ?? []).compactMap { id in model.exercise(for: id).map { Alternative(id: id, name: $0.name) } },
-                                     aim: session.workout.isOffDay ? nil : Aim.text(block: block, previous: session.previous[block.exerciseID] ?? [],
-                                                                                    tracking: exercise?.tracking ?? .weightReps, stepKg: model.weightStepKg, unit: model.unit),
-                                     stopwatch: session.stopwatch?.blockID == row.id ? session.stopwatch : nil,
-                                     name: model.name(for: block.exerciseID),
-                                     caption: [exercise?.primaryMuscle.map(Muscles.title), exercise?.equipment.map(Muscles.title)].compactMap { $0 }.joined(separator: " · "),
-                                     tracking: exercise?.tracking ?? .weightReps, unit: model.unit, defaultRest: model.defaultRestSeconds,
-                                     onSwap: { swapIndex = session.blockIndex(row.id) },
-                                     onReorder: session.blockIDs.count > 1 ? { reordering = true } : nil)
-                            .equatable()
-                            .enters(from: .bottom)
-                    }
+                    let items = BlockRowItem.items(workout: session.workout, ids: session.blockIDs, setIDs: session.setIDs)
+                    part(.before, items)
+                    ForEach(items.filter { $0.block.phase == nil }) { card($0) }
                     Button { showPicker = true } label: { Label("Add Exercise", systemImage: "plus") }
                         .buttonStyle(.secondary)
                         .padding(.top, Space.xs)
+                    part(.after, BlockRowItem.items(workout: session.workout, ids: session.blockIDs, setIDs: session.setIDs))
                     // Finishing is also here, where the thumb already is after the last set; it lights up once every set is ticked.
                     if loggedCount > 0 {
                         if loggedCount == allSets.count {
@@ -130,6 +117,38 @@ public struct ActiveWorkoutView: View {
                 .animate(value: session.blockIDs)
             }
             .scrollDismissesKeyboard(.interactively)
+    }
+
+    /// The routine this workout started from, for its before and after steps.
+    private var routine: Routine? { session.workout.routineID.flatMap { id in model.routines.first { $0.id == id } } }
+
+    /// "Before you work out" or "After you work out": the routine's steps, then the exercises that sit there.
+    @ViewBuilder private func part(_ phase: BlockPhase, _ items: [BlockRowItem]) -> some View {
+        let inPart = items.filter { $0.block.phase == phase }
+        let prep = routine?.prep(phase)
+        if prep != nil || !inPart.isEmpty {
+            PrepSectionView(phase: phase, prep: prep)
+                .padding(.top, phase == .after ? Space.l : 0)
+            ForEach(inPart) { card($0) }
+        }
+    }
+
+    @ViewBuilder private func card(_ row: BlockRowItem) -> some View {
+        let block = row.block
+        let exercise = model.exercise(for: block.exerciseID)
+        ExerciseCard(session: session, blockID: row.id, block: block,
+                     setIDs: row.setIDs, previous: session.previous[block.exerciseID] ?? [],
+                     alternatives: (block.alternatives ?? []).compactMap { id in model.exercise(for: id).map { Alternative(id: id, name: $0.name) } },
+                     aim: session.workout.isOffDay ? nil : Aim.text(block: block, previous: session.previous[block.exerciseID] ?? [],
+                                                                    tracking: exercise?.tracking ?? .weightReps, stepKg: model.weightStepKg, unit: model.unit),
+                     stopwatch: session.stopwatch?.blockID == row.id ? session.stopwatch : nil,
+                     name: model.name(for: block.exerciseID),
+                     caption: [exercise?.primaryMuscle.map(Muscles.title), exercise?.equipment.map(Muscles.title)].compactMap { $0 }.joined(separator: " · "),
+                     tracking: exercise?.tracking ?? .weightReps, unit: model.unit, defaultRest: model.defaultRestSeconds,
+                     onSwap: { swapIndex = session.blockIndex(row.id) },
+                     onReorder: session.blockIDs.count > 1 ? { reordering = true } : nil)
+            .equatable()
+            .enters(from: .bottom)
     }
 
     /// Nothing logged yet (a misclick) leaves straight away; otherwise it asks first.

@@ -25,7 +25,9 @@ struct RoutineEditorView: View {
                     }
                 }
                 .listRowBackground(ThemeColor.card.view)
+                if draft.hasSection(.before) { prepSection(.before) }
                 BlocksEditor(blocks: $draft.exercises, reordering: $reordering)
+                if draft.hasSection(.after) { prepSection(.after) }
             }
             .formStyle(.grouped)
             .rowsInList()
@@ -47,6 +49,14 @@ struct RoutineEditorView: View {
         .frame(minWidth: 480, minHeight: 560)
         #endif
         .sharedTheme(.forge)   // a sheet root
+    }
+
+    /// The routine's before or after steps, read-only here (Claude sets them); its exercises stay in the list below, each
+    /// marked with the part it sits in.
+    private func prepSection(_ phase: BlockPhase) -> some View {
+        Section { PrepSectionView(phase: phase, prep: draft.prep(phase)) }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
     }
 }
 

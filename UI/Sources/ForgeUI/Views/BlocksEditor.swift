@@ -96,8 +96,17 @@ struct BlocksEditor: View {
             HStack {
                 Text(model.name(for: blocks[i].exerciseID))
                     .longPressDims { if blocks.count > 1 { reordering = true } }
+                if let phase = blocks[i].phase { Chip(phase == .before ? "Before" : "After").outlined() }
                 Spacer()
                 Menu {
+                    Menu("Part of the Workout", systemImage: "square.split.1x2") {
+                        Picker("Part of the Workout", selection: Binding(get: { blocks.indices.contains(i) ? blocks[i].phase : nil },
+                                                                         set: { if blocks.indices.contains(i) { blocks[i].phase = $0; revision += 1 } })) {
+                            Text("Before you work out").tag(BlockPhase?.some(.before))
+                            Text("The workout").tag(BlockPhase?.none)
+                            Text("After you work out").tag(BlockPhase?.some(.after))
+                        }
+                    }
                     if showsRest { Button("Add Alternative", systemImage: "arrow.triangle.branch") { alternativeFor = i } }
                     if blocks.count > 1 { Button("Reorder Exercises", systemImage: "arrow.up.arrow.down") { reordering = true } }
                     Button("Remove", systemImage: "trash", role: .destructive) { blocks.remove(at: i); revision += 1 }

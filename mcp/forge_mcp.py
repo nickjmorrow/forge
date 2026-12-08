@@ -46,8 +46,11 @@ ICON_SYMBOLS = ["figure.flexibility", "figure.cooldown", "figure.taichi", "figur
                 "figure.boxing"]
 ICON_TEXT = ("icon? (the SF Symbol shown beside it, one of: " + ", ".join(ICON_SYMBOLS) + "; pick one that fits what it is and differs from the others; "
              "left out keeps the current icon, and a new one gets one suggested by its title; \"\" clears it)")
-ROUTINE_SHAPE = ("A routine object: {title, id?, folder?, position?, " + ICON_TEXT + ", exercises: [{exercise: 'Exact Name' (or exerciseID), notes?, restSeconds?, supersetID?, repsMin? and repsMax? (the rep range the exercise progresses in, e.g. 8 and 12; omit both for 'repeat last time'), alternatives?: ['Exact Name' or id, ..] (exercises that can be done instead of this one: 'do this OR this'), "
+ROUTINE_SHAPE = ("A routine object: {title, id?, folder?, position?, " + ICON_TEXT + ", exercises: [{exercise: 'Exact Name' (or exerciseID), notes?, restSeconds?, supersetID?, repsMin? and repsMax? (the rep range the exercise progresses in, e.g. 8 and 12; omit both for 'repeat last time'), alternatives?: ['Exact Name' or id, ..] (exercises that can be done instead of this one: 'do this OR this'), phase?: before|after (the exercise sits in 'Before you work out' or 'After you work out' instead of the lifting; send it back as you read it), "
                  "sets: [{weightLb or weightKg, reps, type?: normal|warmup|failure|drop, durationSeconds?, distanceMeters?, rpe?}]}]}. "
+                 "before? and after?: {steps: [{text (one short line, e.g. 'Mobility, 3 min'), guideID? (a guide the step opens)}], note? (one short caveat line)}: "
+                 "the 'Before you work out' section shown above the lifting and the 'After you work out' section below it (always shown as optional). "
+                 "Write them as invitations, never as something skipped or missed. Left out keeps what the routine has; {steps: []} clears one. "
                  "With an existing id it replaces that routine.")
 WORKOUT_SHAPE = ("A workout object: {title, startedAt (ISO-8601, required), endedAt?, notes?, routineID?, offDay?: true for a deliberately lighter session (kept in history, never used as 'last time'), id?, exercises: same shape as routines}. "
                  "Sets default to completed. With an existing id it replaces that workout.")

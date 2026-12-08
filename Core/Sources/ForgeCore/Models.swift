@@ -40,13 +40,16 @@ public struct ExerciseBlock: Codable, Sendable, Equatable {
     /// Other exercises that can fill this slot instead ("do this or this"): ids, in the order to offer them. Nil when none.
     public var alternatives: [String]?
     public var sets: [SetEntry]
+    /// Where the exercise sits: in "Before you work out", in "After you work out", or (nil) with the lifting between them.
+    public var phase: BlockPhase?
 
     public init(exerciseID: String, notes: String? = nil, restSeconds: Int = 0, supersetID: Int? = nil,
-                repsMin: Int? = nil, repsMax: Int? = nil, alternatives: [String]? = nil, sets: [SetEntry] = []) {
+                repsMin: Int? = nil, repsMax: Int? = nil, alternatives: [String]? = nil, sets: [SetEntry] = [], phase: BlockPhase? = nil) {
         self.exerciseID = exerciseID; self.notes = notes; self.restSeconds = restSeconds
         self.supersetID = supersetID; self.repsMin = repsMin; self.repsMax = repsMax
         self.alternatives = (alternatives?.isEmpty ?? true) ? nil : alternatives
         self.sets = sets
+        self.phase = phase
     }
 
     public var repRange: ClosedRange<Int>? {
@@ -95,14 +98,41 @@ public struct Routine: Codable, Sendable, Equatable, Identifiable {
     /// An SF Symbol from `RoutineIcon.symbols`; nil shows one suggested by the title. Optional so older copies, which
     /// don't know it, still read a routine that has one.
     public var icon: String?
+    /// "Before you work out": short steps shown above the lifting. Nil when the routine has none.
+    public var before: RoutinePrep?
+    /// "After you work out" (always optional): short steps shown below the lifting.
+    public var after: RoutinePrep?
 
     public init(id: String = UUID().uuidString, title: String, folder: String? = nil, position: Int = 0,
                 exercises: [ExerciseBlock] = [], hevyID: String? = nil,
-                createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis(), icon: String? = nil) {
+                createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis(), icon: String? = nil,
+                before: RoutinePrep? = nil, after: RoutinePrep? = nil) {
         self.id = id; self.title = title; self.folder = folder; self.position = position
         self.exercises = exercises; self.hevyID = hevyID; self.createdAt = createdAt; self.updatedAt = updatedAt
-        self.icon = icon
+        self.icon = icon; self.before = before; self.after = after
     }
+}
+
+/// Which part of a workout an exercise belongs to, when it isn't the lifting itself.
+public enum BlockPhase: String, Codable, Sendable, CaseIterable {
+    case before, after
+}
+
+/// A routine's "Before you work out" or "After you work out": a few short steps, each one line, and an optional caveat.
+public struct RoutinePrep: Codable, Sendable, Equatable {
+    public var steps: [PrepStep]
+    /// One short caveat line, like "No long static stretches before heavy sets".
+    public var note: String?
+
+    public init(steps: [PrepStep], note: String? = nil) { self.steps = steps; self.note = note }
+}
+
+public struct PrepStep: Codable, Sendable, Equatable {
+    public var text: String
+    /// A guide this step opens (shown in the app as a Routine), like the mobility to do before lifting.
+    public var guideID: String?
+
+    public init(text: String, guideID: String? = nil) { self.text = text; self.guideID = guideID }
 }
 
 public struct Workout: Codable, Sendable, Equatable, Identifiable {

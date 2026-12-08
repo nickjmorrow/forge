@@ -202,6 +202,15 @@ enum Schema {
             // Each routine's and guide's own icon (an SF Symbol name); null shows one suggested by the title.
             try db.execute(sql: "ALTER TABLE routines ADD COLUMN icon TEXT; ALTER TABLE guides ADD COLUMN icon TEXT;")
         }
+        m.registerMigration("v11") { db in
+            // "Before you work out" and "After you work out": which exercises sit there, and the routine's short steps (JSON).
+            try db.execute(sql: """
+            ALTER TABLE routine_exercises ADD COLUMN phase TEXT;
+            ALTER TABLE workout_exercises ADD COLUMN phase TEXT;
+            ALTER TABLE routines ADD COLUMN before_prep TEXT;
+            ALTER TABLE routines ADD COLUMN after_prep TEXT;
+            """)
+        }
         return m
     }
 }
