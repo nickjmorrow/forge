@@ -18,7 +18,13 @@ struct RoutineEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextField("Workout name", text: $draft.title) }.listRowBackground(ThemeColor.card.view)
+                Section {
+                    HStack(spacing: Space.m) {
+                        IconTile(systemImage: draft.shownIcon).accessibilityHidden(true)
+                        TextField("Workout name", text: $draft.title)
+                    }
+                }
+                .listRowBackground(ThemeColor.card.view)
                 BlocksEditor(blocks: $draft.exercises, reordering: $reordering)
             }
             .formStyle(.grouped)

@@ -32,7 +32,8 @@ public struct StartWorkoutView: View {
                     ForEach(model.routines) { r in
                         HStack(spacing: Space.m) {
                             Button { model.startWorkout(routine: r) } label: {
-                                HStack {
+                                HStack(spacing: Space.m) {
+                                    IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: Space.xs) {
                                         Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
                                         Text(r.exercises.map { model.name(for: $0.exerciseID) }.prefix(4).joined(separator: ", ") + (r.exercises.count > 4 ? "…" : ""))

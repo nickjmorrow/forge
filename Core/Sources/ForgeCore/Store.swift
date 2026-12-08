@@ -41,13 +41,13 @@ enum Store {
         let id: String = r["id"]
         return Routine(id: id, title: r["title"], folder: r["folder"], position: r["position"],
                        exercises: try blocks(table: "routine_exercises", setTable: "routine_sets", keyColumn: "routine_id", key: id, db),
-                       hevyID: r["hevy_id"], createdAt: r["created_at"], updatedAt: r["updated_at"])
+                       hevyID: r["hevy_id"], createdAt: r["created_at"], updatedAt: r["updated_at"], icon: r["icon"])
     }
 
     static func writeRoutine(_ r: Routine, _ db: Database) throws {
         try db.execute(sql: "DELETE FROM routines WHERE id = ?", arguments: [r.id])
-        try db.execute(sql: "INSERT INTO routines (id, title, folder, position, hevy_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                       arguments: [r.id, r.title, r.folder, r.position, r.hevyID, r.createdAt, r.updatedAt])
+        try db.execute(sql: "INSERT INTO routines (id, title, folder, position, hevy_id, created_at, updated_at, icon) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                       arguments: [r.id, r.title, r.folder, r.position, r.hevyID, r.createdAt, r.updatedAt, r.icon])
         try writeBlocks(r.exercises, table: "routine_exercises", setTable: "routine_sets", keyColumn: "routine_id", key: r.id, db)
     }
 
@@ -58,14 +58,14 @@ enum Store {
     static func decodeGuide(_ r: Row) throws -> Guide {
         Guide(id: r["id"], title: r["title"], notes: r["notes"], position: r["position"],
               sections: try JSONDecoder().decode([GuideSection].self, from: Data((r["sections"] as String).utf8)),
-              createdAt: r["created_at"], updatedAt: r["updated_at"])
+              createdAt: r["created_at"], updatedAt: r["updated_at"], icon: r["icon"])
     }
 
     static func writeGuide(_ g: Guide, _ db: Database) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        try db.execute(sql: "INSERT OR REPLACE INTO guides (id, title, notes, position, sections, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                       arguments: [g.id, g.title, g.notes, g.position, String(decoding: try encoder.encode(g.sections), as: UTF8.self), g.createdAt, g.updatedAt])
+        try db.execute(sql: "INSERT OR REPLACE INTO guides (id, title, notes, position, sections, created_at, updated_at, icon) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                       arguments: [g.id, g.title, g.notes, g.position, String(decoding: try encoder.encode(g.sections), as: UTF8.self), g.createdAt, g.updatedAt, g.icon])
     }
 
     static func planItem(_ id: String, _ db: Database) throws -> PlanItem? {

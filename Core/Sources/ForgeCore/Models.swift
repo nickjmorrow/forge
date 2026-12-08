@@ -92,12 +92,16 @@ public struct Routine: Codable, Sendable, Equatable, Identifiable {
     public var hevyID: String?
     public var createdAt: Int64
     public var updatedAt: Int64
+    /// An SF Symbol from `RoutineIcon.symbols`; nil shows one suggested by the title. Optional so older copies, which
+    /// don't know it, still read a routine that has one.
+    public var icon: String?
 
     public init(id: String = UUID().uuidString, title: String, folder: String? = nil, position: Int = 0,
                 exercises: [ExerciseBlock] = [], hevyID: String? = nil,
-                createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis()) {
+                createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis(), icon: String? = nil) {
         self.id = id; self.title = title; self.folder = folder; self.position = position
         self.exercises = exercises; self.hevyID = hevyID; self.createdAt = createdAt; self.updatedAt = updatedAt
+        self.icon = icon
     }
 }
 
@@ -154,10 +158,13 @@ public struct Guide: Codable, Sendable, Equatable, Identifiable {
     public var createdAt: Int64
     public var updatedAt: Int64
 
+    /// An SF Symbol from `RoutineIcon.symbols`; nil shows one suggested by the title.
+    public var icon: String?
+
     public init(id: String = UUID().uuidString, title: String, notes: String? = nil, position: Int = 0, sections: [GuideSection] = [],
-                createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis()) {
+                createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis(), icon: String? = nil) {
         self.id = id; self.title = title; self.notes = notes; self.position = position; self.sections = sections
-        self.createdAt = createdAt; self.updatedAt = updatedAt
+        self.createdAt = createdAt; self.updatedAt = updatedAt; self.icon = icon
     }
 
     public var stepCount: Int { sections.reduce(0) { $0 + $1.steps.count } }

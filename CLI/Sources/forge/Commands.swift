@@ -6,8 +6,15 @@ struct ForgeCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "forge",
         abstract: "Workout tracker data: exercises, routines, guides, the plan, workouts, stats. Prints JSON.",
-        subcommands: [ExerciseGroup.self, RoutineGroup.self, GuideGroup.self, PlanGroup.self, WorkoutGroup.self, StatsGroup.self, BodyweightGroup.self, RecoveryGroup.self,
+        subcommands: [ExerciseGroup.self, RoutineGroup.self, GuideGroup.self, IconsCommand.self, PlanGroup.self, WorkoutGroup.self, StatsGroup.self, BodyweightGroup.self, RecoveryGroup.self,
                       SchemaCommand.self, ExportCommand.self, SyncSetup.self, SyncCommand.self, SyncServe.self, SQLCommand.self, UndoCommand.self, ChangesCommand.self, ImportHevy.self])
+}
+
+/// The icons a routine or guide can have, for `icon` in `routine put` and `guide put`.
+struct IconsCommand: ParsableCommand {
+    static let configuration = CommandConfiguration(commandName: "icons", abstract: "The SF Symbol names a routine or guide may use as its icon.")
+    struct Entry: Codable { let symbol: String; let label: String }
+    func run() throws { try Output.json(RoutineIcon.choices.map { Entry(symbol: $0.symbol, label: $0.label) }) }
 }
 
 // MARK: exercises
@@ -88,10 +95,12 @@ struct RoutineView: Codable {
     var title: String
     var folder: String?
     var position: Int
+    /// Its own icon, or the one shown for its title when it has none.
+    var icon: String
     var exercises: [Block]
 
     init(_ r: Routine, names: [String: String]) {
-        id = r.id; title = r.title; folder = r.folder; position = r.position
+        id = r.id; title = r.title; folder = r.folder; position = r.position; icon = r.shownIcon
         exercises = r.exercises.map { Block(exerciseID: $0.exerciseID, name: names[$0.exerciseID] ?? $0.exerciseID, notes: $0.notes,
                                             restSeconds: $0.restSeconds, supersetID: $0.supersetID, repsMin: $0.repsMin, repsMax: $0.repsMax, alternatives: $0.alternatives,
                                             alternativeNames: $0.alternatives?.map { names[$0] ?? $0 }, sets: $0.sets) }

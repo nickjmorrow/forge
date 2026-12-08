@@ -6,6 +6,9 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import forge_mcp  # noqa: E402
+
 FORGE_BIN = os.environ.get("FORGE_BIN") or os.path.join(HERE, "..", "CLI", ".build", "release", "forge")
 
 
@@ -103,6 +106,17 @@ class McpTests(unittest.TestCase):
         self.assertIn("guides", r["result"]["instructions"])
         names = {t["name"] for t in self.call("tools/list")["result"]["tools"]}
         self.assertTrue({"list_guides", "get_guide", "put_guide", "delete_guide", "reorder_guides"} <= names)
+
+    def test_icons_match_the_cli_and_round_trip(self):
+        cli = json.loads(subprocess.run([FORGE_BIN, "icons"], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual([c["symbol"] for c in cli], forge_mcp.ICON_SYMBOLS)
+        r = self.ok("put_routine", routine={"title": "Leg Day", "exercises": []})
+        self.assertEqual(r["icon"], "figure.strengthtraining.functional")
+        r = self.ok("put_routine", routine={"id": r["id"], "title": "Leg Day", "icon": "figure.climbing", "exercises": []})
+        self.assertEqual(self.ok("get_routine", id=r["id"])["icon"], "figure.climbing")
+        text, err = self.tool("put_guide", guide={"title": "Stretch", "icon": "star", "sections": []})
+        self.assertTrue(err)
+        self.assertIn("icon must be one of", text)
 
     def test_plan_round_trip(self):
         g = self.ok("put_guide", guide={"title": "Mobility", "sections": []})

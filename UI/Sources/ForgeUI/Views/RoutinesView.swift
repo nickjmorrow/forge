@@ -63,9 +63,12 @@ struct RoutinesView: View {
         List {
             ForEach(model.routines) { r in
                 Button { leave(.select(r.id)) } label: {
-                    VStack(alignment: .leading, spacing: Space.xxs) {
-                        Text(r.title.isEmpty ? "Untitled" : r.title).font(.body.weight(.medium)).foregroundStyle(ThemeColor.text).lineLimit(1)
-                        Text(RoutineMath.summary(r)).textRole(.caption).foregroundStyle(ThemeColor.dim)
+                    HStack(spacing: Space.s) {
+                        IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: Space.xxs) {
+                            Text(r.title.isEmpty ? "Untitled" : r.title).font(.body.weight(.medium)).foregroundStyle(ThemeColor.text).lineLimit(1)
+                            Text(RoutineMath.summary(r)).textRole(.caption).foregroundStyle(ThemeColor.dim)
+                        }
                     }
                     .padding(.horizontal, Space.m).padding(.vertical, Space.s)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -201,13 +204,16 @@ private struct RoutineDetail: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            if editing {
-                TextField("Workout name", text: $draft.title)
-                    .textRole(.display)
-                    .textFieldStyle(.plain)
-                    .focused($titleFocused)
-            } else {
-                Text(routine.title.isEmpty ? "Untitled" : routine.title).textRole(.display)
+            HStack(spacing: Space.m) {
+                IconTile(systemImage: (editing ? draft : routine).shownIcon).accessibilityHidden(true)
+                if editing {
+                    TextField("Workout name", text: $draft.title)
+                        .textRole(.display)
+                        .textFieldStyle(.plain)
+                        .focused($titleFocused)
+                } else {
+                    Text(routine.title.isEmpty ? "Untitled" : routine.title).textRole(.display)
+                }
             }
             HStack(spacing: Space.m) {
                 StatLine(parts: [RoutineMath.summary(shown)])

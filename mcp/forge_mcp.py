@@ -39,12 +39,19 @@ def put_json(base, a, key):
     return base + ["--json", value if isinstance(value, str) else json.dumps(value)]
 
 
-ROUTINE_SHAPE = ("A routine object: {title, id?, folder?, position?, exercises: [{exercise: 'Exact Name' (or exerciseID), notes?, restSeconds?, supersetID?, repsMin? and repsMax? (the rep range the exercise progresses in, e.g. 8 and 12; omit both for 'repeat last time'), alternatives?: ['Exact Name' or id, ..] (exercises that can be done instead of this one: 'do this OR this'), "
+ICON_SYMBOLS = ["figure.flexibility", "figure.cooldown", "figure.taichi", "figure.arms.open", "figure.yoga", "figure.pilates", "figure.mind.and.body",
+                "figure.rolling", "figure.run", "figure.walk", "figure.hiking", "figure.outdoor.cycle", "figure.indoor.cycle", "figure.rower",
+                "figure.strengthtraining.functional", "figure.strengthtraining.traditional", "dumbbell.fill", "figure.core.training", "figure.cross.training",
+                "figure.highintensity.intervaltraining", "figure.jumprope", "figure.stair.stepper", "figure.elliptical", "figure.pool.swim", "figure.climbing",
+                "figure.boxing"]
+ICON_TEXT = ("icon? (the SF Symbol shown beside it, one of: " + ", ".join(ICON_SYMBOLS) + "; pick one that fits what it is and differs from the others; "
+             "left out keeps the current icon, and a new one gets one suggested by its title; \"\" clears it)")
+ROUTINE_SHAPE = ("A routine object: {title, id?, folder?, position?, " + ICON_TEXT + ", exercises: [{exercise: 'Exact Name' (or exerciseID), notes?, restSeconds?, supersetID?, repsMin? and repsMax? (the rep range the exercise progresses in, e.g. 8 and 12; omit both for 'repeat last time'), alternatives?: ['Exact Name' or id, ..] (exercises that can be done instead of this one: 'do this OR this'), "
                  "sets: [{weightLb or weightKg, reps, type?: normal|warmup|failure|drop, durationSeconds?, distanceMeters?, rpe?}]}]}. "
                  "With an existing id it replaces that routine.")
 WORKOUT_SHAPE = ("A workout object: {title, startedAt (ISO-8601, required), endedAt?, notes?, routineID?, offDay?: true for a deliberately lighter session (kept in history, never used as 'last time'), id?, exercises: same shape as routines}. "
                  "Sets default to completed. With an existing id it replaces that workout.")
-GUIDE_SHAPE = ("A guide object: {title, id?, notes? (one line for the whole guide, e.g. reps or hold time), position?, sections: [{title?, steps: [{name, cue? (how to do it), figure? (a looping line drawing of the movement: send it back exactly as you read it, because leaving it out removes it)}]}]}. "
+GUIDE_SHAPE = ("A guide object: {title, id?, notes? (one line for the whole guide, e.g. reps or hold time), position?, " + ICON_TEXT + ", sections: [{title?, steps: [{name, cue? (how to do it), figure? (a looping line drawing of the movement: send it back exactly as you read it, because leaving it out removes it)}]}]}. "
                "With an existing id it replaces that guide, so send the whole guide.")
 PLAN_SHAPE = ("A plan line: {title, daysPerWeek (1-7; 7 is every day), weekdays? ([1-7], 1 is Monday: the days it may fall on; omit for any day), partOfDay?: morning|afternoon|evening, "
               "routineIDs? (routines whose logged workouts count toward it), guideIDs? (guides whose days marked done count toward it), notes?, position?, id?}. "

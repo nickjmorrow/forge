@@ -198,6 +198,10 @@ enum Schema {
             );
             """)
         }
+        m.registerMigration("v10") { db in
+            // Each routine's and guide's own icon (an SF Symbol name); null shows one suggested by the title.
+            try db.execute(sql: "ALTER TABLE routines ADD COLUMN icon TEXT; ALTER TABLE guides ADD COLUMN icon TEXT;")
+        }
         return m
     }
 }

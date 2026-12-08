@@ -34,6 +34,9 @@ public struct RoutineInput: Codable, Sendable {
     public var folder: String?
     public var position: Int?
     public var exercises: [BlockInput]?
+    /// An SF Symbol from `RoutineIcon.symbols`. Left out keeps the routine's icon (a new one gets one suggested by its
+    /// title); "" clears it.
+    public var icon: String?
 }
 
 public struct WorkoutInput: Codable, Sendable {
@@ -109,10 +112,12 @@ extension Forge {
             routine.title = input.title
             routine.folder = input.folder ?? existing.folder
             routine.position = input.position ?? existing.position
+            if input.icon != nil { routine.icon = try RoutineIcon.normalized(input.icon) }
         } else {
             let count = try routines().count
             routine = Routine(id: input.id ?? UUID().uuidString, title: input.title, folder: input.folder, position: input.position ?? count,
-                              createdAt: now)
+                              createdAt: now,
+                              icon: try RoutineIcon.normalized(input.icon) ?? RoutineIcon.suggested(for: input.title, isGuide: false))
         }
         routine.exercises = blocks
         routine.updatedAt = now

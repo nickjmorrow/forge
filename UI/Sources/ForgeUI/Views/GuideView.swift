@@ -83,7 +83,7 @@ struct GuideRow: View {
 
     var body: some View {
         HStack(spacing: Space.m) {
-            IconTile(systemImage: "figure.flexibility").accessibilityHidden(true)
+            IconTile(systemImage: guide.shownIcon).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(guide.title).textRole(.headline).foregroundStyle(ThemeColor.text)
                 if let doneThisWeek, let label = GuideRow.weekLabel(doneThisWeek) { Text(label).textRole(.caption).foregroundStyle(ThemeColor.dim) }
@@ -142,7 +142,19 @@ struct GuideView: View {
             if draft != nil {
                 GuideEditor(draft: Binding(get: { draft ?? .blank(position: 0) }, set: { draft = $0 }))
             } else if let guide = current {
-                ScrollView { GuideContent(guide: guide).padding(Space.l) }.screenSurface()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Space.l) {
+                        HStack(spacing: Space.m) {
+                            IconTile(systemImage: guide.shownIcon).accessibilityHidden(true)
+                            Text(([GuideEdits.stepsLabel(guide.stepCount)] + [GuideRow.weekLabel(model.guideDaysThisWeek(guide.id))].compactMap(\.self))
+                                .joined(separator: " · "))
+                                .textRole(.secondary).foregroundStyle(ThemeColor.dim)
+                        }
+                        GuideContent(guide: guide)
+                    }
+                    .padding(Space.l)
+                }
+                .screenSurface()
             } else {
                 EmptyState("This routine was deleted", systemImage: "trash").screenSurface()
             }

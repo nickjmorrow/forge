@@ -68,10 +68,13 @@ struct GuidesView: View {
             ForEach(model.guides) { g in
                 HStack(spacing: 0) {
                 Button { leave(.select(g.id)) } label: {
+                    HStack(spacing: Space.s) {
+                    IconTile(systemImage: g.shownIcon).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         Text(g.title).font(.body.weight(.medium)).foregroundStyle(ThemeColor.text).lineLimit(1)
                         Text(([GuideEdits.stepsLabel(g.stepCount)] + [GuideRow.weekLabel(model.guideDaysThisWeek(g.id))].compactMap(\.self)).joined(separator: " · "))
                             .textRole(.caption).foregroundStyle(ThemeColor.dim)
+                    }
                     }
                     .padding(.horizontal, Space.m).padding(.vertical, Space.s)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -160,7 +163,10 @@ private struct GuideDetail: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.xl) {
-                        Text(guide.title).font(.largeTitle.weight(.semibold)).foregroundStyle(ThemeColor.text)
+                        HStack(spacing: Space.m) {
+                            IconTile(systemImage: guide.shownIcon).accessibilityHidden(true)
+                            Text(guide.title).font(.largeTitle.weight(.semibold)).foregroundStyle(ThemeColor.text)
+                        }
                         GuideContent(guide: guide)
                     }
                     .frame(maxWidth: 640, alignment: .leading)

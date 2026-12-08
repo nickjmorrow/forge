@@ -7,6 +7,9 @@ public struct GuideInput: Codable, Sendable {
     public var notes: String?
     public var position: Int?
     public var sections: [Section]
+    /// An SF Symbol from `RoutineIcon.symbols`. Left out keeps the guide's icon (a new one gets one suggested by its
+    /// title); "" clears it.
+    public var icon: String?
 
     public struct Section: Codable, Sendable {
         public var title: String?
@@ -48,10 +51,12 @@ extension Forge {
     public func putGuide(_ input: GuideInput, author: Author) throws -> Guide {
         let now = clock()
         let existing = try input.id.flatMap { try self.guide(id: $0) }   // self.: Swift 6.3 reads `guide` as the local below
+        let icon: String? = if input.icon != nil { try RoutineIcon.normalized(input.icon) }
+            else if let existing { existing.icon } else { RoutineIcon.suggested(for: input.title, isGuide: true) }
         let guide = try Guide(id: input.id ?? UUID().uuidString, title: input.title, notes: input.notes,
                               position: try input.position ?? existing?.position ?? guides().count,
                               sections: input.sections.map { s in GuideSection(title: s.title ?? "", steps: s.steps.map { GuideStep(name: $0.name, cue: $0.cue, figure: $0.figure) }) },
-                              createdAt: existing?.createdAt ?? now, updatedAt: now).normalized()
+                              createdAt: existing?.createdAt ?? now, updatedAt: now, icon: icon).normalized()
         try perform([.putGuide(guide)], author: author)
         return guide
     }

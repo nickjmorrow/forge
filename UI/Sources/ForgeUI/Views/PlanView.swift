@@ -16,6 +16,13 @@ struct PlanLine: Identifiable {
         }
     }
 
+    /// The icon of the first workout or routine the line names, or a calendar for a line that names none.
+    @MainActor func icon(_ model: AppModel) -> String {
+        item.routineIDs.lazy.compactMap { id in model.routines.first { $0.id == id }?.shownIcon }.first
+            ?? item.guideIDs.lazy.compactMap { id in model.guides.first { $0.id == id }?.shownIcon }.first
+            ?? "calendar"
+    }
+
     /// "4 days a week · Chest + Shoulders, Legs, Back", naming the workouts that count and the routines that go with it.
     @MainActor func subtitle(_ model: AppModel) -> String {
         let names = item.routineIDs.compactMap { id in model.routines.first { $0.id == id }?.title }
@@ -65,7 +72,7 @@ struct PlanWeekSection: View {
             }
             ForEach(lines) { line in
                 NavigationLink { PlanScreen() } label: {
-                    ListRow(line.item.title, subtitle: line.subtitle(model), trailing: { line.statusChip })
+                    ListRow(line.item.title, subtitle: line.subtitle(model), leading: { IconTile(systemImage: line.icon(model)).accessibilityHidden(true) }, trailing: { line.statusChip })
                 }
             }
         } header: {
@@ -89,7 +96,7 @@ struct PlanScreen: View {
                 ForEach(PlanLine.all(model)) { line in
                     Button { editing = EditTarget(item: line.item) } label: {
                         VStack(alignment: .leading, spacing: Space.s) {
-                            ListRow(line.item.title, subtitle: line.subtitle(model), trailing: { line.statusChip })
+                            ListRow(line.item.title, subtitle: line.subtitle(model), leading: { IconTile(systemImage: line.icon(model)).accessibilityHidden(true) }, trailing: { line.statusChip })
                             if line.progress.status != .notTracked { WeekStrip(line: line) }
                             if let notes = line.item.notes {
                                 Text(notes).textRole(.footnote).foregroundStyle(ThemeColor.dim)

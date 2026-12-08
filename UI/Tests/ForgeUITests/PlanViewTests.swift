@@ -35,3 +35,15 @@ import Testing
         #expect(PlanLine.chipText(p(.notTracked, done: 0), forToday: false) == nil)
     }
 }
+
+#if os(macOS)
+import AppKit
+
+@Suite struct RoutineIconDrawTests {
+    @Test func everyIconChoiceIsARealSymbol() {
+        for symbol in RoutineIcon.symbols + ["calendar"] {
+            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol)")
+        }
+    }
+}
+#endif
