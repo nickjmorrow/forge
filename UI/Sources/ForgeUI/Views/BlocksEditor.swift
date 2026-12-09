@@ -69,7 +69,7 @@ struct BlocksEditor: View {
                     RestCustomSheet(initial: RestOptions.customStart(for: blocks[i].restSeconds, defaultSeconds: model.defaultRestSeconds)) { blocks[i].restSeconds = $0 }
                 }
                 if Progression.applies(to: trackingType) {
-                    PickerRow("Progress in", selection: $blocks[i].progression, options: RepRangeOptions.choices) { RepRangeOptions.label(for: $0) }
+                    PickerRow("Progress in", selection: $blocks[i].progression, options: RepRangeOptions.choices(including: blocks[i].progression)) { RepRangeOptions.label(for: $0) }
                 }
             }
             if showsRest {

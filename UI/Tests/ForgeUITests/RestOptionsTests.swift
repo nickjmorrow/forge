@@ -11,3 +11,12 @@ struct RestOptionsTests {
         #expect(RestOptions.menuChoices(including: 95) == RestOptions.choices + [95])
     }
 }
+
+@Suite struct RepRangeOptionsTests {
+    @Test func aRangeOutsideTheChoicesIsStillOffered() {
+        #expect(RepRangeOptions.choices(including: 5...8) == RepRangeOptions.choices)
+        #expect(RepRangeOptions.choices(including: 3...6).last == 3...6)
+        #expect(RepRangeOptions.choices(including: nil) == RepRangeOptions.choices)
+        #expect(RepRangeOptions.label(for: 15...25) == "15–25 reps")
+    }
+}

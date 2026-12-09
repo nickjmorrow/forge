@@ -351,7 +351,7 @@ private struct ExerciseRow: View {
                     Spacer(minLength: 8)
                     if Progression.applies(to: tracking) {
                         MenuChip("No rep range", systemImage: "arrow.up.right", selection: $block.progression,
-                                 options: RepRangeOptions.choices.compactMap { $0 }, noneLabel: RepRangeOptions.label(for: nil)) { RepRangeOptions.label(for: $0) }
+                                 options: RepRangeOptions.choices(including: block.progression).compactMap { $0 }, noneLabel: RepRangeOptions.label(for: nil)) { RepRangeOptions.label(for: $0) }
                             .help("Rep range to progress in: reps climb to the top, then the weight goes up")
                             .accessibilityValue(RepRangeOptions.label(for: block.repRange))
                     }
