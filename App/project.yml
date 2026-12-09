@@ -139,6 +139,8 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.nicholai.forge.ios
         WKBackgroundModes: [workout-processing]
+        # GPS keeps coming with the wrist down; without this, turning on background updates crashes.
+        UIBackgroundModes: [location]
     entitlements:
       path: Watch/ForgeWatch.entitlements
       properties:

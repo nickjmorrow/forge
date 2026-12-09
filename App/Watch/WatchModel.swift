@@ -17,17 +17,23 @@ final class WatchModel: NSObject {
         context = (try? Data(contentsOf: URL.documentsDirectory.appending(path: "context.json")))
             .flatMap { try? JSONDecoder().decode(WatchLink.Context.self, from: $0) } ?? WatchLink.Context(routines: [], usesMiles: true)
         super.init()
+        #if DEBUG
+            // Lets a headless simulator check reach the live screen: `simctl launch … -startFirstRun`.
+            if ProcessInfo.processInfo.arguments.contains("-startFirstRun"), let first = context.routines.first { start(first, asksHealth: false) }
+        #endif
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
     }
 
-    func start(_ routine: Routine) {
+    func start(_ routine: Routine, asksHealth: Bool = true) {
         guard run == nil else { return }
         let place = routine.place ?? .outdoor
-        let types: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
-        let reads: Set<HKObjectType> = [HKQuantityType(.heartRate)]
-        health.requestAuthorization(toShare: types, read: reads) { _, _ in }
+        if asksHealth {
+            let types: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
+            let reads: Set<HKObjectType> = [HKQuantityType(.heartRate)]
+            health.requestAuthorization(toShare: types, read: reads) { _, _ in }
+        }
         let run = WatchRun(routine: routine, place: place, unitMeters: context.unitMeters, store: health)
         run.start()
         self.run = run

@@ -57,7 +57,9 @@ final class WatchRun: NSObject {
         location.delegate = self
         location.activityType = .fitness
         location.desiredAccuracy = kCLLocationAccuracyBest
-        location.allowsBackgroundLocationUpdates = true
+        if (Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String])?.contains("location") == true {
+            location.allowsBackgroundLocationUpdates = true
+        }
         location.requestWhenInUseAuthorization()
         location.startUpdatingLocation()
     }
