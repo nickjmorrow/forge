@@ -131,24 +131,33 @@ public final class AppModel {
         (calendar.component(.weekday, from: date) + 5) % 7 + 1
     }
 
-    /// The routines with today among their usual days first, then the rest, each part in its saved order.
-    nonisolated static func suggestedFirst(_ routines: [Routine], on date: Date, calendar: Calendar = .current) -> [Routine] {
-        let today = weekday(of: date, calendar: calendar)
-        return routines.filter { $0.days?.contains(today) == true } + routines.filter { $0.days?.contains(today) != true }
+    /// The sessions the Today section offers on `weekday`: the strength routines usually done that day; on a day with none
+    /// of them (once any strength routine has days set), cardio instead, the cardio routines set for that day or else all
+    /// of them. With no days set anywhere it offers none.
+    nonisolated static func todaysRoutines(strength: [Routine], cardio: [Routine], weekday: Int) -> [Routine] {
+        let strengthToday = strength.filter { $0.days?.contains(weekday) == true }
+        if !strengthToday.isEmpty { return strengthToday }
+        guard strength.contains(where: { !($0.days ?? []).isEmpty }) else { return [] }
+        let cardioToday = cardio.filter { $0.days?.contains(weekday) == true }
+        return cardioToday.isEmpty ? cardio : cardioToday
     }
 
-    /// What a Strength row says about today: Suggested on one of its usual days, or Done once strength is done today.
-    enum DayMark: Equatable { case suggested, done }
-
-    /// Done when this routine was done today; once any strength workout is done today nothing is suggested.
-    nonisolated static func dayMark(_ routine: Routine, weekday: Int, doneRoutineIDs: Set<String>, strengthDone: Bool) -> DayMark? {
-        if doneRoutineIDs.contains(routine.id) { return .done }
-        return routine.days?.contains(weekday) == true && !strengthDone ? .suggested : nil
+    /// What the Today section shows: today's sessions, then any other routine done today (so a swap reads as done, in
+    /// place), each marked done when a workout from it was finished today; and whether a workout done today belongs to
+    /// no routine at all (shown as a quiet Done today on the section).
+    struct Today {
+        var routines: [Routine]
+        var doneIDs: Set<String>
+        var otherWorkoutDone: Bool
     }
 
-    /// The strength workouts finished today.
-    public func strengthDoneToday(now: Date = Date(), calendar: Calendar = .current) -> [Workout] {
-        workouts.filter { $0.endedAt != nil && calendar.isDate(Format.date($0.startedAt), inSameDayAs: now) && kind(of: $0) == .strength }
+    func today(now: Date = Date(), calendar: Calendar = .current) -> Today {
+        let done = workouts.filter { $0.endedAt != nil && calendar.isDate(Format.date($0.startedAt), inSameDayAs: now) && kind(of: $0) != .bodyweight }
+        let doneIDs = Set(done.compactMap(\.routineID))
+        let planned = Self.todaysRoutines(strength: routines(.strength), cardio: routines(.cardio), weekday: Self.weekday(of: now, calendar: calendar))
+        let swapped = routines.filter { doneIDs.contains($0.id) && !planned.contains($0) && kind(of: $0) != .bodyweight }
+        return Today(routines: planned + swapped, doneIDs: doneIDs,
+                     otherWorkoutDone: done.contains { w in !routines.contains { $0.id == w.routineID } })
     }
 
     /// The guides listed under Routines: all but the ones a routine's steps open (a workout's warm-up, the bodyweight

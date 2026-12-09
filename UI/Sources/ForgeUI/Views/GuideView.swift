@@ -197,6 +197,8 @@ extension View {
 
 struct GuidesHomeSection: View {
     @Environment(AppModel.self) private var model
+    /// Guides shown in Today above, so not listed again here.
+    var excluding: Set<String> = []
     @State private var editing: EditTarget?
     @State private var deleting: Guide?
 
@@ -204,7 +206,8 @@ struct GuidesHomeSection: View {
 
     var body: some View {
         Section("Routines") {
-            ForEach(model.listedGuides) { guide in
+            let guides = model.listedGuides.filter { !excluding.contains($0.id) }
+            ForEach(guides) { guide in
                 HStack(spacing: Space.s) {
                     NavigationLink(value: GuideRoute(id: guide.id, editable: true)) { GuideRow(guide: guide) }
                     GuideDoneButton(guide: guide)
@@ -219,7 +222,7 @@ struct GuidesHomeSection: View {
                         Button("Edit") { editing = EditTarget(guide: guide) }.tint(ThemeColor.info)
                     }
             }
-            .onMove { source, destination in model.moveGuides(in: model.listedGuides.map(\.id), from: source, to: destination) }
+            .onMove { source, destination in model.moveGuides(in: guides.map(\.id), from: source, to: destination) }
             // Bodyweight: sets logged through the day, with no session to start.
             ForEach(model.routines(.bodyweight)) { r in
                 NavigationLink { DailySetsView(routineID: r.id) } label: { DailySetsRow(routine: r) }

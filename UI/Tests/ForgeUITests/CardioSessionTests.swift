@@ -52,25 +52,20 @@ private final class FakeFeed: LocationFeed {
         #expect(WorkoutMath.load(indoor.end(now: start.addingTimeInterval(600)), unit: .kg) == nil)
     }
 
-    @Test func todaysRoutineComesFirstOnlyOnItsDay() {
+    @Test func todayOffersTheDaysStrengthElseCardio() {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "UTC")!
         let monday = c.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 9))!
         let sunday = c.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 9))!
         #expect(AppModel.weekday(of: monday, calendar: c) == 1 && AppModel.weekday(of: sunday, calendar: c) == 7)
-        let chest = Routine(title: "Chest", position: 0, days: [2]), legs = Routine(title: "Legs", position: 1, days: [1, 4]), back = Routine(title: "Back", position: 2, days: [3])
-        #expect(AppModel.suggestedFirst([chest, legs, back], on: monday, calendar: c).map(\.title) == ["Legs", "Chest", "Back"])
-        #expect(AppModel.suggestedFirst([chest, legs, back], on: sunday, calendar: c).map(\.title) == ["Chest", "Legs", "Back"])
-    }
-
-    @Test func onceStrengthIsDoneTodayTheSuggestionBecomesDone() {
-        let legs = Routine(id: "legs", title: "Legs", days: [1]), back = Routine(id: "back", title: "Back", days: [3])
-        #expect(AppModel.dayMark(legs, weekday: 1, doneRoutineIDs: [], strengthDone: false) == .suggested)
-        #expect(AppModel.dayMark(back, weekday: 1, doneRoutineIDs: [], strengthDone: false) == nil)
-        // Legs done: it reads Done.
-        #expect(AppModel.dayMark(legs, weekday: 1, doneRoutineIDs: ["legs"], strengthDone: true) == .done)
-        // Back done on a Legs day: Back reads Done, and Legs is no longer suggested.
-        #expect(AppModel.dayMark(back, weekday: 1, doneRoutineIDs: ["back"], strengthDone: true) == .done)
-        #expect(AppModel.dayMark(legs, weekday: 1, doneRoutineIDs: ["back"], strengthDone: true) == nil)
+        let chest = Routine(title: "Chest", position: 0, days: [2]), legs = Routine(title: "Legs", position: 1, days: [1, 4])
+        let run = Routine(title: "Run", position: 2, kind: .cardio), treadmill = Routine(title: "Treadmill", position: 3, kind: .cardio)
+        #expect(AppModel.todaysRoutines(strength: [chest, legs], cardio: [run, treadmill], weekday: 1).map(\.title) == ["Legs"])
+        // A day with no strength routine (Friday, the weekend) offers cardio: every cardio routine, or the ones set for the day.
+        #expect(AppModel.todaysRoutines(strength: [chest, legs], cardio: [run, treadmill], weekday: 5).map(\.title) == ["Run", "Treadmill"])
+        let sundayRun = Routine(title: "Long Run", position: 4, kind: .cardio, days: [7])
+        #expect(AppModel.todaysRoutines(strength: [chest, legs], cardio: [run, sundayRun], weekday: 7).map(\.title) == ["Long Run"])
+        // With no days set anywhere there is no plan to offer.
+        #expect(AppModel.todaysRoutines(strength: [Routine(title: "Full Body")], cardio: [run], weekday: 1).isEmpty)
     }
 }

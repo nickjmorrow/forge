@@ -272,3 +272,27 @@ private final class Flag: @unchecked Sendable { var raised = false }
         #expect(text.contains("Pull day") && text.contains("\"version\""))
     }
 }
+
+@Suite @MainActor struct TodayTests {
+    @Test func aRoutineDoneTodayIsMarkedInPlaceAndASwapJoinsToday() throws {
+        let m = try model()
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        let monday = c.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 18))!
+        let legs = Routine(id: "legs", title: "Legs", position: 0, kind: .strength, days: [1])
+        let back = Routine(id: "back", title: "Back", position: 1, kind: .strength, days: [3])
+        m.saveRoutine(legs)
+        m.saveRoutine(back)
+        let start = Int64(monday.timeIntervalSince1970 * 1000)
+        #expect(m.today(now: monday, calendar: c).routines.map(\.id) == ["legs"])
+        // Back done on a Legs day: Back joins Today marked done; Legs stays, unmarked. Nothing else is said.
+        m.saveWorkout(Workout(title: "Back", startedAt: start, endedAt: start + 60000, routineID: "back", kind: .strength))
+        let today = m.today(now: monday, calendar: c)
+        #expect(today.routines.map(\.id) == ["legs", "back"])
+        #expect(today.doneIDs == ["back"])
+        #expect(!today.otherWorkoutDone)
+        // An empty workout from no routine shows only as something done today.
+        m.saveWorkout(Workout(title: "Quick", startedAt: start, endedAt: start + 60000, kind: .strength))
+        #expect(m.today(now: monday, calendar: c).otherWorkoutDone)
+    }
+}

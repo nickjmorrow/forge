@@ -48,6 +48,10 @@ struct DashboardContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
+            let today = model.today(now: now, calendar: calendar)
+            if !today.routines.isEmpty || !model.listedGuides.isEmpty {
+                card("Today") { todayRows(today) }.fixedSize(horizontal: false, vertical: true)
+            }
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text("This week").textRole(.title).foregroundStyle(ThemeColor.text).accessibilityAddTraits(.isHeader)
                 Text(DisplayFormat.summary(["\(week.workouts) \(week.workouts == 1 ? "workout" : "workouts")", "\(week.sets) sets",
@@ -67,6 +71,29 @@ struct DashboardContent: View {
             if !recoveries.isEmpty {
                 card("Sleep and training, last 3 weeks") { SleepChart(recoveries: recoveries, now: now, calendar: calendar) }
             }
+        }
+    }
+
+    /// The same Today as the phone's Workout tab: the day's session (started on the phone), marked done once done, and the
+    /// routines to check off.
+    private func todayRows(_ today: AppModel.Today) -> some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            ForEach(today.routines) { r in
+                HStack(spacing: Space.m) {
+                    IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
+                    Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
+                    if today.doneIDs.contains(r.id) { Chip("Done today", systemImage: "checkmark", tone: .neutral) }
+                    Spacer(minLength: 0)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            ForEach(model.listedGuides) { guide in
+                HStack(spacing: Space.s) {
+                    GuideRow(guide: guide)
+                    GuideDoneButton(guide: guide)
+                }
+            }
+            if today.otherWorkoutDone { Label("Done today", systemImage: "checkmark").textRole(.secondary).foregroundStyle(ThemeColor.dim) }
         }
     }
 

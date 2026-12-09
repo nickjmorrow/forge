@@ -2,8 +2,9 @@ import ForgeCore
 import SharedUI
 import SwiftUI
 
-/// Home of the Workout tab when nothing is in progress: Strength workouts to start, Routines (mobility, flexibility and the
-/// bodyweight list logged through the day), Cardio sessions to start indoors or outdoors, then the last weeks at a glance.
+/// Home of the Workout tab when nothing is in progress. Today comes first: the day's strength workout (or cardio on a day
+/// without one) and the routines to check off. Below, everything else: Strength workouts to start, Routines (the bodyweight
+/// list logged through the day), Cardio sessions to start indoors or outdoors, then the last weeks at a glance.
 public struct StartWorkoutView: View {
     @Environment(AppModel.self) private var model
     @State private var editing: EditTarget?
@@ -38,34 +39,40 @@ public struct StartWorkoutView: View {
                         .padding(.vertical, Space.xs)
                     }.listRowBackground(ThemeColor.card.view)
                 }
-                // A routine usually done today comes first with a small Suggested tag; other days nothing is said. Once a
-                // strength workout is done today the suggestion gives way to a quiet Done mark and the saved order.
-                // While reordering the saved order shows, so a drag never saves today's pinned order.
-                let doneToday = model.strengthDoneToday()
-                let doneIDs = Set(doneToday.compactMap(\.routineID))
-                let strength = isReordering || !doneToday.isEmpty ? model.routines(.strength) : AppModel.suggestedFirst(model.routines(.strength), on: Date())
-                let today = AppModel.weekday(of: Date())
-                Section {
-                    ForEach(strength) { r in
-                        routineRow(r, mark: AppModel.dayMark(r, weekday: today, doneRoutineIDs: doneIDs, strengthDone: !doneToday.isEmpty)) { model.startWorkout(routine: r) }
-                    }
+                // Today: what the day's plan offers, marked done in place once done. Nothing is said about other days.
+                // While reordering, Today steps aside and every list shows whole, so a drag saves the full order.
+                let today = model.today()
+                let todayGuides = isReordering ? [] : model.listedGuides
+                if !isReordering, !today.routines.isEmpty || !todayGuides.isEmpty {
+                    Section {
+                        ForEach(today.routines) { r in routineRow(r, done: today.doneIDs.contains(r.id)) { start(r) } }
+                        ForEach(todayGuides) { guide in
+                            HStack(spacing: Space.s) {
+                                NavigationLink(value: GuideRoute(id: guide.id, editable: true)) { GuideRow(guide: guide) }
+                                GuideDoneButton(guide: guide)
+                            }
+                        }
+                    } header: {
+                        // A workout done today that is in none of these rows (an empty one) still shows something is done.
+                        HStack {
+                            Text("Today")
+                            Spacer()
+                            if today.otherWorkoutDone { Label("Done today", systemImage: "checkmark").textCase(nil) }
+                        }
+                    }.listRowBackground(ThemeColor.card.view)
+                }
+                let inToday = isReordering ? [] : Set(today.routines.map(\.id))
+                let strength = model.routines(.strength).filter { !inToday.contains($0.id) }
+                Section("Strength") {
+                    ForEach(strength) { r in routineRow(r, done: today.doneIDs.contains(r.id)) { model.startWorkout(routine: r) } }
                         .onMove { model.moveRoutines(in: strength.map(\.id), from: $0, to: $1) }
                     Button { editing = EditTarget(routine: nil) } label: { Label("New Workout", systemImage: "plus") }
-                } header: {
-                    // A workout done today that isn't one of these rows (an empty one) still shows strength is done.
-                    HStack {
-                        Text("Strength")
-                        Spacer()
-                        if !doneToday.isEmpty, !strength.contains(where: { doneIDs.contains($0.id) }) {
-                            Label("Done today", systemImage: "checkmark").textCase(nil)
-                        }
-                    }
                 }.listRowBackground(ThemeColor.card.view)
-                GuidesHomeSection()
-                let cardio = model.routines(.cardio)
+                GuidesHomeSection(excluding: Set(todayGuides.map(\.id)))
+                let cardio = model.routines(.cardio).filter { !inToday.contains($0.id) }
                 Section("Cardio") {
                     // A tap starts the session at once: no name to type, indoors or outdoors as the entry says.
-                    ForEach(cardio) { r in routineRow(r) { model.startCardio(r) } }
+                    ForEach(cardio) { r in routineRow(r, done: today.doneIDs.contains(r.id)) { model.startCardio(r) } }
                         .onMove { model.moveRoutines(in: cardio.map(\.id), from: $0, to: $1) }
                     Button { editing = EditTarget(routine: nil, kind: .cardio) } label: { Label("New Session", systemImage: "plus") }
                 }.listRowBackground(ThemeColor.card.view)
@@ -98,7 +105,11 @@ public struct StartWorkoutView: View {
         }
     }
 
-    private func routineRow(_ r: Routine, mark: AppModel.DayMark? = nil, start: @escaping () -> Void) -> some View {
+    private func start(_ r: Routine) {
+        if model.kind(of: r) == .cardio { model.startCardio(r) } else { model.startWorkout(routine: r) }
+    }
+
+    private func routineRow(_ r: Routine, done: Bool, start: @escaping () -> Void) -> some View {
         HStack(spacing: Space.m) {
             Button(action: start) {
                 HStack(spacing: Space.m) {
@@ -106,11 +117,7 @@ public struct StartWorkoutView: View {
                     // The name alone: a list of the exercises under it was more to read than help.
                     HStack(spacing: Space.xs) {
                         Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
-                        switch mark {
-                        case .suggested: Chip("Suggested", tone: .accent)
-                        case .done: Chip("Done today", systemImage: "checkmark", tone: .neutral)
-                        case nil: EmptyView()
-                        }
+                        if done { Chip("Done today", systemImage: "checkmark", tone: .neutral) }
                     }
                     Spacer(minLength: 0)
                 }

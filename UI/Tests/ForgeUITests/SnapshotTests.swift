@@ -21,6 +21,14 @@ import Testing
                                                exercises: [ExerciseBlock(exerciseID: ex, sets: sets)])))
             }
         }
+        // Today (a Wednesday): Back is the day's workout and is done, with the routines to check off below it.
+        let ms = Int64(now.timeIntervalSince1970 * 1000)
+        ops += [.putRoutine(Routine(id: "back", title: "Back", position: 0, kind: .strength, days: [3])),
+                .putRoutine(Routine(id: "legs", title: "Legs", position: 1, kind: .strength, days: [1, 4])),
+                .putWorkout(Workout(title: "Back", startedAt: ms - 3_600_000, endedAt: ms - 600_000, routineID: "back",
+                                    exercises: [ExerciseBlock(exerciseID: "row", sets: [SetEntry(weightKg: 60, reps: 8, completed: true)])])),
+                .putGuide(Guide(id: "mobility", title: "Mobility", position: 0, sections: [GuideSection(steps: [GuideStep(name: "Hip circles")])])),
+                .putGuide(Guide(id: "flexibility", title: "Flexibility", position: 1, sections: [GuideSection(steps: [GuideStep(name: "Hamstring stretch")])]))]
         try forge.perform(ops, author: .me)
         let model = AppModel(forge: forge, draftStore: nil, defaults: UserDefaults(suiteName: "snap-\(UUID().uuidString)")!)
         var calendar = Calendar(identifier: .gregorian)
