@@ -197,13 +197,17 @@ public final class AppModel {
         cardio = CardioSession(routine: routine, place: place, feed: place == .outdoor ? makeLocationFeed?() : nil)
     }
 
-    /// Ends the session, saves it (and to Apple Health when that is on) and shows its summary.
+    /// Ends the session and shows it on the finish screen, where it is saved or discarded.
     public func endCardio() {
         guard let cardio else { return }
-        let workout = cardio.end()
+        lastCardio = cardio.end()
         self.cardio = nil
+    }
+
+    /// Saves a finished session from the finish screen (and to Apple Health when that is on).
+    public func saveCardio(_ workout: Workout) {
+        lastCardio = nil
         act { try forge.perform([.putWorkout(workout)], author: .me) }
-        lastCardio = workout
         if syncConfigured { syncTask = Task { [weak self] in await self?.syncNow() } }
         if healthEnabled, let health {
             healthExport = Task { [weak self] in
@@ -218,24 +222,14 @@ public final class AppModel {
         if syncConfigured { syncTask = Task { [weak self] in await self?.syncNow() } }
     }
 
-    /// Changes a saved session's time and distance (from its summary) and saves it; nil when it has no set to hold them.
-    @discardableResult
-    public func updateCardio(_ workout: Workout, seconds: Int?, meters: Double?) -> Workout? {
+    /// A finished session with its time and distance changed (typed on the finish screen); nil when it has no set to hold them.
+    nonisolated static func updatingCardio(_ workout: Workout, seconds: Int?, meters: Double?) -> Workout? {
         guard var set = workout.exercises.first?.sets.first else { return nil }
         set.durationSeconds = seconds
         set.distanceMeters = meters.flatMap { $0 > 0 ? $0.rounded() : nil }
-        guard set != workout.exercises[0].sets[0] else { return workout }
         var updated = workout
         updated.exercises[0].sets[0] = set
-        saveWorkout(updated)
-        if lastCardio?.id == workout.id { lastCardio = updated }
         return updated
-    }
-
-    /// Stops the session without saving anything.
-    public func discardCardio() {
-        _ = cardio?.end()
-        cardio = nil
     }
 
     // MARK: workout

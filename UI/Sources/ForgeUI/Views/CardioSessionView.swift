@@ -9,7 +9,6 @@ import SwiftUI
 struct CardioSessionView: View {
     @Environment(AppModel.self) private var model
     let session: CardioSession
-    @State private var confirmEnd = false
     @FocusState private var focus: Field?
     @State private var timeText = ""
     @State private var distanceText = ""
@@ -46,11 +45,14 @@ struct CardioSessionView: View {
                 Button("Done") { focus = nil }
             }
         }
-        .confirmationDialog("End this session?", isPresented: $confirmEnd, titleVisibility: .visible) {
-            Button("End and Save") { model.endCardio() }
-            Button("Discard", role: .destructive) { model.discardCardio() }
-            Button("Keep Going", role: .cancel) {}
-        }
+    }
+
+    /// Straight to the finish screen, which saves or discards: anything still being typed counts.
+    private func end() {
+        if focus == .time, let seconds = Units.parseRunTime(timeText) { session.setMovingSeconds(seconds) }
+        if focus == .distance, let typed = Units.parseMeters(distanceText, unit: model.unit) { session.setDistance(meters: typed) }
+        focus = nil
+        model.endCardio()
     }
 
     private func metrics(now: Date) -> some View {
@@ -119,7 +121,7 @@ struct CardioSessionView: View {
         } else {
             HStack(spacing: Space.m) {
                 control("Lock", systemImage: "lock", tint: ThemeColor.info) { session.isLocked = true }
-                control("End", systemImage: "xmark", tint: ThemeColor.danger) { confirmEnd = true }
+                control("End", systemImage: "xmark", tint: ThemeColor.danger) { end() }
                 control(session.isPaused ? "Resume" : "Pause", systemImage: session.isPaused ? "arrow.clockwise" : "pause.fill", tint: ThemeColor.accent) {
                     if session.isPaused { session.resume() } else { session.pause() }
                 }
@@ -144,11 +146,10 @@ struct CardioSessionView: View {
     }
 }
 
-/// A finished cardio session: time, distance and pace, and where. It is already saved; time and distance can still be
-/// typed over (a treadmill's reading, a slip), and each change saves.
+/// A finished cardio session, the one step after End: time, distance and pace, and where. Time and distance can still be
+/// typed over (a treadmill's reading, a slip). Save keeps it; Discard, quieter below, drops it.
 struct CardioSummaryView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let workout: Workout
     @FocusState private var focus: Field?
     @State private var timeText = ""
@@ -158,6 +159,7 @@ struct CardioSummaryView: View {
     @State private var current: Workout?
     @State private var savedSeconds = 0
     @State private var savedMeters: Double?
+    @State private var confirmDiscard = false
 
     private enum Field { case time, distance }
 
@@ -181,16 +183,22 @@ struct CardioSummaryView: View {
                         LabeledContent("Pace", value: "\(perUnit / 60)'\(String(format: "%02d", perUnit % 60))\" per \(model.unit == .lb ? "mile" : "km")")
                     }
                     LabeledContent("Where", value: workout.place == .indoor ? "Indoors" : "Outdoors")
-                } footer: {
-                    Text("Saved to History.").textRole(.footnote).foregroundStyle(ThemeColor.dim)
                 }
                 .listRowBackground(ThemeColor.card.view)
+                Section {
+                    Button("Discard", role: .destructive) {
+                        focus = nil
+                        if savedSeconds > 0 || savedMeters != nil { confirmDiscard = true } else { model.lastCardio = nil }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .listRowBackground(Color.clear)
             }
             .listSurface()
             .navigationTitle(workout.title)
             .inlineTitle()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { focus = nil; dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { commit(); model.saveCardio(current ?? workout) }.bold() }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Done") { focus = nil }
@@ -198,9 +206,14 @@ struct CardioSummaryView: View {
             }
             .onAppear { load(seconds: seconds, meters: set?.distanceMeters) }
             .onChange(of: focus) { old, _ in
-                if old != nil { save() }
+                if old != nil { commit() }
+            }
+            .confirmationDialog("Discard this session?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Discard", role: .destructive) { model.lastCardio = nil }
+                Button("Keep", role: .cancel) {}
             }
         }
+        .interactiveDismissDisabled()
     }
 
     private func field(_ field: Field, text: Binding<String>, placeholder: String) -> some View {
@@ -221,11 +234,11 @@ struct CardioSummaryView: View {
         distanceText = ""
     }
 
-    /// Saves what was typed (0 clears the distance); text that isn't a time or a distance keeps what was saved.
-    private func save() {
+    /// Takes in what was typed (0 clears the distance); text that isn't a time or a distance keeps what was there.
+    private func commit() {
         let seconds = Units.parseRunTime(timeText) ?? savedSeconds
         let meters = Units.parseMeters(distanceText, unit: model.unit).map { $0 > 0 ? $0 : nil } ?? savedMeters
-        guard let updated = model.updateCardio(current ?? workout, seconds: seconds, meters: meters) else { return }
+        guard let updated = AppModel.updatingCardio(current ?? workout, seconds: seconds, meters: meters) else { return }
         current = updated
         load(seconds: seconds, meters: updated.exercises.first?.sets.first?.distanceMeters)
     }

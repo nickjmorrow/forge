@@ -45,7 +45,7 @@ public struct StartWorkoutView: View {
                 let todayGuides = isReordering ? [] : model.listedGuides
                 if !isReordering, !today.routines.isEmpty || !todayGuides.isEmpty {
                     Section {
-                        ForEach(today.routines) { r in routineRow(r, done: today.doneIDs.contains(r.id)) { start(r) } }
+                        ForEach(today.routines) { r in todayRow(r, done: today.doneIDs.contains(r.id)) }
                         ForEach(todayGuides) { guide in
                             HStack(spacing: Space.s) {
                                 NavigationLink(value: GuideRoute(id: guide.id, editable: true)) { GuideRow(guide: guide) }
@@ -64,14 +64,14 @@ public struct StartWorkoutView: View {
                 let inToday = isReordering ? [] : Set(today.routines.map(\.id))
                 let strength = model.routines(.strength).filter { !inToday.contains($0.id) }
                 Section("Strength") {
-                    ForEach(strength) { r in routineRow(r, done: today.doneIDs.contains(r.id)) { model.startWorkout(routine: r) } }
+                    ForEach(strength) { r in routineRow(r) { model.startWorkout(routine: r) } }
                         .onMove { model.moveRoutines(in: strength.map(\.id), from: $0, to: $1) }
                     Button { editing = EditTarget(routine: nil) } label: { Label("New Workout", systemImage: "plus") }
                 }.listRowBackground(ThemeColor.card.view)
                 let cardio = model.routines(.cardio).filter { !inToday.contains($0.id) }
                 Section("Cardio") {
                     // A tap starts the session at once: no name to type, indoors or outdoors as the entry says.
-                    ForEach(cardio) { r in routineRow(r, done: today.doneIDs.contains(r.id)) { model.startCardio(r) } }
+                    ForEach(cardio) { r in routineRow(r) { model.startCardio(r) } }
                         .onMove { model.moveRoutines(in: cardio.map(\.id), from: $0, to: $1) }
                     Button { editing = EditTarget(routine: nil, kind: .cardio) } label: { Label("New Session", systemImage: "plus") }
                 }.listRowBackground(ThemeColor.card.view)
@@ -110,7 +110,29 @@ public struct StartWorkoutView: View {
         if model.kind(of: r) == .cardio { model.startCardio(r) } else { model.startWorkout(routine: r) }
     }
 
-    private func routineRow(_ r: Routine, done: Bool, start: @escaping () -> Void) -> some View {
+    /// A Today row reads like the routines to check off under it: the name, then a circle that fills once the session is
+    /// logged today. The circle is no shortcut to logging: tapping it, like the row, starts the session.
+    private func todayRow(_ r: Routine, done: Bool) -> some View {
+        Button { start(r) } label: {
+            HStack(spacing: Space.m) {
+                IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
+                Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
+                Spacer(minLength: 0)
+                CheckCircle(isDone: done)
+                    .frame(minWidth: Target.minimum, minHeight: Target.minimum)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(done ? "\(r.title), done today" : r.title)
+        .accessibilityHint("Starts this session")
+        .contextMenu {
+            Button("Edit", systemImage: "pencil") { editing = EditTarget(routine: r) }
+            Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateRoutine(id: r.id) }
+        }
+    }
+
+    private func routineRow(_ r: Routine, start: @escaping () -> Void) -> some View {
         HStack(spacing: Space.m) {
             Button(action: start) {
                 HStack(spacing: Space.m) {
@@ -118,7 +140,6 @@ public struct StartWorkoutView: View {
                     // The name alone: a list of the exercises under it was more to read than help.
                     HStack(spacing: Space.xs) {
                         Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
-                        if done { Chip("Done today", systemImage: "checkmark", tone: .neutral) }
                     }
                     Spacer(minLength: 0)
                 }

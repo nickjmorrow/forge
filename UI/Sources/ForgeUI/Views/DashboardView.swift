@@ -74,7 +74,7 @@ struct DashboardContent: View {
         }
     }
 
-    /// The same Today as the phone's Workout tab: the day's session (started on the phone), marked done once done, and the
+    /// The same Today as the phone's Workout tab: the day's session (started on the phone), its circle filled once done, and the
     /// routines to check off.
     private func todayRows(_ today: AppModel.Today) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
@@ -82,10 +82,13 @@ struct DashboardContent: View {
                 HStack(spacing: Space.m) {
                     IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
                     Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
-                    if today.doneIDs.contains(r.id) { Chip("Done today", systemImage: "checkmark", tone: .neutral) }
                     Spacer(minLength: 0)
+                    // Filled once the session is logged today; sessions start on the phone, so it is a mark, not a button.
+                    CheckCircle(isDone: today.doneIDs.contains(r.id))
+                        .frame(minWidth: Target.minimum, minHeight: Target.minimum)
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(today.doneIDs.contains(r.id) ? "\(r.title), done today" : r.title)
             }
             ForEach(model.listedGuides) { guide in
                 HStack(spacing: Space.s) {
