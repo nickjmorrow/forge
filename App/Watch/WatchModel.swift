@@ -29,14 +29,16 @@ final class WatchModel: NSObject {
     func start(_ routine: Routine, asksHealth: Bool = true) {
         guard run == nil else { return }
         let place = routine.place ?? .outdoor
-        if asksHealth {
-            let types: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
-            let reads: Set<HKObjectType> = [HKQuantityType(.heartRate)]
-            health.requestAuthorization(toShare: types, read: reads) { _, _ in }
-        }
         let run = WatchRun(routine: routine, place: place, unitMeters: context.unitMeters, store: health)
-        run.start()
         self.run = run
+        guard asksHealth else { return run.start() }
+        // The workout session needs the answer first: started before it, the first run silently gets no heart rate.
+        let heart = HKQuantityType(.heartRate)
+        let shares: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute(), heart,
+                                         HKQuantityType(.distanceWalkingRunning), HKQuantityType(.activeEnergyBurned)]
+        health.requestAuthorization(toShare: shares, read: [heart]) { _, _ in
+            Task { @MainActor in run.start() }
+        }
     }
 
     func end() {

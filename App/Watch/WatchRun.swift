@@ -23,6 +23,7 @@ final class WatchRun: NSObject {
     private let location = CLLocationManager()
     private var autoPause = AutoPause()
     private var unitsAnnounced = 0
+    private var previous: CLLocation?
     private let id = UUID().uuidString
 
     init(routine: Routine, place: CardioPlace, unitMeters: Double, store: HKHealthStore, now: Date = Date()) {
@@ -95,7 +96,7 @@ final class WatchRun: NSObject {
         var kept: [CLLocation] = []
         for l in locations {
             let at = Self.millis(l.timestamp)
-            switch autoPause.update(speed: l.speed >= 0 ? l.speed : nil, at: at, isPaused: track.isPaused) {
+            switch autoPause.update(speed: speed(of: l), at: at, isPaused: track.isPaused) {
             case .pause: pause(now: l.timestamp)
             case .resume: resume(now: l.timestamp)
             case nil: break
@@ -110,6 +111,14 @@ final class WatchRun: NSObject {
             unitsAnnounced = units
             WKInterfaceDevice.current().play(.notification)
         }
+    }
+
+    /// The fix's own speed, or (GPS often gives none when standing still) the speed since the fix before it.
+    private func speed(of l: CLLocation) -> Double? {
+        defer { previous = l }
+        if l.speed >= 0 { return l.speed }
+        guard let previous, l.timestamp > previous.timestamp else { return nil }
+        return l.distance(from: previous) / l.timestamp.timeIntervalSince(previous.timestamp)
     }
 
     private func heartRate(from builder: HKLiveWorkoutBuilder) {

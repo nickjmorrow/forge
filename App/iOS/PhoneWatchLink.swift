@@ -32,6 +32,11 @@ final class PhoneWatchLink: NSObject, WCSessionDelegate {
         Task { @MainActor in self.model.saveWatchRun(run) }
     }
 
+    /// The Watch app was just installed (or the Watch changed): it has no entries yet.
+    nonisolated func sessionWatchStateDidChange(_: WCSession) {
+        Task { @MainActor in self.sendRoutines() }
+    }
+
     nonisolated func sessionDidBecomeInactive(_: WCSession) {}
     nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }
 }
