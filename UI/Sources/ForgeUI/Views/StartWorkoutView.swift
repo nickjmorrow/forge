@@ -8,6 +8,13 @@ public struct StartWorkoutView: View {
     @Environment(AppModel.self) private var model
     @State private var editing: EditTarget?
     @State private var deleting: Routine?
+    #if os(iOS)
+    /// Owned here (and handed to the list) so this view can see when Edit is on.
+    @State private var editMode: EditMode = .inactive
+    private var isReordering: Bool { editMode.isEditing }
+    #else
+    private let isReordering = false
+    #endif
 
     public init() {}
 
@@ -32,7 +39,8 @@ public struct StartWorkoutView: View {
                     }.listRowBackground(ThemeColor.card.view)
                 }
                 // A routine usually done today comes first with a small Suggested tag; other days nothing is said.
-                let strength = AppModel.suggestedFirst(model.routines(.strength), on: Date())
+                // While reordering the saved order shows, so a drag never saves today's pinned order.
+                let strength = isReordering ? model.routines(.strength) : AppModel.suggestedFirst(model.routines(.strength), on: Date())
                 let today = AppModel.weekday(of: Date())
                 Section("Strength") {
                     ForEach(strength) { r in routineRow(r, suggested: r.days?.contains(today) == true) { model.startWorkout(routine: r) } }
@@ -55,11 +63,16 @@ public struct StartWorkoutView: View {
                 }
             }
             .listSurface()
+            #if os(iOS)
+            .environment(\.editMode, $editMode)
+            #endif
             .guideDestinations()
             .navigationTitle("Workout")
             .toolbar {
                 #if os(iOS)
-                ToolbarItem(placement: .primaryAction) { EditButton() }
+                ToolbarItem(placement: .primaryAction) {
+                    Button(isReordering ? "Done" : "Edit") { withAnimation { editMode = isReordering ? .inactive : .active } }
+                }
                 #endif
             }
             .sheet(item: $editing) { RoutineEditorView(routine: $0.routine, kind: $0.kind) }
