@@ -81,6 +81,8 @@ public struct ExerciseInput: Codable, Sendable {
     public var secondaryMuscles: [String]?
     public var tracking: TrackingType?
     public var isCustom: Bool?
+    /// True marks a main lift, which stands out in routines and workouts; false clears it.
+    public var isMainLift: Bool?
 }
 
 enum WeightConversion {
@@ -240,6 +242,7 @@ extension Forge {
         if let v = input.secondaryMuscles { e.secondaryMuscles = v }
         if let v = input.tracking { e.tracking = v }
         if let v = input.isCustom { e.isCustom = v }
+        if let v = input.isMainLift { e.isMainLift = v ? true : nil }
         e.updatedAt = now
         try perform([.putExercise(e)], author: author)
         return e

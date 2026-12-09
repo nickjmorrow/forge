@@ -249,6 +249,10 @@ enum Schema {
             ALTER TABLE workout_exercises ADD COLUMN step_kg REAL;
             """)
         }
+        m.registerMigration("v17") { db in
+            // Main lifts, which stand out in routines and workouts. Nothing stored changes.
+            try db.execute(sql: "ALTER TABLE exercises ADD COLUMN is_main_lift INTEGER NOT NULL DEFAULT 0")
+        }
         return m
     }
 }

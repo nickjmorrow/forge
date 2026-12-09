@@ -179,3 +179,20 @@ private struct SwipeToDelete: ViewModifier {
         onDelete()
     }
 }
+
+/// An exercise's name, with a main lift set apart by hierarchy rather than an icon: a quiet "Main lift" label over it and
+/// the name a size up, so the rest of the routine reads as supporting work.
+struct ExerciseTitle: View {
+    let name: String
+    let isMainLift: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if isMainLift { Text("Main lift").textRole(.label).foregroundStyle(ThemeColor.accent) }
+            Text(name).textRole(isMainLift ? .titleSmall : .headline).foregroundStyle(ThemeColor.text)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isMainLift ? "\(name), main lift" : name)
+        .accessibilityAddTraits(.isHeader)
+    }
+}

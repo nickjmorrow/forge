@@ -106,6 +106,9 @@ public final class AppModel {
 
     public func name(for exerciseID: String) -> String { nameByID[exerciseID] ?? "Deleted exercise" }
 
+    /// Whether the exercise is marked a main lift, which stands out in routines and workouts.
+    public func isMainLift(_ exerciseID: String) -> Bool { exerciseByID[exerciseID]?.isMainLift == true }
+
     private func act(_ body: () throws -> Void) {
         do { try body() } catch { lastError = (error as? ForgeError)?.message ?? "\(error)" }
         reload()

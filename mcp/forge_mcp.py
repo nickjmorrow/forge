@@ -65,7 +65,7 @@ GUIDE_SHAPE = ("A guide object: {title, id?, notes? (one line for the whole guid
 PLAN_SHAPE = ("A plan line: {title, daysPerWeek (1-7; 7 is every day), weekdays? ([1-7], 1 is Monday: the days it may fall on; omit for any day), partOfDay?: morning|afternoon|evening, "
               "routineIDs? (routines whose logged workouts count toward it), guideIDs? (guides whose days marked done count toward it), notes?, position?, id?}. "
               "With an existing id it replaces that line, so send the whole line.")
-EXERCISE_SHAPE = ("An exercise object: {name, equipment?, primaryMuscle?, secondaryMuscles?: [..], tracking?: weightReps|repsOnly|weightedBodyweight|assistedBodyweight|duration|weightDuration|distance|distanceDuration, id?}. "
+EXERCISE_SHAPE = ("An exercise object: {name, equipment?, primaryMuscle?, secondaryMuscles?: [..], tracking?: weightReps|repsOnly|weightedBodyweight|assistedBodyweight|duration|weightDuration|distance|distanceDuration, isMainLift? (true for a main lift such as a squat, deadlift or bench press: it stands out in routines and workouts; false clears it), id?}. "
                   "With an existing id only the given fields change.")
 
 # name -> (schema, description, argv builder). Builders return the arguments after `forge`.
@@ -74,7 +74,7 @@ TOOLS = {
                        lambda a: opt(["exercise", "list"], "--match", a.get("match"))),
     "get_exercise": (*S("One exercise with how many workouts and routines use it, and its personal records.", id=("string", "Exercise id")),
                      lambda a: ["exercise", "show", a["id"]]),
-    "put_exercise": (*S("Create an exercise or update fields of one (rename, change muscle, equipment, tracking).", exercise=("object", EXERCISE_SHAPE)),
+    "put_exercise": (*S("Create an exercise or update fields of one (rename, change muscle, equipment, tracking, main lift).", exercise=("object", EXERCISE_SHAPE)),
                      lambda a: put_json(["exercise", "put"], a, "exercise")),
     "delete_exercise": (*S("Delete an exercise. If it appears in routines or workouts you must give merge_into (history moves to that exercise) or force=true (removed everywhere); otherwise it is refused.",
                            id=("string", "Exercise id"), merge_into=("string", "Exercise id to receive its history", "opt"), force=("boolean", "Remove it from every routine and workout", "opt")),

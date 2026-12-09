@@ -19,18 +19,20 @@ enum Store {
         let secondary = (r["secondary_muscles"] as String?).flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) } ?? []
         return Exercise(id: r["id"], name: r["name"], equipment: r["equipment"], primaryMuscle: r["primary_muscle"],
                         secondaryMuscles: secondary, tracking: TrackingType(rawValue: r["tracking"]) ?? .weightReps,
-                        isCustom: r["is_custom"], hevyID: r["hevy_id"], createdAt: r["created_at"], updatedAt: r["updated_at"])
+                        isCustom: r["is_custom"], hevyID: r["hevy_id"], createdAt: r["created_at"], updatedAt: r["updated_at"],
+                        isMainLift: (r["is_main_lift"] as Bool?) == true ? true : nil)
     }
 
     static func writeExercise(_ e: Exercise, _ db: Database) throws {
         let secondary = String(decoding: try JSONEncoder().encode(e.secondaryMuscles), as: UTF8.self)
         try db.execute(sql: """
-            INSERT INTO exercises (id, name, equipment, primary_muscle, secondary_muscles, tracking, is_custom, hevy_id, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO exercises (id, name, equipment, primary_muscle, secondary_muscles, tracking, is_custom, hevy_id, created_at, updated_at, is_main_lift)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET name = excluded.name, equipment = excluded.equipment, primary_muscle = excluded.primary_muscle,
               secondary_muscles = excluded.secondary_muscles, tracking = excluded.tracking, is_custom = excluded.is_custom,
-              hevy_id = excluded.hevy_id, created_at = excluded.created_at, updated_at = excluded.updated_at
-            """, arguments: [e.id, e.name, e.equipment, e.primaryMuscle, secondary, e.tracking.rawValue, e.isCustom, e.hevyID, e.createdAt, e.updatedAt])
+              hevy_id = excluded.hevy_id, created_at = excluded.created_at, updated_at = excluded.updated_at, is_main_lift = excluded.is_main_lift
+            """, arguments: [e.id, e.name, e.equipment, e.primaryMuscle, secondary, e.tracking.rawValue, e.isCustom, e.hevyID, e.createdAt, e.updatedAt,
+                             e.isMainLift == true])
     }
 
     static func routine(_ id: String, _ db: Database) throws -> Routine? {

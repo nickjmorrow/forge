@@ -100,13 +100,16 @@ public struct Exercise: Codable, Sendable, Equatable, Identifiable {
     public var hevyID: String?
     public var createdAt: Int64
     public var updatedAt: Int64
+    /// A main lift (a squat, a deadlift, a bench press…): it stands out in routines and workouts, the rest reads as
+    /// supporting work. Optional so older copies, which don't know it, still read an exercise that has it.
+    public var isMainLift: Bool?
 
     public init(id: String = UUID().uuidString, name: String, equipment: String? = nil, primaryMuscle: String? = nil,
                 secondaryMuscles: [String] = [], tracking: TrackingType = .weightReps, isCustom: Bool = true,
-                hevyID: String? = nil, createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis()) {
+                hevyID: String? = nil, createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis(), isMainLift: Bool? = nil) {
         self.id = id; self.name = name; self.equipment = equipment; self.primaryMuscle = primaryMuscle
         self.secondaryMuscles = secondaryMuscles; self.tracking = tracking; self.isCustom = isCustom
-        self.hevyID = hevyID; self.createdAt = createdAt; self.updatedAt = updatedAt
+        self.hevyID = hevyID; self.createdAt = createdAt; self.updatedAt = updatedAt; self.isMainLift = isMainLift
     }
 }
 

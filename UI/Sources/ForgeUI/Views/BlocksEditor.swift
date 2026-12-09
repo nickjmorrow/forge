@@ -99,7 +99,8 @@ struct BlocksEditor: View {
             } label: { Label("Add Set", systemImage: "plus") }
         } header: {
             HStack {
-                Text(model.name(for: blocks[i].exerciseID))
+                ExerciseTitle(name: model.name(for: blocks[i].exerciseID), isMainLift: model.isMainLift(blocks[i].exerciseID))
+                    .textCase(nil)
                     .longPressDims { if blocks.count > 1 { reordering = true } }
                 if let phase = blocks[i].phase { Chip(phase == .before ? "Before" : "After").outlined() }
                 Spacer()

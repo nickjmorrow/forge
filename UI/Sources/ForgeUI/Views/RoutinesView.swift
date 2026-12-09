@@ -307,7 +307,7 @@ private struct ExerciseSummaryRow: View {
         let tracking = model.exercise(for: block.exerciseID)?.tracking ?? .weightReps
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.m) {
-                Text(model.name(for: block.exerciseID)).textRole(.headline).lineLimit(1)
+                ExerciseTitle(name: model.name(for: block.exerciseID), isMainLift: model.isMainLift(block.exerciseID)).lineLimit(1)
                 Spacer(minLength: 8)
                 if let range = block.repRange, Overload.applies(to: tracking) {
                     Label(RepRangeOptions.label(for: range), systemImage: "arrow.up.right")
@@ -347,7 +347,7 @@ private struct ExerciseRow: View {
         HStack(alignment: .top, spacing: Space.m) {
             VStack(alignment: .leading, spacing: Space.m) {
                 HStack(spacing: Space.m) {
-                    Text(model.name(for: block.exerciseID)).textRole(.headline).lineLimit(1)
+                    ExerciseTitle(name: model.name(for: block.exerciseID), isMainLift: model.isMainLift(block.exerciseID)).lineLimit(1)
                     Spacer(minLength: 8)
                     if Overload.applies(to: tracking) {
                         MenuChip("No targets", systemImage: "arrow.up.right", selection: $block.progression,

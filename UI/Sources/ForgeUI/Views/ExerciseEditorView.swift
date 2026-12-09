@@ -12,6 +12,7 @@ struct ExerciseEditorView: View {
     @State private var equipment: String
     @State private var muscle: String
     @State private var tracking: TrackingType
+    @State private var isMainLift: Bool
 
     static let trackingChoices: [TrackingType] = [.weightReps, .repsOnly, .weightedBodyweight, .assistedBodyweight, .duration, .weightDuration, .distance, .distanceDuration]
 
@@ -38,6 +39,7 @@ struct ExerciseEditorView: View {
         _equipment = State(initialValue: exercise?.equipment ?? "none")
         _muscle = State(initialValue: exercise?.primaryMuscle ?? "other")
         _tracking = State(initialValue: exercise?.tracking ?? .weightReps)
+        _isMainLift = State(initialValue: exercise?.isMainLift == true)
     }
 
     var body: some View {
@@ -50,6 +52,7 @@ struct ExerciseEditorView: View {
                 PickerRow("Primary muscle", selection: $muscle, options: Muscles.all + (Muscles.all.contains(muscle) ? [] : [muscle])) { Muscles.title($0) }
                     .searchPrompt("Search muscles")
                 PickerRow("Tracks", selection: $tracking, options: Self.trackingChoices) { Self.trackingName($0) }
+                ToggleRow("Main lift", subtitle: "Stands out in routines and workouts", isOn: $isMainLift)
               }.listRowBackground(ThemeColor.card.view)
             }
             .formStyle(.grouped)
@@ -70,10 +73,16 @@ struct ExerciseEditorView: View {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         if var e = original {
             e.name = trimmed; e.equipment = equipment; e.primaryMuscle = muscle; e.tracking = tracking
+            e.isMainLift = isMainLift ? true : nil
             model.saveExercise(e)
             onSaved(e.id)
         } else {
-            onSaved(model.addExercise(name: trimmed, equipment: equipment, primaryMuscle: muscle, tracking: tracking).id)
+            var e = model.addExercise(name: trimmed, equipment: equipment, primaryMuscle: muscle, tracking: tracking)
+            if isMainLift {
+                e.isMainLift = true
+                model.saveExercise(e)
+            }
+            onSaved(e.id)
         }
         dismiss()
     }

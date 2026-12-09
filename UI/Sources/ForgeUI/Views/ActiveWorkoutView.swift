@@ -136,7 +136,7 @@ public struct ActiveWorkoutView: View {
                      aim: target.flatMap { Aim.text(range: block.repRange, reason: $0.reason) },
                      stepsUp: target?.change == .stepUp,
                      stopwatch: session.stopwatch?.blockID == row.id ? session.stopwatch : nil,
-                     name: model.name(for: block.exerciseID),
+                     name: model.name(for: block.exerciseID), isMainLift: model.isMainLift(block.exerciseID),
                      caption: [exercise?.primaryMuscle.map(Muscles.title), exercise?.equipment.map(Muscles.title)].compactMap { $0 }.joined(separator: " · "),
                      tracking: exercise?.tracking ?? .weightReps, unit: model.unit, defaultRest: model.defaultRestSeconds,
                      onSwap: { swapIndex = session.blockIndex(row.id) },
@@ -264,6 +264,8 @@ struct ExerciseCard: View, Equatable {
     /// This exercise's stopwatch, running or paused; nil when it has none going.
     let stopwatch: ExerciseStopwatch?
     let name: String
+    /// A main lift stands out: its name a size up under a quiet label.
+    var isMainLift = false
     let caption: String
     let tracking: TrackingType
     let unit: WeightUnit
@@ -277,14 +279,14 @@ struct ExerciseCard: View, Equatable {
     /// Everything the card shows; the session and the closure are how it acts, not what it displays.
     static func == (a: ExerciseCard, b: ExerciseCard) -> Bool {
         a.blockID == b.blockID && (a.onReorder == nil) == (b.onReorder == nil) && a.block == b.block && a.setIDs == b.setIDs && a.previous == b.previous
-            && a.alternatives == b.alternatives && a.aim == b.aim && a.stepsUp == b.stepsUp && a.stopwatch == b.stopwatch && a.name == b.name && a.caption == b.caption && a.tracking == b.tracking && a.unit == b.unit && a.defaultRest == b.defaultRest
+            && a.alternatives == b.alternatives && a.aim == b.aim && a.stepsUp == b.stepsUp && a.stopwatch == b.stopwatch && a.name == b.name && a.isMainLift == b.isMainLift && a.caption == b.caption && a.tracking == b.tracking && a.unit == b.unit && a.defaultRest == b.defaultRest
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .top, spacing: Space.xs) {
                 VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text(name).textRole(.headline)
+                    ExerciseTitle(name: name, isMainLift: isMainLift)
                     if !caption.isEmpty { Text(caption).textRole(.caption).foregroundStyle(ThemeColor.dim) }
                 }
                 .longPressDims { onReorder?() }
