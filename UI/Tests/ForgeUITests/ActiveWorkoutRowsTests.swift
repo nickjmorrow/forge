@@ -15,6 +15,15 @@ import Testing
         #expect(rows.map(\.previous) == [SetEntry(reps: 9), SetEntry(reps: 7), nil, nil])
     }
 
+    @Test func rampSetsCompareWithRampSetsAndWorkingSetsWithWorkingSets() {
+        let ramp = SetEntry(type: .warmup, weightKg: 30, reps: 8, rampPercent: 0.5)
+        let today = [ramp, SetEntry(reps: 8), SetEntry(reps: 8)]
+        let rows = SetRowItem.items(sets: today, ids: today.map { _ in UUID() }, previous: [SetEntry(weightKg: 60, reps: 10), SetEntry(weightKg: 60, reps: 9)])
+        #expect(rows.map(\.previous?.reps) == [nil, 10, 9])
+        let withRamps = SetRowItem.items(sets: [SetEntry(reps: 8)], ids: [UUID()], previous: [ramp, SetEntry(weightKg: 60, reps: 10)])
+        #expect(withRamps.first?.previous?.reps == 10)
+    }
+
     @Test func setRowsNeverOutrunTheSets() {
         let rows = SetRowItem.items(sets: [SetEntry(reps: 8)], ids: [UUID(), UUID()], previous: [])
         #expect(rows.count == 1)

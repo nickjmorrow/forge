@@ -183,6 +183,7 @@ struct SetRowItem: Identifiable {
 
     static func items(sets: [SetEntry], ids: [UUID], previous: [SetEntry]) -> [SetRowItem] {
         var normalCount = 0
+        let matched = WorkoutSession.matching(previous, to: sets)
         return zip(ids, sets).enumerated().map { j, pair in
             let label: String
             switch pair.1.type {
@@ -191,7 +192,7 @@ struct SetRowItem: Identifiable {
             case .drop: label = "D"
             case .normal: normalCount += 1; label = "\(normalCount)"
             }
-            return SetRowItem(id: pair.0, entry: pair.1, previous: j < previous.count ? previous[j] : nil, label: label)
+            return SetRowItem(id: pair.0, entry: pair.1, previous: matched[j], label: label)
         }
     }
 }
@@ -254,7 +255,7 @@ private struct ElapsedHeader: View {
     }
 }
 
-private struct ExerciseCard: View, Equatable {
+struct ExerciseCard: View, Equatable {
     let session: WorkoutSession
     let blockID: UUID
     let block: ExerciseBlock
@@ -277,8 +278,9 @@ private struct ExerciseCard: View, Equatable {
     let onSwap: () -> Void
     /// Switches the screen to the one-line-per-exercise list for dragging; nil when there is nothing to reorder.
     let onReorder: (() -> Void)?
-    @State private var customRest = false
-    @State private var showsReason = false
+    // Not private, so tests can build a card (the memberwise init) and render it with the reason open.
+    @State var customRest = false
+    @State var showsReason = false
 
     /// Everything the card shows; the session and the closure are how it acts, not what it displays.
     static func == (a: ExerciseCard, b: ExerciseCard) -> Bool {
@@ -292,22 +294,6 @@ private struct ExerciseCard: View, Equatable {
                 VStack(alignment: .leading, spacing: Space.xxs) {
                     Text(name).textRole(.headline)
                     if !caption.isEmpty { Text(caption).textRole(.caption).foregroundStyle(ThemeColor.dim) }
-                    if let aim {
-                        Button { showsReason.toggle() } label: {
-                            Label(aim, systemImage: stepsUp ? "arrow.up" : "arrow.up.right").textRole(.columnHeader).foregroundStyle(ThemeColor.accent)
-                                .padding(.horizontal, Space.s).padding(.vertical, Space.xxs)
-                                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ThemeColor.accent.soft(.callout)))
-                                .frame(minHeight: Target.minimum)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel("Target: \(aim)")
-                        .accessibilityHint(showsReason ? "Hides why" : "Shows why")
-                        if showsReason, let reason {
-                            Text(reason).textRole(.footnote).foregroundStyle(ThemeColor.dim).fixedSize(horizontal: false, vertical: true)
-                                .transition(.opacity)
-                        }
-                    }
                 }
                 .longPressDims { onReorder?() }
                 Spacer(minLength: 4)
@@ -321,6 +307,7 @@ private struct ExerciseCard: View, Equatable {
                 }
                 .accessibilityLabel("Exercise options")
             }
+            if let aim { aimRow(aim) }
             if !alternatives.isEmpty, !block.sets.contains(where: \.completed) { alternativesRow }
             TextField("", text: Binding(get: { block.notes ?? "" }, set: { text in if let i = session.blockIndex(blockID) { session.setNotes(exercise: i, text) } }),
                       prompt: Text("Notes").foregroundStyle(ThemeColor.dim))
@@ -393,6 +380,25 @@ private struct ExerciseCard: View, Equatable {
     }
 
     /// The rest after this exercise's sets, adjustable per exercise: Off, the app default, or a fixed time.
+    /// The range and today's kind of target, as a quiet chip (accent only on a step up); a tap shows why, full width below.
+    private func aimRow(_ aim: String) -> some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Button { showsReason.toggle() } label: {
+                Chip(aim, systemImage: stepsUp ? "arrow.up" : "arrow.up.right", tone: stepsUp ? .accent : .neutral)
+                    .frame(minHeight: Target.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("Target: \(aim)")
+            .accessibilityHint(showsReason ? "Hides why" : "Shows why")
+            if showsReason, let reason {
+                Text(reason).textRole(.footnote).foregroundStyle(ThemeColor.dim).fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, Space.xs)
+                    .transition(.opacity)
+            }
+        }
+    }
+
     private var restChip: some View {
         let isOff = block.restSeconds == ExerciseBlock.restOff
         return MenuChip("Rest", systemImage: isOff ? "timer.slash" : "timer",
@@ -428,12 +434,6 @@ private struct SetRow: View, Equatable {
         entry.target.map { SetEntry(weightKg: $0.weightKg, reps: $0.reps) } ?? previous
     }
 
-    /// The target asks for more weight than this set had last time.
-    private var stepsUp: Bool {
-        guard !entry.completed, let goal = entry.target?.weightKg, let before = previous?.weightKg else { return false }
-        return goal > before + 0.01
-    }
-
     static func == (a: SetRow, b: SetRow) -> Bool {
         a.blockID == b.blockID && a.setID == b.setID && a.entry == b.entry && a.previous == b.previous && a.label == b.label
             && a.tracking == b.tracking && a.unit == b.unit
@@ -460,20 +460,19 @@ private struct SetRow: View, Equatable {
             // A ramp-up set says what it is instead of last time's numbers: lighter sets ahead of the work.
             Group {
                 if let share = entry.rampPercent {
-                    Chip("Ramp · \(Int((share * 100).rounded()))%")
+                    // The row's "R" already says ramp, so at large text sizes the chip keeps just the share.
+                    ViewThatFits(in: .horizontal) {
+                        Chip("Ramp · \(Int((share * 100).rounded()))%")
+                        Chip("\(Int((share * 100).rounded()))%")
+                    }
                 } else if let target = entry.target, Overload.hit(target, entry) {
                     // A quiet mark for a target met; a miss shows nothing different.
                     Label("Target", systemImage: "checkmark.seal.fill").textRole(.footnote).foregroundStyle(ThemeColor.done)
                         .accessibilityLabel("Target met")
                 } else {
-                    HStack(spacing: Space.xxs) {
-                        Text(previous.map { SetFormat.describe($0, tracking: tracking, unit: unit) } ?? "–")
-                            .textRole(.figureFootnote).foregroundStyle(ThemeColor.dim)
-                        if stepsUp {
-                            Image(systemName: "arrow.up").textRole(.caption, weight: .bold).foregroundStyle(ThemeColor.accent)
-                                .accessibilityLabel("Step up in weight")
-                        }
-                    }
+                    // A step up is said once, on the card's target chip, not again on every row.
+                    Text(previous.map { SetFormat.describe($0, tracking: tracking, unit: unit) } ?? "–")
+                        .textRole(.figureFootnote).foregroundStyle(ThemeColor.dim)
                 }
             }
             .frame(maxWidth: .infinity)

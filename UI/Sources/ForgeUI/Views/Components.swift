@@ -49,6 +49,9 @@ struct ValueField: View {
         let field = TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(ThemeColor.dim))
             .focused($focused)
             .multilineTextAlignment(alignment)
+            // At the largest text sizes a three-digit weight shrinks to fit rather than turning into "1…".
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .numericKeyboard()
             .textFieldStyle(.plain)
             .onChange(of: text) { _, new in onChange(new) }

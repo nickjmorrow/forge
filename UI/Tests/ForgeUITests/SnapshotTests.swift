@@ -141,6 +141,29 @@ import Testing
                 width: 402, height: 110, name: "warmup-done.png")
     }
 
+    /// A card with targets: ramp sets above the working sets, ghost numbers, one set ticked on its target, the reason open.
+    @Test func anExerciseCardWithTargetsRenders() throws {
+        let forge = try Forge.inMemory()
+        let day: Int64 = 86_400_000, now = Date(timeIntervalSince1970: 1_800_000_000), ms = Int64(1_800_000_000) * 1000
+        try forge.perform([.putExercise(Exercise(id: "bench", name: "Bench Press (Barbell)", equipment: "barbell", primaryMuscle: "chest"))] +
+            [6, 3].map { ago in .putWorkout(Workout(title: "Push", startedAt: ms - ago * day, endedAt: ms - ago * day + 3_000_000, exercises: [
+                ExerciseBlock(exerciseID: "bench", sets: [SetEntry(weightKg: 60, reps: 10, completed: true), SetEntry(weightKg: 60, reps: 10, completed: true),
+                                                         SetEntry(weightKg: 60, reps: ago == 3 ? 10 : 9, completed: true)])])) }, author: .me)
+        let routine = Routine(id: "r", title: "Push", exercises: [ExerciseBlock(exerciseID: "bench", restSeconds: 120, repsMin: 6, repsMax: 10, sets: [
+            SetEntry(type: .warmup, reps: 8, rampPercent: 0.5), SetEntry(type: .warmup, reps: 3, rampPercent: 0.7),
+            SetEntry(weightKg: 60, reps: 8), SetEntry(weightKg: 60, reps: 8), SetEntry(weightKg: 60, reps: 8)])], createdAt: 1, updatedAt: 1)
+        let session = try WorkoutSession.start(routine: routine, forge: forge, store: nil, now: now, weightStepKg: 2.5)
+        session.toggleComplete(exercise: 0, set: 2, now: now)
+        let block = session.workout.exercises[0]
+        let target = try #require(session.target(exercise: 0))
+        #expect(target.change == .stepUp)
+        let card = ExerciseCard(session: session, blockID: session.blockIDs[0], block: block, setIDs: session.setIDs[0],
+                                previous: session.previous["bench"] ?? [], alternatives: [], aim: Aim.text(range: block.repRange, change: target.change),
+                                reason: target.reason, stepsUp: true, stopwatch: nil, name: "Bench Press (Barbell)", caption: "Chest · Barbell",
+                                tracking: .weightReps, unit: .kg, defaultRest: 90, onSwap: {}, onReorder: nil, showsReason: true)
+        try png(card.padding(16).frame(maxHeight: .infinity, alignment: .top), width: 402, height: 560, name: "targets.png")
+    }
+
     @Test func guideRendersToAnImage() throws {
         try png(GuideContent(guide: sampleGuide).padding(16), width: 390, height: 700, name: "guide.png")
     }

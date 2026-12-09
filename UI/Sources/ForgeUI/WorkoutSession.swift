@@ -310,11 +310,24 @@ public final class WorkoutSession {
         }
         guard current.weightKg == nil, current.reps == nil, current.durationSeconds == nil, current.distanceMeters == nil,
               let before = previous[workout.exercises[exercise].exerciseID], !before.isEmpty else { return }
-        let source = set < before.count ? before[set] : before[before.count - 1]
+        let sets = workout.exercises[exercise].sets
+        guard let source = Self.matching(before, to: sets)[set] ?? (sets[set].isRamp ? nil : before.last(where: { !$0.isRamp })) else { return }
         workout.exercises[exercise].sets[set].weightKg = workout.isOffDay ? source.weightKg.map { lighter($0, exercise: exercise) } : source.weightKg
         workout.exercises[exercise].sets[set].reps = source.reps
         workout.exercises[exercise].sets[set].durationSeconds = source.durationSeconds
         workout.exercises[exercise].sets[set].distanceMeters = source.distanceMeters
+    }
+
+    /// Last time's set for each of today's: ramp sets pair with last time's ramp sets and the rest with the rest, in order,
+    /// so adding or dropping ramp sets doesn't shift which set compares with which.
+    nonisolated static func matching(_ previous: [SetEntry], to sets: [SetEntry]) -> [SetEntry?] {
+        let ramps = previous.filter(\.isRamp), others = previous.filter { !$0.isRamp }
+        var r = 0, o = 0
+        return sets.map { set in
+            if set.isRamp { defer { r += 1 }; return r < ramps.count ? ramps[r] : nil }
+            defer { o += 1 }
+            return o < others.count ? others[o] : nil
+        }
     }
 
     /// The rest after this exercise's sets: seconds, 0 for the app default, or `ExerciseBlock.restOff`.
