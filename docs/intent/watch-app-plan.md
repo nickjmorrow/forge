@@ -1,0 +1,26 @@
+# Watch app: slices
+
+Each slice ships on its own (main, CI, deployed, checked). See `watch-app.md` for the intent.
+
+## How data moves
+
+- The Watch keeps its own Forge store and works with no phone nearby.
+- The hub is reachable only on the private network the phone and Mac use, which the Watch can't join. So the Watch hands finished workouts (and the route) to the iPhone app over WatchConnectivity when the phone is next in reach; the phone saves them and syncs to the hub as today. Routines and last-time numbers go the other way, phone to Watch.
+- A run is recorded with a HealthKit workout session and a route builder, so it is also in Apple Health.
+
+## Slice A: runs
+
+- watchOS target embedded in the iPhone app (HealthKit, location while in use, workout background mode).
+- Watch: start, live (time, distance, pace, heart rate), auto-pause, a tap each mile, summary.
+- Model: a workout gains an optional route (time-stamped points) and per-mile splits; migration; connector and CLI read them.
+- iPhone and Mac: run detail with the route on a map and splits.
+- Checked: unit tests for distance, pace, splits and auto-pause on made-up tracks; the Watch simulator with a simulated route. Real GPS, heart rate and HealthKit saving only on his Watch.
+
+## Slice B: lifting on the Watch
+
+- Routine list, before steps, each exercise with last time's numbers, Digital Crown to adjust, log a set, rest timer with a tap, after steps (optional), finish.
+- The workout reaches the phone and then the hub; the phone shows it like any other.
+
+## Slice C: polish
+
+- Complications or a Smart Stack widget to start a run, workout resume after the app is closed, edge cases (no GPS, Watch out of battery mid-run, a run started with no routines synced yet).
