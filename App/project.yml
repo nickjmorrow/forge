@@ -4,6 +4,7 @@ options:
   deploymentTarget:
     macOS: "15.0"
     iOS: "18.0"
+    watchOS: "11.0"
   createIntermediateGroups: true
 settings:
   base:
@@ -13,6 +14,9 @@ settings:
 packages:
   ForgeUI:
     path: ../UI
+  # The Watch app links the model alone (ForgeUI is the iPhone and Mac screens).
+  ForgeCore:
+    path: ../Core
   # The Live Activity links SharedUI alone (ForgeUI would pull the database in); keep the version in step with UI/Package.swift.
   SharedUI:
     url: https://github.com/nickjmorrow/shared-ui
@@ -95,6 +99,7 @@ targets:
     dependencies:
       - package: ForgeUI
       - target: ForgeWidgets
+      - target: ForgeWatch
     entitlements:
       path: iOS/Forge.entitlements
       properties:
@@ -119,3 +124,37 @@ targets:
         CODE_SIGN_STYLE: Automatic
         SWIFT_STRICT_CONCURRENCY: minimal
         SWIFT_VERSION: "5.0"
+  # The Apple Watch app: records runs (heart rate, GPS, route) and hands them to the iPhone app, which saves and syncs them.
+  ForgeWatch:
+    type: application
+    platform: watchOS
+    sources: [Watch]
+    dependencies:
+      - package: ForgeCore
+      - package: SharedUI
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Forge
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.nicholai.forge.ios
+        WKBackgroundModes: [workout-processing]
+    entitlements:
+      path: Watch/ForgeWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nicholai.forge.ios.watchkitapp
+        DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}
+        PRODUCT_NAME: Forge
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Forge
+        INFOPLIST_KEY_NSHealthShareUsageDescription: "Forge reads your heart rate during a run."
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Forge saves your runs and their routes to Apple Health."
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Forge uses your location during an outdoor run to measure distance and pace and to draw its route."
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_STRICT_CONCURRENCY: minimal
+        SWIFT_VERSION: "5.0"
+        SKIP_INSTALL: YES

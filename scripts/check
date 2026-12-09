@@ -14,7 +14,7 @@ step "Lint (SwiftLint)"
 swiftlint lint --quiet
 
 step "SharedUI lint rules and suppressions"
-lint/shared-ui/shared-ui-lint UI/Sources App/iOS App/Mac App/Shared App/Widgets
+lint/shared-ui/shared-ui-lint UI/Sources App/iOS App/Mac App/Shared App/Widgets App/Watch
 
 [ "$1" = "--fast" ] && { printf '\nFormat and lint passed.\n'; exit 0; }
 

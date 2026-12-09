@@ -1,0 +1,62 @@
+import ForgeCore
+import Foundation
+import HealthKit
+import WatchConnectivity
+
+/// The Watch's state: the cardio routines the phone sent (kept in a file so they're there without the phone), the run
+/// going on, and the last one finished. Finished runs go to the phone, which saves and syncs them.
+@Observable @MainActor
+final class WatchModel: NSObject {
+    private(set) var context: WatchLink.Context
+    private(set) var run: WatchRun?
+    private(set) var finished: Workout?
+    private let health = HKHealthStore()
+    private let file = URL.documentsDirectory.appending(path: "context.json")
+
+    override init() {
+        context = (try? Data(contentsOf: URL.documentsDirectory.appending(path: "context.json")))
+            .flatMap { try? JSONDecoder().decode(WatchLink.Context.self, from: $0) } ?? WatchLink.Context(routines: [], usesMiles: true)
+        super.init()
+        guard WCSession.isSupported() else { return }
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+    }
+
+    func start(_ routine: Routine) {
+        guard run == nil else { return }
+        let place = routine.place ?? .outdoor
+        let types: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
+        let reads: Set<HKObjectType> = [HKQuantityType(.heartRate)]
+        health.requestAuthorization(toShare: types, read: reads) { _, _ in }
+        let run = WatchRun(routine: routine, place: place, unitMeters: context.unitMeters, store: health)
+        run.start()
+        self.run = run
+    }
+
+    func end() {
+        guard let run else { return }
+        let workout = run.end()
+        self.run = nil
+        finished = workout
+        if let message = try? WatchLink.message(workout) { WCSession.default.transferUserInfo(message) }
+    }
+
+    func closeSummary() { finished = nil }
+
+    fileprivate func take(_ received: WatchLink.Context) {
+        context = received
+        try? JSONEncoder().encode(received).write(to: file, options: .atomic)
+    }
+}
+
+extension WatchModel: WCSessionDelegate {
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith _: WCSessionActivationState, error _: Error?) {
+        let latest = WatchLink.context(from: session.receivedApplicationContext)
+        Task { @MainActor in if let latest { self.take(latest) } }
+    }
+
+    nonisolated func session(_: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        let latest = WatchLink.context(from: applicationContext)
+        Task { @MainActor in if let latest { self.take(latest) } }
+    }
+}

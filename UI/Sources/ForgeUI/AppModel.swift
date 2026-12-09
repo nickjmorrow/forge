@@ -183,6 +183,12 @@ public final class AppModel {
         }
     }
 
+    /// Saves a run recorded on the Watch and syncs it. The Watch already saved it to Apple Health, so it isn't exported again.
+    public func saveWatchRun(_ workout: Workout) {
+        act { try forge.perform([.putWorkout(workout)], author: .me) }
+        if syncConfigured { syncTask = Task { [weak self] in await self?.syncNow() } }
+    }
+
     /// Stops the session without saving anything.
     public func discardCardio() {
         _ = cardio?.end()
