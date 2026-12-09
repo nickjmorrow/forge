@@ -685,47 +685,88 @@ private final class RecordingStore: DraftStore, @unchecked Sendable {
 }
 
 @MainActor @Suite struct ProgressionSessionTests {
+    /// Milliseconds `days` before t0.
+    private func ago(_ days: Int64) -> Int64 { Int64(t0.timeIntervalSince1970 * 1000) - days * 86_400_000 }
+
     private func rangedRoutine() -> Routine {
         Routine(id: "r1", title: "Chest", exercises: [
-            ExerciseBlock(exerciseID: "bench", repsMin: 8, repsMax: 12, sets: [
+            ExerciseBlock(exerciseID: "bench", repsMin: 8, repsMax: 12, alternatives: ["fly"], sets: [
                 SetEntry(type: .warmup, weightKg: 40, reps: 10), SetEntry(weightKg: 80, reps: 9), SetEntry(weightKg: 80, reps: 9)]),
             ExerciseBlock(exerciseID: "fly", sets: [SetEntry(weightKg: 20, reps: 12)]),
         ], createdAt: 1, updatedAt: 1)
     }
 
-    private func log(_ f: Forge, at ms: Int64, bench: [SetEntry], offDay: Bool = false) throws {
+    private func log(_ f: Forge, at ms: Int64, bench: [SetEntry], fly: [SetEntry] = [done(20, 12)], offDay: Bool = false) throws {
         try f.perform([.putWorkout(Workout(title: "Chest", startedAt: ms, routineID: "r1",
-                                           exercises: [ExerciseBlock(exerciseID: "bench", sets: bench), ExerciseBlock(exerciseID: "fly", sets: [done(20, 12)])],
+                                           exercises: [ExerciseBlock(exerciseID: "bench", sets: bench), ExerciseBlock(exerciseID: "fly", sets: fly)],
                                            offDay: offDay ? true : nil))], author: .me)
     }
 
-    @Test func aRangedExerciseStartsOneRepUpAndOthersRepeat() throws {
+    @Test func aRangedExerciseStartsWithGhostTargetsOneRepUp() throws {
         let f = try lib()
         try f.perform([.putRoutine(rangedRoutine())], author: .me)
-        try log(f, at: 1000, bench: [done(80, 10), done(80, 9)])
+        try log(f, at: ago(3), bench: [done(80, 10), done(80, 9)])
         let s = try WorkoutSession.start(routine: rangedRoutine(), forge: f, store: nil, now: t0, weightStepKg: 2.5)
-        #expect(s.workout.exercises[0].sets.map(\.reps) == [10, 11, 10])           // the warm-up keeps its plan
-        #expect(s.workout.exercises[0].sets.map(\.weightKg) == [40, 80, 80])
-        #expect(s.workout.exercises[1].sets.map(\.reps) == [12])                   // no range: repeats
+        let bench = s.workout.exercises[0].sets
+        #expect(bench[0].weightKg == 40 && bench[0].target == nil)                 // the warm-up keeps its plan
+        #expect(bench.dropFirst().map(\.target) == [SetTarget(weightKg: 80, reps: 11), SetTarget(weightKg: 80, reps: 10)])
+        #expect(bench.dropFirst().allSatisfy { $0.weightKg == nil && $0.reps == nil })  // ghost numbers until typed or ticked
+        #expect(s.workout.exercises[1].sets.map(\.reps) == [12] && s.workout.exercises[1].sets[0].target == nil)   // no range
+        #expect(s.target(exercise: 0)?.change == .addReps)
+        #expect(s.target(exercise: 1) == nil)
     }
 
-    @Test func theWeightGoesUpOnceEverySetReachedTheTop() throws {
+    @Test func tickingAnUntouchedSetAcceptsItsTarget() throws {
         let f = try lib()
-        try f.perform([.putRoutine(rangedRoutine())], author: .me)
-        try log(f, at: 1000, bench: [done(80, 12), done(80, 12)])
+        try log(f, at: ago(3), bench: [done(80, 12), done(80, 12)])
         let s = try WorkoutSession.start(routine: rangedRoutine(), forge: f, store: nil, now: t0, weightStepKg: 2.5)
-        #expect(s.workout.exercises[0].sets.dropFirst().map(\.weightKg) == [82.5, 82.5])
-        #expect(s.workout.exercises[0].sets.dropFirst().map(\.reps) == [8, 8])
+        s.toggleComplete(exercise: 0, set: 1, now: t0)
+        #expect(s.workout.exercises[0].sets[1].weightKg == 82.5 && s.workout.exercises[0].sets[1].reps == 8)
+        #expect(Overload.tally(s.workout.exercises).total == 1)
     }
 
-    @Test func anOffDayNeverFeedsTheSuggestion() throws {
+    @Test func rampSetsFollowTheTargetWeight() throws {
+        let f = try lib()
+        try log(f, at: ago(3), bench: [done(80, 12), done(80, 12)])
+        var routine = rangedRoutine()
+        routine.exercises[0].sets[0] = SetEntry(type: .warmup, reps: 8, rampPercent: 0.5)
+        let s = try WorkoutSession.start(routine: routine, forge: f, store: nil, now: t0, weightStepKg: 2.5)
+        #expect(s.workout.exercises[0].sets[0].weightKg == 42.5)                   // half of 82.5, to the nearest 2.5
+    }
+
+    @Test func anOffDayNeverFeedsTheTargetAndSetsTargetsAside() throws {
         let f = try lib()
         try f.perform([.putRoutine(rangedRoutine())], author: .me)
-        try log(f, at: 1000, bench: [done(80, 10), done(80, 9)])
-        try log(f, at: 2000, bench: [done(65, 12), done(65, 12)], offDay: true)
+        try log(f, at: ago(5), bench: [done(80, 10), done(80, 9)])
+        try log(f, at: ago(2), bench: [done(65, 12), done(65, 12)], offDay: true)
         let s = try WorkoutSession.start(routine: rangedRoutine(), forge: f, store: nil, now: t0, weightStepKg: 2.5)
-        #expect(s.workout.exercises[0].sets.dropFirst().map(\.weightKg) == [80, 80])
-        #expect(s.previous["bench"]?.map(\.weightKg) == [80, 80])
+        #expect(s.workout.exercises[0].sets[1].target?.weightKg == 80)
+        s.setOffDay(true)
+        #expect(s.workout.exercises[0].sets.dropFirst().allSatisfy { $0.target == nil })
+        #expect(s.workout.exercises[0].sets.dropFirst().map(\.weightKg) == [65, 65])
+        s.setOffDay(false)
+        #expect(s.workout.exercises[0].sets[1].target?.reps == 11 && s.workout.exercises[0].sets[1].weightKg == nil)
+    }
+
+    @Test func aSwappedExerciseUsesItsOwnHistory() throws {
+        let f = try lib()
+        try log(f, at: ago(3), bench: [done(80, 10), done(80, 10)], fly: [done(20, 15), done(20, 15)])   // 2.5 is over 10% of 20: reps go to 15 first
+        let s = try WorkoutSession.start(routine: rangedRoutine(), forge: f, store: nil, now: t0, weightStepKg: 2.5)
+        s.chooseAlternative(exercise: 0, "fly")
+        let sets = s.workout.exercises[0].sets.dropFirst()
+        #expect(sets.map(\.target) == [SetTarget(weightKg: 22.5, reps: 8), SetTarget(weightKg: 22.5, reps: 8)])
+        #expect(s.target(exercise: 0)?.change == .stepUp)
+    }
+
+    @Test func targetsCanBeTurnedOffEverywhereOrPerExercise() throws {
+        let f = try lib()
+        try log(f, at: ago(3), bench: [done(80, 10), done(80, 9)])
+        let off = try WorkoutSession.start(routine: rangedRoutine(), forge: f, store: nil, now: t0, weightStepKg: 2.5, targetsOn: false)
+        #expect(off.workout.exercises[0].sets.map(\.reps) == [10, 9, 9] && off.workout.exercises[0].sets.allSatisfy { $0.target == nil })
+        var noRange = rangedRoutine()
+        noRange.exercises[0].repsMin = nil; noRange.exercises[0].repsMax = nil
+        let perExercise = try WorkoutSession.start(routine: noRange, forge: f, store: nil, now: t0, weightStepKg: 2.5)
+        #expect(perExercise.workout.exercises[0].sets.allSatisfy { $0.target == nil })
     }
 
     @Test func aRangedExerciseWithNoHistoryKeepsItsPlan() throws {

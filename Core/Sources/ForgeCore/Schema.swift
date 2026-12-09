@@ -238,6 +238,17 @@ enum Schema {
             ALTER TABLE workout_sets ADD COLUMN ramp_percent REAL;
             """)
         }
+        m.registerMigration("v16") { db in
+            // Progressive overload: a set's suggested weight and reps, and a block's own weight step. Nothing stored changes.
+            try db.execute(sql: """
+            ALTER TABLE routine_sets ADD COLUMN target_kg REAL;
+            ALTER TABLE routine_sets ADD COLUMN target_reps INTEGER;
+            ALTER TABLE workout_sets ADD COLUMN target_kg REAL;
+            ALTER TABLE workout_sets ADD COLUMN target_reps INTEGER;
+            ALTER TABLE routine_exercises ADD COLUMN step_kg REAL;
+            ALTER TABLE workout_exercises ADD COLUMN step_kg REAL;
+            """)
+        }
         return m
     }
 }

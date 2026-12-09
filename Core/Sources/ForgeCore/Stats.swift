@@ -63,6 +63,25 @@ extension Forge {
         try exerciseHistory(exerciseID: exerciseID, limit: .max).first { $0.startedAt < before && !$0.offDay }?.sets
     }
 
+    /// The weight step most often taken between sessions, per equipment ("barbell", "dumbbell"…), learned from every
+    /// exercise's top working weight per session. Equipment with too few steps up to go on is left out.
+    public func learnedSteps() throws -> [String: Double] {
+        let rows = try db.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT COALESCE(e.equipment, 'none') AS equipment, we.exercise_id, MAX(s.weight_kg) AS top FROM workout_sets s
+                JOIN workout_exercises we ON we.workout_id = s.workout_id AND we.position = s.exercise_position
+                JOIN workouts w ON w.id = s.workout_id
+                JOIN exercises e ON e.id = we.exercise_id
+                WHERE s.completed = 1 AND s.type != 'warmup' AND s.weight_kg > 0 AND w.off_day = 0
+                GROUP BY w.id, we.exercise_id
+                ORDER BY w.started_at
+                """)
+        }
+        var byEquipment: [String: [String: [Double]]] = [:]
+        for r in rows { byEquipment[r["equipment"], default: [:]][r["exercise_id"], default: []].append(r["top"]) }
+        return byEquipment.compactMapValues { Overload.learnedStep(Array($0.values)) }
+    }
+
     /// Records over completed, non-warmup sets with a weight and reps. Always recomputed from history.
     public func personalRecords(exerciseID: String) throws -> PersonalRecords {
         var pr = PersonalRecords()

@@ -20,3 +20,12 @@ struct RestOptionsTests {
         #expect(RepRangeOptions.label(for: 15...25) == "15–25 reps")
     }
 }
+
+@Suite struct StepOptionsTests {
+    @Test func stepsAreOfferedInTheUnitAndKeepACustomOne() {
+        #expect(StepOptions.choices(unit: .kg, including: nil) == [nil, 1, 1.25, 2.5, 5])
+        #expect(StepOptions.choices(unit: .kg, including: 2).last == 2)
+        #expect(StepOptions.choices(unit: .lb, including: Units.kg(fromPounds: 5)).count == 4)
+        #expect(StepOptions.label(for: nil, unit: .lb) == "From your history")
+    }
+}

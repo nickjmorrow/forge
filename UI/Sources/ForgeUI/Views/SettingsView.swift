@@ -28,6 +28,7 @@ public struct SettingsView: View {
                 }.listRowBackground(ThemeColor.card.view)
                 Section("Training") {
                     StepperRow("Default rest", value: $model.defaultRestSeconds, in: 15...600, step: 15) { Units.clock(seconds: $0) }
+                    ToggleRow("Suggested targets", subtitle: "Numbers to aim for, from your past sessions", isOn: $model.targetsOn)
                     NavigationLink("Bodyweight") { BodyweightView() }
                     NavigationLink("Changes and undo") { ChangesView() }
                 }.listRowBackground(ThemeColor.card.view)

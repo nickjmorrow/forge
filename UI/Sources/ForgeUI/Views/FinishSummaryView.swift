@@ -46,6 +46,11 @@ struct FinishSummaryView: View {
                             StatTile("\(summary.setCount)", label: summary.setCount == 1 ? "Set" : "Sets")
                             StatTile(Format.volume(kg: summary.volumeKg, unit: model.unit), label: "Volume")
                         }
+                        // Only ever a count of what went well; nothing is said when no target was met.
+                        if summary.targets.hit > 0 {
+                            Label("\(summary.targets.hit) of \(summary.targets.total) targets hit", systemImage: "checkmark.seal.fill")
+                                .textRole(.callout).foregroundStyle(ThemeColor.done)
+                        }
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 12, leading: 4, bottom: Space.m, trailing: 4))

@@ -19,15 +19,28 @@ public struct SetEntry: Codable, Sendable, Equatable {
     /// A ramp-up set: this share (0.5 for 50%) of the exercise's first working weight, worked out when the workout starts
     /// and again when that weight changes. Always a warm-up, so it never counts toward volume, records or weekly sets.
     public var rampPercent: Double?
+    /// The suggested numbers for this set when the workout started (progressive overload), kept so History can show them
+    /// beside what was done. Nil when the set had no suggestion.
+    public var target: SetTarget?
 
     public init(type: SetType = .normal, weightKg: Double? = nil, reps: Int? = nil, durationSeconds: Int? = nil,
-                distanceMeters: Double? = nil, rpe: Double? = nil, completed: Bool = false, rampPercent: Double? = nil) {
+                distanceMeters: Double? = nil, rpe: Double? = nil, completed: Bool = false, rampPercent: Double? = nil,
+                target: SetTarget? = nil) {
         self.type = type; self.weightKg = weightKg; self.reps = reps; self.durationSeconds = durationSeconds
         self.distanceMeters = distanceMeters; self.rpe = rpe; self.completed = completed; self.rampPercent = rampPercent
+        self.target = target
     }
 
     /// A ramp-up set as a warm-up.
     public var isRamp: Bool { rampPercent != nil }
+}
+
+/// A suggested weight and reps for one set: nil weight for an exercise done with bodyweight alone.
+public struct SetTarget: Codable, Sendable, Equatable {
+    public var weightKg: Double?
+    public var reps: Int
+
+    public init(weightKg: Double? = nil, reps: Int) { self.weightKg = weightKg; self.reps = reps }
 }
 
 /// One exercise inside a routine or a workout, with its sets.
@@ -48,14 +61,19 @@ public struct ExerciseBlock: Codable, Sendable, Equatable {
     public var sets: [SetEntry]
     /// Where the exercise sits: in "Before you work out", in "After you work out", or (nil) with the lifting between them.
     public var phase: BlockPhase?
+    /// How much a suggestion adds when the weight goes up, in kg. Nil uses the step learned from history for the exercise's
+    /// equipment, else the app's setting.
+    public var stepKg: Double?
 
     public init(exerciseID: String, notes: String? = nil, restSeconds: Int = 0, supersetID: Int? = nil,
-                repsMin: Int? = nil, repsMax: Int? = nil, alternatives: [String]? = nil, sets: [SetEntry] = [], phase: BlockPhase? = nil) {
+                repsMin: Int? = nil, repsMax: Int? = nil, alternatives: [String]? = nil, sets: [SetEntry] = [], phase: BlockPhase? = nil,
+                stepKg: Double? = nil) {
         self.exerciseID = exerciseID; self.notes = notes; self.restSeconds = restSeconds
         self.supersetID = supersetID; self.repsMin = repsMin; self.repsMax = repsMax
         self.alternatives = (alternatives?.isEmpty ?? true) ? nil : alternatives
         self.sets = sets
         self.phase = phase
+        self.stepKg = stepKg
     }
 
     public var repRange: ClosedRange<Int>? {

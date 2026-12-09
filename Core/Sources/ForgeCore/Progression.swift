@@ -55,10 +55,11 @@ public enum Progression {
         return result
     }
 
-    /// `sets` with each ramp-up set not yet done weighed at its share of the first working set's weight, rounded to the
-    /// nearest `stepKg` (never to nothing). Unchanged when there is no working weight to go on.
+    /// `sets` with each ramp-up set not yet done weighed at its share of the first working set's weight (or its target's),
+    /// rounded to the nearest `stepKg` (never to nothing). Unchanged when there is no working weight to go on.
     public static func ramped(_ sets: [SetEntry], stepKg: Double) -> [SetEntry] {
-        guard let working = sets.first(where: { !$0.isRamp && $0.type != .warmup })?.weightKg, working > 0 else { return sets }
+        let first = sets.first { !$0.isRamp && $0.type != .warmup }
+        guard let working = first?.weightKg ?? first?.target?.weightKg, working > 0 else { return sets }
         var result = sets
         for i in result.indices where !result[i].completed {
             guard let share = result[i].rampPercent else { continue }

@@ -298,6 +298,11 @@ struct WorkoutDetailView: View {
                         HStack {
                             Text(set.type == .normal ? "\(j + 1)" : String(set.type.rawValue.first!).uppercased()).foregroundStyle(ThemeColor.dim).frame(width: 28, alignment: .leading)
                             Text(SetFormat.describe(set, tracking: tracking, unit: model.unit))
+                            if let target = set.target {
+                                let goal = SetFormat.describe(SetEntry(weightKg: target.weightKg, reps: target.reps), tracking: tracking, unit: model.unit)
+                                Text(Overload.hit(target, set) ? "target met" : "target \(goal)").textRole(.caption)
+                                    .foregroundStyle(Overload.hit(target, set) ? ThemeColor.done : ThemeColor.dim)
+                            }
                             if let rpe = set.rpe { Spacer(); Text("RPE \(Units.trimmed(rpe))").textRole(.caption).foregroundStyle(ThemeColor.dim) }
                         }
                     }

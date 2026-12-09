@@ -27,16 +27,9 @@ import Testing
         #expect(rows.first?.block.exerciseID == "a" && rows.first?.index == 0)
     }
 
-    @Test func theAimLineSaysTodaysGoalInNumbers() {
-        let block = ExerciseBlock(exerciseID: "press", repsMin: 8, repsMax: 12)
-        func done(_ w: Double, _ r: Int) -> SetEntry { SetEntry(weightKg: w, reps: r, completed: true) }
-        #expect(Aim.text(block: block, previous: [done(60, 10), done(60, 9), done(60, 8)], tracking: .weightReps, stepKg: 2.5, unit: .kg)
-            == "8–12 reps · goal 60 kg × 11, 10, 9")
-        #expect(Aim.text(block: block, previous: [done(60, 12), done(60, 12)], tracking: .weightReps, stepKg: 2.5, unit: .kg)
-            == "8–12 reps · up 2.5 kg: 62.5 kg × 8, 8")
-        #expect(Aim.text(block: block, previous: [done(60, 9), done(50, 10)], tracking: .weightReps, stepKg: 2.5, unit: .kg)
-            == "8–12 reps · goal 60 kg × 10 · 50 kg × 11")
-        #expect(Aim.text(block: block, previous: [], tracking: .weightReps, stepKg: 2.5, unit: .kg) == "8–12 reps")
-        #expect(Aim.text(block: block, previous: [done(60, 9)], tracking: .duration, stepKg: 2.5, unit: .kg) == nil)
+    @Test func theAimLineSaysTheRangeAndTodaysKindOfTarget() {
+        #expect(Aim.text(range: 8...12, change: .stepUp) == "8–12 reps · step up today")
+        #expect(Aim.text(range: 8...12, change: .addReps) == "8–12 reps · one more rep")
+        #expect(Aim.text(range: nil, change: .same) == nil)
     }
 }

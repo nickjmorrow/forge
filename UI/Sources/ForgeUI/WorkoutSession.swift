@@ -16,6 +16,13 @@ public struct FinishSummary: Equatable {
     /// The routine as it is now that this workout's numbers were written into it; nil when nothing differed from the plan.
     /// Finishing only ever changes the numbers of sets that were done (and adds extra sets); it never removes an exercise or a set.
     public var routineUpdate: Routine?
+    /// Exercises that had targets and were done, and how many met all of theirs.
+    public var targets: (hit: Int, total: Int) = (0, 0)
+
+    public static func == (a: FinishSummary, b: FinishSummary) -> Bool {
+        a.workoutID == b.workoutID && a.durationSeconds == b.durationSeconds && a.volumeKg == b.volumeKg && a.setCount == b.setCount
+            && a.newRecords == b.newRecords && a.routineUpdate == b.routineUpdate && a.targets == b.targets
+    }
 }
 
 /// A personal best set in the workout just finished: the set that set it, and which best it beat.
@@ -69,6 +76,10 @@ public final class WorkoutSession {
     @ObservationIgnored private let restAlerts: RestAlerting?
     /// The smallest weight change worth suggesting (5 lb or 2.5 kg): what a suggestion adds and what an off day rounds to.
     @ObservationIgnored private let weightStepKg: Double
+    @ObservationIgnored private var targetCache: [String: Overload.Target?] = [:]
+    @ObservationIgnored private var learnedSteps: [String: Double]?
+    /// Whether the workout had targets when an off day set them aside, so turning it off brings them back.
+    @ObservationIgnored private var offDayHadTargets = true
 
     public nonisolated static let defaultWeightStepKg = Units.kg(fromPounds: 5)
 
@@ -87,8 +98,8 @@ public final class WorkoutSession {
 
     public static func start(routine: Routine?, forge: Forge, store: DraftStore?, now: Date = Date(), defaultRestSeconds: Int = 90,
                              restAlerts: RestAlerting? = nil, weightStepKg: Double = WorkoutSession.defaultWeightStepKg,
-                             kind: RoutineKind? = nil, place: CardioPlace? = nil) throws -> WorkoutSession {
-        let blocks = routine.map { planned($0, forge: forge, before: Self.millis(now), weightStepKg: weightStepKg) } ?? []
+                             kind: RoutineKind? = nil, place: CardioPlace? = nil, targetsOn: Bool = true) throws -> WorkoutSession {
+        let blocks = routine.map { planned($0, forge: forge, before: Self.millis(now), weightStepKg: weightStepKg, targetsOn: targetsOn) } ?? []
         let workout = Workout(title: routine?.title ?? defaultTitle(at: now), startedAt: Self.millis(now), routineID: routine?.id, exercises: blocks,
                               kind: kind, place: kind == .cardio ? place : nil)
         let session = WorkoutSession(forge: forge, workout: workout, store: store, defaultRestSeconds: defaultRestSeconds, restAlerts: restAlerts,
@@ -110,20 +121,56 @@ public final class WorkoutSession {
         }
     }
 
-    /// The routine's sets as a normal day starts them: nothing ticked, and exercises that progress in a rep range moved on
-    /// from what was done last time (one more rep, or more weight once every set reached the top of the range).
-    static func planned(_ routine: Routine, forge: Forge, before: Int64, weightStepKg: Double) -> [ExerciseBlock] {
+    /// The routine's sets as a normal day starts them: nothing ticked, and each exercise with a rep range given targets from
+    /// its recent sessions (see `Overload`), shown as ghost numbers until a set is typed or ticked. `targetsOn` false (the
+    /// setting) leaves the routine's numbers as they are.
+    static func planned(_ routine: Routine, forge: Forge, before: Int64, weightStepKg: Double, targetsOn: Bool = true) -> [ExerciseBlock] {
+        let learned = targetsOn ? ((try? forge.learnedSteps()) ?? [:]) : [:]
         var blocks = routine.exercises
         for i in blocks.indices {
             for j in blocks[i].sets.indices { blocks[i].sets[j].completed = false }
             defer { blocks[i].sets = Progression.ramped(blocks[i].sets, stepKg: weightStepKg) }
-            guard let range = blocks[i].repRange,
-                  Progression.applies(to: (try? forge.exercise(id: blocks[i].exerciseID))?.tracking ?? .weightReps),
-                  let last = try? forge.lastPerformance(exerciseID: blocks[i].exerciseID, before: before),
-                  let suggestion = Progression.next(after: last, range: range, stepKg: weightStepKg) else { continue }
-            blocks[i].sets = Progression.apply(suggestion, to: blocks[i].sets)
+            guard targetsOn, let target = target(for: blocks[i], forge: forge, before: before, learned: learned, fallbackStepKg: weightStepKg)
+            else { continue }
+            blocks[i].sets = applying(target, to: blocks[i].sets)
         }
         return blocks
+    }
+
+    /// The target for a block from its exercise's sessions before `before`, stepping by the block's own step, the one
+    /// learned for its equipment, or the app's.
+    static func target(for block: ExerciseBlock, forge: Forge, before: Int64, learned: [String: Double], fallbackStepKg: Double) -> Overload.Target? {
+        guard block.phase == nil, let exercise = try? forge.exercise(id: block.exerciseID),
+              let history = try? forge.exerciseHistory(exerciseID: block.exerciseID, limit: 40) else { return nil }
+        let step = Overload.step(block: block.stepKg, learned: learned[exercise.equipment ?? "none"], fallback: fallbackStepKg)
+        return Overload.target(history: history, range: block.repRange, tracking: exercise.tracking, stepKg: step, now: before)
+    }
+
+    /// The working sets carry the target and are emptied, so the target shows as ghost numbers; a plan with more sets than
+    /// last time repeats the last target.
+    static func applying(_ target: Overload.Target, to sets: [SetEntry]) -> [SetEntry] {
+        var result = sets
+        var k = 0
+        for i in result.indices where result[i].type != .warmup && !result[i].isRamp {
+            result[i].target = target.sets[min(k, target.sets.count - 1)]
+            result[i].weightKg = nil
+            result[i].reps = nil
+            k += 1
+        }
+        return result
+    }
+
+    /// Today's target for an exercise and why, worked out again from history (the sets keep only the numbers). Nil when its
+    /// sets carry no target.
+    public func target(exercise index: Int) -> Overload.Target? {
+        guard workout.exercises.indices.contains(index), workout.exercises[index].sets.contains(where: { $0.target != nil }) else { return nil }
+        let block = workout.exercises[index]
+        let key = "\(block.exerciseID)|\(block.repsMin ?? 0)|\(block.stepKg ?? 0)"
+        if let cached = targetCache[key] { return cached }
+        if learnedSteps == nil { learnedSteps = (try? forge.learnedSteps()) ?? [:] }
+        let target = Self.target(for: block, forge: forge, before: workout.startedAt, learned: learnedSteps ?? [:], fallbackStepKg: weightStepKg)
+        targetCache[key] = target
+        return target
     }
 
     /// "Morning Workout", "Afternoon Workout", "Evening Workout" or "Night Workout" for an empty start.
@@ -251,9 +298,15 @@ public final class WorkoutSession {
         persist()
     }
 
-    /// An untouched set takes the numbers from the same set last time (or the last set done then).
+    /// An untouched set takes its target's numbers (ticking accepts the target), else the numbers from the same set last
+    /// time (or the last set done then).
     private func fillFromPrevious(exercise: Int, set: Int) {
         let current = workout.exercises[exercise].sets[set]
+        if let target = current.target {
+            if current.weightKg == nil { workout.exercises[exercise].sets[set].weightKg = target.weightKg }
+            if current.reps == nil { workout.exercises[exercise].sets[set].reps = target.reps }
+            return
+        }
         guard current.weightKg == nil, current.reps == nil, current.durationSeconds == nil, current.distanceMeters == nil,
               let before = previous[workout.exercises[exercise].exerciseID], !before.isEmpty else { return }
         let source = set < before.count ? before[set] : before[before.count - 1]
@@ -298,9 +351,14 @@ public final class WorkoutSession {
             workout.exercises[index].sets[j].durationSeconds = source?.durationSeconds
             workout.exercises[index].sets[j].distanceMeters = source?.distanceMeters
         }
-        if let range = workout.exercises[index].repRange, Progression.applies(to: (try? forge.exercise(id: id))?.tracking ?? .weightReps),
-           let suggestion = Progression.next(after: last, range: range, stepKg: weightStepKg) {
-            workout.exercises[index].sets = Progression.apply(suggestion, to: workout.exercises[index].sets)
+        let hadTargets = workout.exercises[index].sets.contains { $0.target != nil }
+        for j in workout.exercises[index].sets.indices { workout.exercises[index].sets[j].target = nil }
+        if hadTargets {
+            if learnedSteps == nil { learnedSteps = (try? forge.learnedSteps()) ?? [:] }
+            if let target = Self.target(for: workout.exercises[index], forge: forge, before: workout.startedAt, learned: learnedSteps ?? [:],
+                                        fallbackStepKg: weightStepKg) {
+                workout.exercises[index].sets = Self.applying(target, to: workout.exercises[index].sets)
+            }
         }
         if workout.isOffDay {
             for j in workout.exercises[index].sets.indices {
@@ -330,13 +388,23 @@ public final class WorkoutSession {
     public func setOffDay(_ on: Bool) {
         guard on != workout.isOffDay else { return }
         workout.offDay = on ? true : nil
+        if on { offDayHadTargets = workout.exercises.contains { $0.sets.contains { $0.target != nil } } }
+        let hadTargets = offDayHadTargets
         let usual = on ? [] : ((try? workout.routineID.flatMap { try forge.routine(id: $0) }) ?? nil)
-            .map { Self.planned($0, forge: forge, before: workout.startedAt, weightStepKg: weightStepKg) } ?? []
+            .map { Self.planned($0, forge: forge, before: workout.startedAt, weightStepKg: weightStepKg, targetsOn: hadTargets) } ?? []
         for i in workout.exercises.indices {
             let plan = usual.first { $0.exerciseID == workout.exercises[i].exerciseID }?.sets ?? []
             for j in workout.exercises[i].sets.indices where !workout.exercises[i].sets[j].completed {
                 if on {
-                    workout.exercises[i].sets[j].weightKg = workout.exercises[i].sets[j].weightKg.map { lighter($0, exercise: i) }
+                    // An off day sets targets aside: the ghost numbers become lighter real ones.
+                    let set = workout.exercises[i].sets[j]
+                    workout.exercises[i].sets[j].weightKg = (set.weightKg ?? set.target?.weightKg).map { lighter($0, exercise: i) }
+                    if set.reps == nil { workout.exercises[i].sets[j].reps = set.target?.reps }
+                    workout.exercises[i].sets[j].target = nil
+                } else if j < plan.count, plan[j].target != nil {
+                    workout.exercises[i].sets[j].weightKg = nil
+                    workout.exercises[i].sets[j].reps = nil
+                    workout.exercises[i].sets[j].target = plan[j].target
                 } else if j < plan.count, let usual = plan[j].weightKg {      // a set the routine has no weight for keeps what was typed
                     workout.exercises[i].sets[j].weightKg = usual
                 }
@@ -395,6 +463,7 @@ public final class WorkoutSession {
     /// Saves the workout, keeping only completed sets and exercises that have one.
     public func finish(now: Date = Date()) throws -> FinishSummary {
         var saved = workout
+        let targets = Overload.tally(workout.exercises)
         let routineUpdate = workout.isOffDay ? nil : try routineWithUsedValues(now: now)   // an off day never becomes the plan
         for i in saved.exercises.indices { saved.exercises[i].sets.removeAll { !$0.completed } }
         saved.exercises.removeAll { $0.sets.isEmpty }
@@ -426,7 +495,7 @@ public final class WorkoutSession {
         let sets = saved.exercises.flatMap(\.sets)
         let volume = sets.filter { $0.type != .warmup }.reduce(0.0) { $0 + ($1.weightKg ?? 0) * Double($1.reps ?? 0) }
         return FinishSummary(workoutID: saved.id, durationSeconds: Int((saved.endedAt! - saved.startedAt) / 1000), volumeKg: volume,
-                             setCount: sets.count, newRecords: records, routineUpdate: routineUpdate)
+                             setCount: sets.count, newRecords: records, routineUpdate: routineUpdate, targets: targets)
     }
 
     public func discard() {
@@ -448,6 +517,7 @@ public final class WorkoutSession {
             for (j, set) in done.sets.enumerated() where set.completed {
                 var planned = set
                 planned.completed = false
+                planned.target = nil                                        // targets are worked out fresh each time
                 if j < routine.exercises[i].sets.count {
                     let old = routine.exercises[i].sets[j]
                     if old.weightKg != set.weightKg || old.reps != set.reps || old.durationSeconds != set.durationSeconds

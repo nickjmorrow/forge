@@ -129,11 +129,12 @@ public struct ActiveWorkoutView: View {
     @ViewBuilder private func card(_ row: BlockRowItem) -> some View {
         let block = row.block
         let exercise = model.exercise(for: block.exerciseID)
+        let target = session.blockIndex(row.id).flatMap { session.target(exercise: $0) }
         ExerciseCard(session: session, blockID: row.id, block: block,
                      setIDs: row.setIDs, previous: session.previous[block.exerciseID] ?? [],
                      alternatives: (block.alternatives ?? []).compactMap { id in model.exercise(for: id).map { Alternative(id: id, name: $0.name) } },
-                     aim: session.workout.isOffDay ? nil : Aim.text(block: block, previous: session.previous[block.exerciseID] ?? [],
-                                                                    tracking: exercise?.tracking ?? .weightReps, stepKg: model.weightStepKg, unit: model.unit),
+                     aim: target.flatMap { Aim.text(range: block.repRange, change: $0.change) }, reason: target?.reason,
+                     stepsUp: target?.change == .stepUp,
                      stopwatch: session.stopwatch?.blockID == row.id ? session.stopwatch : nil,
                      name: model.name(for: block.exerciseID),
                      caption: [exercise?.primaryMuscle.map(Muscles.title), exercise?.equipment.map(Muscles.title)].compactMap { $0 }.joined(separator: " · "),
@@ -201,27 +202,17 @@ struct Alternative: Equatable, Identifiable {
     let name: String
 }
 
-/// The line under an exercise's name that says what its rep range asks for today, with today's goal in numbers.
+/// The line under an exercise's name: its rep range and today's kind of target. The numbers are in the set rows.
 enum Aim {
-    static func text(block: ExerciseBlock, previous: [SetEntry], tracking: TrackingType, stepKg: Double, unit: WeightUnit) -> String? {
-        guard let range = block.repRange, Progression.applies(to: tracking) else { return nil }
-        let reps = "\(range.lowerBound)–\(range.upperBound) reps"
-        guard let next = Progression.next(after: previous, range: range, stepKg: stepKg) else { return reps }
-        let step = next.step == .addWeight ? "up \(Units.format(kg: stepKg, unit: unit)) \(unit.rawValue): " : "goal "
-        return "\(reps) · \(step)\(goal(next.sets, unit: unit))"
-    }
-
-    /// "60 kg × 9, 9, 8", one weight with the reps of each set; sets at another weight follow after " · ".
-    static func goal(_ sets: [SetEntry], unit: WeightUnit) -> String {
-        var groups: [(weightKg: Double, reps: [Int])] = []
-        for set in sets {
-            guard let weightKg = set.weightKg, let reps = set.reps else { continue }
-            if groups.last?.weightKg == weightKg { groups[groups.count - 1].reps.append(reps) } else { groups.append((weightKg, [reps])) }
+    static func text(range: ClosedRange<Int>?, change: Overload.Change) -> String? {
+        guard let range else { return nil }
+        let today = switch change {
+        case .stepUp: "step up today"
+        case .addReps: "one more rep"
+        case .same: "same as last time"
+        case .easeBack: "a little lighter"
         }
-        return groups.map { group in
-            let reps = group.reps.map(String.init).joined(separator: ", ")
-            return group.weightKg > 0 ? "\(Units.format(kg: group.weightKg, unit: unit)) \(unit.rawValue) × \(reps)" : "\(reps) reps"
-        }.joined(separator: " · ")
+        return "\(range.lowerBound)–\(range.upperBound) reps · \(today)"
     }
 }
 
@@ -273,6 +264,9 @@ private struct ExerciseCard: View, Equatable {
     let alternatives: [Alternative]
     /// What the exercise's rep range asks for today; nil when it has none.
     let aim: String?
+    /// Why today's target is what it is, one line; shown when the aim is tapped.
+    let reason: String?
+    let stepsUp: Bool
     /// This exercise's stopwatch, running or paused; nil when it has none going.
     let stopwatch: ExerciseStopwatch?
     let name: String
@@ -284,11 +278,12 @@ private struct ExerciseCard: View, Equatable {
     /// Switches the screen to the one-line-per-exercise list for dragging; nil when there is nothing to reorder.
     let onReorder: (() -> Void)?
     @State private var customRest = false
+    @State private var showsReason = false
 
     /// Everything the card shows; the session and the closure are how it acts, not what it displays.
     static func == (a: ExerciseCard, b: ExerciseCard) -> Bool {
         a.blockID == b.blockID && (a.onReorder == nil) == (b.onReorder == nil) && a.block == b.block && a.setIDs == b.setIDs && a.previous == b.previous
-            && a.alternatives == b.alternatives && a.aim == b.aim && a.stopwatch == b.stopwatch && a.name == b.name && a.caption == b.caption && a.tracking == b.tracking && a.unit == b.unit && a.defaultRest == b.defaultRest
+            && a.alternatives == b.alternatives && a.aim == b.aim && a.reason == b.reason && a.stepsUp == b.stepsUp && a.stopwatch == b.stopwatch && a.name == b.name && a.caption == b.caption && a.tracking == b.tracking && a.unit == b.unit && a.defaultRest == b.defaultRest
     }
 
     var body: some View {
@@ -298,10 +293,20 @@ private struct ExerciseCard: View, Equatable {
                     Text(name).textRole(.headline)
                     if !caption.isEmpty { Text(caption).textRole(.caption).foregroundStyle(ThemeColor.dim) }
                     if let aim {
-                        Label(aim, systemImage: "arrow.up.right").textRole(.columnHeader).foregroundStyle(ThemeColor.accent)
-                            .padding(.horizontal, Space.s).padding(.vertical, Space.xxs)
-                            .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ThemeColor.accent.soft(.callout)))
-                            .padding(.top, Space.xxs)
+                        Button { showsReason.toggle() } label: {
+                            Label(aim, systemImage: stepsUp ? "arrow.up" : "arrow.up.right").textRole(.columnHeader).foregroundStyle(ThemeColor.accent)
+                                .padding(.horizontal, Space.s).padding(.vertical, Space.xxs)
+                                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ThemeColor.accent.soft(.callout)))
+                                .frame(minHeight: Target.minimum)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel("Target: \(aim)")
+                        .accessibilityHint(showsReason ? "Hides why" : "Shows why")
+                        if showsReason, let reason {
+                            Text(reason).textRole(.footnote).foregroundStyle(ThemeColor.dim).fixedSize(horizontal: false, vertical: true)
+                                .transition(.opacity)
+                        }
                     }
                 }
                 .longPressDims { onReorder?() }
@@ -418,6 +423,17 @@ private struct SetRow: View, Equatable {
     let tracking: TrackingType
     let unit: WeightUnit
 
+    /// The set's target as ghost numbers, else last time's.
+    private var ghost: SetEntry? {
+        entry.target.map { SetEntry(weightKg: $0.weightKg, reps: $0.reps) } ?? previous
+    }
+
+    /// The target asks for more weight than this set had last time.
+    private var stepsUp: Bool {
+        guard !entry.completed, let goal = entry.target?.weightKg, let before = previous?.weightKg else { return false }
+        return goal > before + 0.01
+    }
+
     static func == (a: SetRow, b: SetRow) -> Bool {
         a.blockID == b.blockID && a.setID == b.setID && a.entry == b.entry && a.previous == b.previous && a.label == b.label
             && a.tracking == b.tracking && a.unit == b.unit
@@ -445,14 +461,24 @@ private struct SetRow: View, Equatable {
             Group {
                 if let share = entry.rampPercent {
                     Chip("Ramp · \(Int((share * 100).rounded()))%")
+                } else if let target = entry.target, Overload.hit(target, entry) {
+                    // A quiet mark for a target met; a miss shows nothing different.
+                    Label("Target", systemImage: "checkmark.seal.fill").textRole(.footnote).foregroundStyle(ThemeColor.done)
+                        .accessibilityLabel("Target met")
                 } else {
-                    Text(previous.map { SetFormat.describe($0, tracking: tracking, unit: unit) } ?? "–")
-                        .textRole(.figureFootnote).foregroundStyle(ThemeColor.dim)
+                    HStack(spacing: Space.xxs) {
+                        Text(previous.map { SetFormat.describe($0, tracking: tracking, unit: unit) } ?? "–")
+                            .textRole(.figureFootnote).foregroundStyle(ThemeColor.dim)
+                        if stepsUp {
+                            Image(systemName: "arrow.up").textRole(.caption, weight: .bold).foregroundStyle(ThemeColor.accent)
+                                .accessibilityLabel("Step up in weight")
+                        }
+                    }
                 }
             }
             .frame(maxWidth: .infinity)
             ForEach(tracking.columns, id: \.self) { column in
-                ValueField(placeholder: previous.map { column.text(of: $0, unit: unit) } ?? "", initial: column.text(of: entry, unit: unit)) { text in
+                ValueField(placeholder: ghost.map { column.text(of: $0, unit: unit) } ?? "", initial: column.text(of: entry, unit: unit)) { text in
                     edit { s, b, j in s.update(exercise: b, set: j) { column.apply(text, to: &$0, unit: unit) } }
                 }
                 .frame(width: 64)

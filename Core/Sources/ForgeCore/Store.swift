@@ -147,16 +147,18 @@ enum Store {
             setsByPosition[position, default: []].append(SetEntry(
                 type: SetType(rawValue: r["type"]) ?? .normal, weightKg: r["weight_kg"], reps: r["reps"],
                 durationSeconds: r["duration_seconds"], distanceMeters: r["distance_meters"], rpe: r["rpe"], completed: r["completed"],
-                rampPercent: r["ramp_percent"]))
+                rampPercent: r["ramp_percent"], target: target(kg: r["target_kg"], reps: r["target_reps"])))
         }
         return exerciseRows.map { r in
             let position: Int = r["position"]
             return ExerciseBlock(exerciseID: r["exercise_id"], notes: r["notes"], restSeconds: r["rest_seconds"],
                                  supersetID: r["superset_id"], repsMin: r["reps_min"], repsMax: r["reps_max"],
                                  alternatives: decodeAlternatives(r["alternatives"]), sets: setsByPosition[position] ?? [],
-                                 phase: (r["phase"] as String?).flatMap(BlockPhase.init(rawValue:)))
+                                 phase: (r["phase"] as String?).flatMap(BlockPhase.init(rawValue:)), stepKg: r["step_kg"])
         }
     }
+
+    static func target(kg: Double?, reps: Int?) -> SetTarget? { reps.map { SetTarget(weightKg: kg, reps: $0) } }
 
     static func decodePrep(_ json: String?) -> RoutinePrep? {
         json.flatMap { try? JSONDecoder().decode(RoutinePrep.self, from: Data($0.utf8)) }
@@ -177,12 +179,12 @@ enum Store {
             let type: String = r[2]
             setsByPosition[r[1] as Int, default: []].append(SetEntry(
                 type: SetType(rawValue: type) ?? .normal, weightKg: r[3], reps: r[4], durationSeconds: r[5], distanceMeters: r[6], rpe: r[7], completed: r[8],
-                rampPercent: r[9]))
+                rampPercent: r[9], target: target(kg: r[10], reps: r[11])))
         }
         return exerciseRows.map { r in
             ExerciseBlock(exerciseID: r[2], notes: r[3], restSeconds: r[4], supersetID: r[5], repsMin: r[6], repsMax: r[7],
                           alternatives: decodeAlternatives(r[8]), sets: setsByPosition[r[1] as Int] ?? [],
-                          phase: (r[9] as String?).flatMap(BlockPhase.init(rawValue:)))
+                          phase: (r[9] as String?).flatMap(BlockPhase.init(rawValue:)), stepKg: r[10])
         }
     }
 
@@ -193,10 +195,10 @@ enum Store {
         for chunk in stride(from: 0, to: ids.count, by: 500).map({ Array(ids[$0..<min($0 + 500, ids.count)]) }) {
             let marks = chunk.map { _ in "?" }.joined(separator: ",")
             // Explicit column lists and index access: decoding by column name dominates when there are tens of thousands of sets.
-            for r in try Row.fetchAll(db, sql: "SELECT workout_id, position, exercise_id, notes, rest_seconds, superset_id, reps_min, reps_max, alternatives, phase FROM workout_exercises WHERE workout_id IN (\(marks)) ORDER BY workout_id, position", arguments: StatementArguments(chunk)) {
+            for r in try Row.fetchAll(db, sql: "SELECT workout_id, position, exercise_id, notes, rest_seconds, superset_id, reps_min, reps_max, alternatives, phase, step_kg FROM workout_exercises WHERE workout_id IN (\(marks)) ORDER BY workout_id, position", arguments: StatementArguments(chunk)) {
                 exercisesByWorkout[r[0], default: []].append(r)
             }
-            for r in try Row.fetchAll(db, sql: "SELECT workout_id, exercise_position, type, weight_kg, reps, duration_seconds, distance_meters, rpe, completed, ramp_percent FROM workout_sets WHERE workout_id IN (\(marks)) ORDER BY workout_id, exercise_position, position", arguments: StatementArguments(chunk)) {
+            for r in try Row.fetchAll(db, sql: "SELECT workout_id, exercise_position, type, weight_kg, reps, duration_seconds, distance_meters, rpe, completed, ramp_percent, target_kg, target_reps FROM workout_sets WHERE workout_id IN (\(marks)) ORDER BY workout_id, exercise_position, position", arguments: StatementArguments(chunk)) {
                 setsByWorkout[r[0], default: []].append(r)
             }
         }
@@ -210,14 +212,15 @@ enum Store {
 
     static func writeBlocks(_ blocks: [ExerciseBlock], table: String, setTable: String, keyColumn: String, key: String, _ db: Database) throws {
         for (i, b) in blocks.enumerated() {
-            try db.execute(sql: "INSERT INTO \(table) (\(keyColumn), position, exercise_id, notes, rest_seconds, superset_id, reps_min, reps_max, alternatives, phase) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            try db.execute(sql: "INSERT INTO \(table) (\(keyColumn), position, exercise_id, notes, rest_seconds, superset_id, reps_min, reps_max, alternatives, phase, step_kg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                            arguments: [key, i, b.exerciseID, b.notes, b.restSeconds, b.supersetID, b.repsMin, b.repsMax,
-                                       try b.alternatives.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }, b.phase?.rawValue])
+                                       try b.alternatives.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }, b.phase?.rawValue, b.stepKg])
             for (j, s) in b.sets.enumerated() {
                 try db.execute(sql: """
-                    INSERT INTO \(setTable) (\(keyColumn), exercise_position, position, type, weight_kg, reps, duration_seconds, distance_meters, rpe, completed, ramp_percent)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, arguments: [key, i, j, s.type.rawValue, s.weightKg, s.reps, s.durationSeconds, s.distanceMeters, s.rpe, s.completed, s.rampPercent])
+                    INSERT INTO \(setTable) (\(keyColumn), exercise_position, position, type, weight_kg, reps, duration_seconds, distance_meters, rpe, completed, ramp_percent, target_kg, target_reps)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, arguments: [key, i, j, s.type.rawValue, s.weightKg, s.reps, s.durationSeconds, s.distanceMeters, s.rpe, s.completed, s.rampPercent,
+                                     s.target?.weightKg, s.target?.reps])
             }
         }
     }

@@ -309,7 +309,7 @@ private struct ExerciseSummaryRow: View {
             HStack(spacing: Space.m) {
                 Text(model.name(for: block.exerciseID)).textRole(.headline).lineLimit(1)
                 Spacer(minLength: 8)
-                if let range = block.repRange, Progression.applies(to: tracking) {
+                if let range = block.repRange, Overload.applies(to: tracking) {
                     Label(RepRangeOptions.label(for: range), systemImage: "arrow.up.right")
                         .textRole(.figureCallout).foregroundStyle(ThemeColor.accent)
                 }
@@ -349,8 +349,8 @@ private struct ExerciseRow: View {
                 HStack(spacing: Space.m) {
                     Text(model.name(for: block.exerciseID)).textRole(.headline).lineLimit(1)
                     Spacer(minLength: 8)
-                    if Progression.applies(to: tracking) {
-                        MenuChip("No rep range", systemImage: "arrow.up.right", selection: $block.progression,
+                    if Overload.applies(to: tracking) {
+                        MenuChip("No targets", systemImage: "arrow.up.right", selection: $block.progression,
                                  options: RepRangeOptions.choices(including: block.progression).compactMap { $0 }, noneLabel: RepRangeOptions.label(for: nil)) { RepRangeOptions.label(for: $0) }
                             .help("Rep range to progress in: reps climb to the top, then the weight goes up")
                             .accessibilityValue(RepRangeOptions.label(for: block.repRange))

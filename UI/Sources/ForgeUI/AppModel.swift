@@ -30,6 +30,8 @@ public final class AppModel {
     public var unit: WeightUnit { didSet { defaults.set(unit.rawValue, forKey: "weightUnit") } }
     /// Rest between sets when an exercise has no rest time of its own.
     public var defaultRestSeconds: Int { didSet { defaults.set(defaultRestSeconds, forKey: "defaultRestSeconds") } }
+    /// Whether a workout suggests targets from past sessions (each exercise can also turn them off with "No targets").
+    public var targetsOn: Bool { didSet { defaults.set(!targetsOn, forKey: "targetsOff") } }
 
     // Whether a rest of more than 15 seconds buzzes when 10 seconds are left.
 
@@ -62,6 +64,7 @@ public final class AppModel {
         unit = WeightUnit(rawValue: defaults.string(forKey: "weightUnit") ?? "") ?? .lb
         let savedRest = defaults.integer(forKey: "defaultRestSeconds")
         defaultRestSeconds = savedRest > 0 ? savedRest : 90
+        targetsOn = !defaults.bool(forKey: "targetsOff")
         if let draftStore { session = WorkoutSession.restore(forge: forge, store: draftStore, defaultRestSeconds: defaultRestSeconds, restAlerts: restAlerts, weightStepKg: weightStepKg) }
         if self.syncTransport != nil { syncStatus = "Ready" }
         reload()
@@ -203,7 +206,7 @@ public final class AppModel {
         // Starting writes only the draft, not the database, so there is nothing to reload: the tap stays instant.
         do {
             session = try WorkoutSession.start(routine: routine, forge: forge, store: draftStore, defaultRestSeconds: defaultRestSeconds, restAlerts: restAlerts,
-                                               weightStepKg: weightStepKg, kind: routine.map(kind(of:)), place: place)
+                                               weightStepKg: weightStepKg, kind: routine.map(kind(of:)), place: place, targetsOn: targetsOn)
         } catch { lastError = (error as? ForgeError)?.message ?? "\(error)" }
     }
 

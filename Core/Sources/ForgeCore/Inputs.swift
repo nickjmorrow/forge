@@ -25,6 +25,9 @@ public struct BlockInput: Codable, Sendable {
     /// Rep range to progress in, e.g. 8 and 12 (give both or neither).
     public var repsMin: Int?
     public var repsMax: Int?
+    /// The weight step for suggestions, in kg (or `stepLb`); left out, it is learned from history.
+    public var stepKg: Double?
+    public var stepLb: Double?
     /// Other exercises that can fill this slot instead, by id or exact name.
     public var alternatives: [String]?
     public var sets: [SetInput]?
@@ -105,6 +108,7 @@ extension Forge {
 
     func blocks(from inputs: [BlockInput]?, setsCompleted: Bool) throws -> [ExerciseBlock] {
         try (inputs ?? []).map { b in
+            guard (b.stepKg ?? b.stepLb ?? 1) > 0 else { throw ForgeError.invalid("stepKg (or stepLb) is a weight above 0, such as 2.5") }
             guard (b.repsMin == nil) == (b.repsMax == nil), b.repsMin.map({ $0 >= 1 && $0 <= b.repsMax! }) ?? true else {
                 throw ForgeError.invalid("repsMin and repsMax go together, with 1 <= repsMin <= repsMax (e.g. 8 and 12)")
             }
@@ -123,7 +127,7 @@ extension Forge {
                              durationSeconds: s.durationSeconds, distanceMeters: s.distanceMeters, rpe: s.rpe, completed: s.completed ?? setsCompleted,
                              rampPercent: s.rampPercent)
                 },
-                phase: phase)
+                phase: phase, stepKg: b.stepKg ?? b.stepLb.map { $0 / WeightConversion.poundsPerKg })
         }
     }
 

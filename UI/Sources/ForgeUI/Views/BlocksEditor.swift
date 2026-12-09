@@ -68,8 +68,13 @@ struct BlocksEditor: View {
                 .sheet(isPresented: Binding(get: { customRestFor == i }, set: { if !$0 { customRestFor = nil } })) {
                     RestCustomSheet(initial: RestOptions.customStart(for: blocks[i].restSeconds, defaultSeconds: model.defaultRestSeconds)) { blocks[i].restSeconds = $0 }
                 }
-                if Progression.applies(to: trackingType) {
+                if Overload.applies(to: trackingType) {
                     PickerRow("Progress in", selection: $blocks[i].progression, options: RepRangeOptions.choices(including: blocks[i].progression)) { RepRangeOptions.label(for: $0) }
+                }
+                if Progression.applies(to: trackingType), blocks[i].repRange != nil {
+                    PickerRow("Weight step", selection: $blocks[i].stepKg, options: StepOptions.choices(unit: model.unit, including: blocks[i].stepKg)) {
+                        StepOptions.label(for: $0, unit: model.unit)
+                    }
                 }
             }
             if showsRest {
