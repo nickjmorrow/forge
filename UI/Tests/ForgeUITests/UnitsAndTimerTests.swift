@@ -84,6 +84,14 @@ import Testing
         #expect(Units.parseSeconds("1:xx") == nil)
     }
 
+    @Test func aRunTimeIsMinutesAloneOrAClock() {
+        #expect(Units.parseRunTime("25") == 1500)
+        #expect(Units.parseRunTime("25:30") == 1530)
+        #expect(Units.parseRunTime("1:05:00") == 3900)
+        #expect(Units.parseRunTime("0:1125") == nil)
+        #expect(Units.parseRunTime("") == nil)
+    }
+
     @Test func distancesUseKilometresOrMiles() {
         #expect(Units.distanceText(meters: 5000, unit: .kg) == "5")
         #expect(Units.distanceText(meters: 1609.344, unit: .lb) == "1")

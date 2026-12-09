@@ -46,10 +46,13 @@ extension Units {
         return parts.reduce(0) { $0 * 60 + $1! }
     }
 
-    /// A run's time from "30" (minutes), "25:30" (minutes and seconds) or "1:05:00"; nil when empty or malformed.
+    /// A run's time from "30" (minutes), "25:30" (minutes and seconds) or "1:05:00"; nil when empty or malformed (a part
+    /// after a colon must be under 60, so "0:1125" is not read as 18:45).
     public static func parseRunTime(_ text: String) -> Int? {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         if let minutes = Int(trimmed) { return minutes >= 0 ? minutes * 60 : nil }
+        let parts = trimmed.split(separator: ":", omittingEmptySubsequences: false).map { Int($0) }
+        guard parts.count >= 2, parts.dropFirst().allSatisfy({ ($0 ?? 60) < 60 && ($0 ?? -1) >= 0 }) else { return nil }
         return parseSeconds(trimmed)
     }
 

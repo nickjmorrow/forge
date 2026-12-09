@@ -38,6 +38,7 @@ struct CardioSessionView: View {
             if old == .distance { session.setDistance(meters: distanceText.isEmpty ? 0 : Units.parseMeters(distanceText, unit: model.unit) ?? session.track.distanceMeters) }
             if new == .time { timeText = Units.clock(seconds: session.movingSeconds()) }
             if new == .distance { distanceText = Units.distanceText(meters: session.track.distanceMeters > 0 ? session.track.distanceMeters : nil, unit: model.unit) }
+            if new != nil { selectAllInFocusedField() }
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -191,7 +192,10 @@ struct CardioSummaryView: View {
                 }
             }
             .onAppear { load(seconds: seconds, meters: set?.distanceMeters) }
-            .onChange(of: focus) { old, _ in if old != nil { save() } }
+            .onChange(of: focus) { old, new in
+                if old != nil { save() }
+                if new != nil { selectAllInFocusedField() }
+            }
         }
     }
 

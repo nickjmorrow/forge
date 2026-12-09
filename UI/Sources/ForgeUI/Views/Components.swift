@@ -70,12 +70,14 @@ struct ValueField: View {
         }
     }
 
-    /// Tapping a number selects it, so typing replaces it. Deferred a turn because the tap places the cursor after focus lands.
-    private func selectAllText() {
-        #if os(iOS)
-        DispatchQueue.main.async { UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }
-        #endif
-    }
+    private func selectAllText() { selectAllInFocusedField() }
+}
+
+/// Tapping a number selects it, so typing replaces it. Deferred a turn because the tap places the cursor after focus lands.
+func selectAllInFocusedField() {
+    #if os(iOS)
+    DispatchQueue.main.async { UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }
+    #endif
 }
 
 enum Format {
