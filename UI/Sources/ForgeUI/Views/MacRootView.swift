@@ -14,7 +14,7 @@ public struct MacRootView: View {
     public init() {}
 
     enum Section: String, CaseIterable, Identifiable {
-        case dashboard = "Dashboard", routines = "Routines", guides = "Mobility & Flexibility", cardio = "Cardio", history = "History", exercises = "Exercises",
+        case dashboard = "Dashboard", routines = "Routines", cardio = "Cardio", guides = "Mobility & Flexibility", history = "History", exercises = "Exercises",
              settings = "Settings"
         var id: String { rawValue }
         /// Shown in the sidebar. The raw values stay as they were because `@AppStorage("macSection")` saves them.

@@ -189,16 +189,20 @@ struct GuideRoute: Hashable {
     let editable: Bool
 }
 
+/// A bodyweight list's day of sets, opened from the Routines list.
+struct DailySetsRoute: Hashable {
+    let id: String
+}
+
 extension View {
     func guideDestinations() -> some View {
         navigationDestination(for: GuideRoute.self) { GuideView(id: $0.id, allowsEditing: $0.editable) }
+            .navigationDestination(for: DailySetsRoute.self) { DailySetsView(routineID: $0.id) }
     }
 }
 
 struct GuidesHomeSection: View {
     @Environment(AppModel.self) private var model
-    /// Guides shown in Today above, so not listed again here.
-    var excluding: Set<String> = []
     @State private var editing: EditTarget?
     @State private var deleting: Guide?
 
@@ -206,7 +210,14 @@ struct GuidesHomeSection: View {
 
     var body: some View {
         Section("Routines") {
-            let guides = model.listedGuides.filter { !excluding.contains($0.id) }
+            // Bodyweight first: sets logged through the day, with no session to start. A value link, like the guides', so the
+            // row doesn't grey out while Edit is on.
+            let bodyweight = model.routines(.bodyweight)
+            ForEach(bodyweight) { r in
+                NavigationLink(value: DailySetsRoute(id: r.id)) { DailySetsRow(routine: r) }
+            }
+            .onMove { model.moveRoutines(in: bodyweight.map(\.id), from: $0, to: $1) }
+            let guides = model.listedGuides
             ForEach(guides) { guide in
                 HStack(spacing: Space.s) {
                     NavigationLink(value: GuideRoute(id: guide.id, editable: true)) { GuideRow(guide: guide) }
@@ -223,10 +234,6 @@ struct GuidesHomeSection: View {
                     }
             }
             .onMove { source, destination in model.moveGuides(in: guides.map(\.id), from: source, to: destination) }
-            // Bodyweight: sets logged through the day, with no session to start.
-            ForEach(model.routines(.bodyweight)) { r in
-                NavigationLink { DailySetsView(routineID: r.id) } label: { DailySetsRow(routine: r) }
-            }
             Button { editing = EditTarget(guide: nil) } label: { Label("New Routine", systemImage: "plus") }
                 .sheet(item: $editing) { target in
                     NavigationStack { GuideView(guide: target.guide, startsEditing: true) }.sharedTheme(.forge)

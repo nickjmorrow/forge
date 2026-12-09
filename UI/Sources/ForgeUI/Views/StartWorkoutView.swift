@@ -3,8 +3,8 @@ import SharedUI
 import SwiftUI
 
 /// Home of the Workout tab when nothing is in progress. Today comes first: the day's strength workout (or cardio on a day
-/// without one) and the routines to check off. Below, everything else: Strength workouts to start, Routines (the bodyweight
-/// list logged through the day), Cardio sessions to start indoors or outdoors, then the last weeks at a glance.
+/// without one) and the routines to check off. Below, everything else: Strength workouts to start, Cardio sessions to start
+/// indoors or outdoors, every Routine (the bodyweight list logged through the day first), then the last weeks at a glance.
 public struct StartWorkoutView: View {
     @Environment(AppModel.self) private var model
     @State private var editing: EditTarget?
@@ -68,7 +68,6 @@ public struct StartWorkoutView: View {
                         .onMove { model.moveRoutines(in: strength.map(\.id), from: $0, to: $1) }
                     Button { editing = EditTarget(routine: nil) } label: { Label("New Workout", systemImage: "plus") }
                 }.listRowBackground(ThemeColor.card.view)
-                GuidesHomeSection(excluding: Set(todayGuides.map(\.id)))
                 let cardio = model.routines(.cardio).filter { !inToday.contains($0.id) }
                 Section("Cardio") {
                     // A tap starts the session at once: no name to type, indoors or outdoors as the entry says.
@@ -76,6 +75,8 @@ public struct StartWorkoutView: View {
                         .onMove { model.moveRoutines(in: cardio.map(\.id), from: $0, to: $1) }
                     Button { editing = EditTarget(routine: nil, kind: .cardio) } label: { Label("New Session", systemImage: "plus") }
                 }.listRowBackground(ThemeColor.card.view)
+                // Every routine to check off or log through the day, Today's included, below the sessions to start.
+                GuidesHomeSection()
                 if !model.workouts.isEmpty {
                     Section {
                         WeeklyActivityView()

@@ -65,6 +65,22 @@ struct GuidesView: View {
     private var guideList: some View {
         // Selection is drawn here rather than by the system, which would paint it in the Mac's accent color instead of ink.
         List {
+            // Bodyweight lists (logged through the day) come first among the routines; selecting one shows today's sets and bests.
+            ForEach(model.routines(.bodyweight)) { r in
+                let key = Self.dailyKey(r.id)
+                Button { leave(.select(key)) } label: {
+                    DailySetsRow(routine: r)
+                        .padding(.horizontal, Space.m).padding(.vertical, Space.s)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.raised.opacity(selection == key ? 1 : 0)))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .listRowInsets(EdgeInsets(top: 1, leading: 10, bottom: 1, trailing: 10))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .accessibilityAddTraits(selection == key ? .isSelected : [])
+            }
             ForEach(model.listedGuides) { g in
                 HStack(spacing: 0) {
                 Button { leave(.select(g.id)) } label: {
@@ -91,22 +107,6 @@ struct GuidesView: View {
                 }
             }
             .onMove { source, destination in model.moveGuides(in: model.listedGuides.map(\.id), from: source, to: destination) }
-            // Bodyweight lists (logged through the day) sit with the routines; selecting one shows today's sets and bests.
-            ForEach(model.routines(.bodyweight)) { r in
-                let key = Self.dailyKey(r.id)
-                Button { leave(.select(key)) } label: {
-                    DailySetsRow(routine: r)
-                        .padding(.horizontal, Space.m).padding(.vertical, Space.s)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.raised.opacity(selection == key ? 1 : 0)))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.pressable)
-                .listRowInsets(EdgeInsets(top: 1, leading: 10, bottom: 1, trailing: 10))
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-                .accessibilityAddTraits(selection == key ? .isSelected : [])
-            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
