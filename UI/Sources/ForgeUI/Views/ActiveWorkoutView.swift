@@ -379,7 +379,6 @@ struct ExerciseCard: View, Equatable {
         }
     }
 
-    /// The rest after this exercise's sets, adjustable per exercise: Off, the app default, or a fixed time.
     /// The range and today's kind of target, as a quiet chip (accent only on a step up); a tap shows why, full width below.
     private func aimRow(_ aim: String) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
@@ -399,6 +398,7 @@ struct ExerciseCard: View, Equatable {
         }
     }
 
+    /// The rest after this exercise's sets, adjustable per exercise: Off, the app default, or a fixed time.
     private var restChip: some View {
         let isOff = block.restSeconds == ExerciseBlock.restOff
         return MenuChip("Rest", systemImage: isOff ? "timer.slash" : "timer",

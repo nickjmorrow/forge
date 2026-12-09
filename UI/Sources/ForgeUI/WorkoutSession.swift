@@ -358,8 +358,10 @@ public final class WorkoutSession {
         workout.exercises[index].exerciseID = id
         loadPrevious(id)
         let last = previous[id] ?? []
+        let matched = Self.matching(last, to: workout.exercises[index].sets)
+        let lastWorking = last.last { !$0.isRamp }
         for j in workout.exercises[index].sets.indices {
-            let source = last.isEmpty ? nil : last[min(j, last.count - 1)]
+            let source = matched[j] ?? (workout.exercises[index].sets[j].isRamp ? nil : lastWorking)
             workout.exercises[index].sets[j].weightKg = source?.weightKg
             workout.exercises[index].sets[j].reps = source?.reps
             workout.exercises[index].sets[j].durationSeconds = source?.durationSeconds
