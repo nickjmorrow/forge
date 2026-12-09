@@ -51,11 +51,11 @@ public enum DashboardStats {
         let thisWeek = weekStart(of: now, calendar: calendar)
         var totals = (0..<weeks).compactMap { calendar.date(byAdding: .weekOfYear, value: $0 - (weeks - 1), to: thisWeek) }.map { WeekTotals(weekStart: $0) }
         let index = Dictionary(uniqueKeysWithValues: totals.enumerated().map { ($1.weekStart, $0) })
-        for w in workouts {
+        // A bodyweight log is a day's sets kept through the day, not a workout or time spent training: History counts it apart.
+        for w in workouts where w.kind != .bodyweight {
             guard let i = index[weekStart(of: Date(timeIntervalSince1970: Double(w.startedAt) / 1000), calendar: calendar)] else { continue }
             totals[i].workouts += 1
-            // A bodyweight log spans the day it was kept, not time spent training.
-            if w.kind != .bodyweight, let end = w.endedAt, end > w.startedAt { totals[i].seconds += Int((end - w.startedAt) / 1000) }
+            if let end = w.endedAt, end > w.startedAt { totals[i].seconds += Int((end - w.startedAt) / 1000) }
         }
         return totals
     }
@@ -67,11 +67,11 @@ public enum DashboardStats {
         return (0..<(weeks * 7)).compactMap { calendar.date(byAdding: .day, value: $0, to: first) }
     }
 
-    /// How many workouts started on each day of the calendar grid.
+    /// How many workouts started on each day of the calendar grid (a day's bodyweight sets are not a workout).
     public static func workoutDays(workouts: [Workout], weeks: Int, now: Date, calendar: Calendar = .current) -> [Date: Int] {
         let grid = Set(calendarDays(weeks: weeks, now: now, calendar: calendar))
         var days: [Date: Int] = [:]
-        for w in workouts {
+        for w in workouts where w.kind != .bodyweight {
             let day = calendar.startOfDay(for: Date(timeIntervalSince1970: Double(w.startedAt) / 1000))
             if grid.contains(day) { days[day, default: 0] += 1 }
         }

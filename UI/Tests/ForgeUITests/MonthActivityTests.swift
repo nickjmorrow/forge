@@ -39,3 +39,17 @@ import Testing
         #expect(AppModel.merging(["e", "a", "c"], into: ["a", "b", "c", "d", "e"]) == ["e", "b", "a", "d", "c"])
     }
 }
+
+@Suite struct BodyweightStatsTests {
+    @Test func aDayOfBodyweightSetsIsNotAWorkoutInTheWeeklyCharts() {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        let now = c.date(from: DateComponents(year: 2026, month: 3, day: 4, hour: 20))!
+        let morning = Int64(c.date(from: DateComponents(year: 2026, month: 3, day: 4))!.timeIntervalSince1970 * 1000)
+        let workouts = [Workout(title: "Legs", startedAt: morning + 3_600_000, endedAt: morning + 7_200_000, kind: .strength),
+                        Workout(title: "Bodyweight", startedAt: morning, endedAt: morning + 18 * 3_600_000, kind: .bodyweight)]
+        let week = DashboardStats.weekly(workouts: workouts, weeks: 1, now: now, calendar: c)[0]
+        #expect(week.workouts == 1 && week.seconds == 3600)
+        #expect(DashboardStats.workoutDays(workouts: workouts, weeks: 1, now: now, calendar: c).values.reduce(0, +) == 1)
+    }
+}

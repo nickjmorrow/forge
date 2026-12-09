@@ -236,10 +236,14 @@ struct WorkoutRow: View {
     let workout: Workout
 
     var body: some View {
-        let meta = [Format.date(workout.startedAt).formatted(date: .abbreviated, time: .shortened),
+        let sets = workout.exercises.reduce(0) { $0 + $1.sets.count }
+        // A bodyweight day is the day's sets, not a timed session with a start time and a load lifted.
+        let meta = workout.kind == .bodyweight
+            ? [Format.date(workout.startedAt).formatted(date: .abbreviated, time: .omitted), "\(sets) set\(sets == 1 ? "" : "s")"].joined(separator: " · ")
+            : [Format.date(workout.startedAt).formatted(date: .abbreviated, time: .shortened),
                     WorkoutMath.seconds(workout).map(DisplayFormat.duration(seconds:)),
                     Format.volume(kg: WorkoutMath.volumeKg(workout), unit: model.unit),
-                    workout.isOffDay ? "Off day" : nil].compactMap { $0 }.joined(separator: " · ")
+                workout.isOffDay ? "Off day" : nil].compactMap { $0 }.joined(separator: " · ")
         let exercises = workout.exercises.map { model.name(for: $0.exerciseID) }.joined(separator: ", ")
         // The subtitle is two lines at most: the facts, then the exercises (cut short when long).
         ListRow(workout.title, subtitle: exercises.isEmpty ? meta : meta + "\n" + exercises)

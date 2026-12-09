@@ -39,6 +39,7 @@ struct DailySetsView: View {
                 }
             }
             .listSurface()
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle(routine.title)
             .inlineTitle()
             .sheet(item: $openGuide) { target in
@@ -94,6 +95,7 @@ struct DailySetsView: View {
                         .accessibilityLabel("Best \(timed ? "\(best.durationSeconds ?? 0) seconds" : "\(best.reps ?? 0) reps")")
                 }
             }
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             HStack(spacing: Space.s) {
                 TextField(timed ? "Seconds" : "Reps", text: Binding(get: { typed[exerciseID] ?? "" }, set: { typed[exerciseID] = $0 }))
                     .numericKeyboard()
