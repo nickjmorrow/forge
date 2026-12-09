@@ -21,7 +21,7 @@ extension BlockPhase {
 
 /// The head of a routine's "Before you work out" or "After you work out" section: its short steps, each one line (a step
 /// that names a guide opens it), and a caveat line. The exercises of that part follow it. Worded as an invitation: the after
-/// part always says Optional, and nothing here marks a step as skipped.
+/// part always says optional, and nothing here marks a step as skipped.
 struct PrepSectionView: View {
     let phase: BlockPhase
     let prep: RoutinePrep?
@@ -31,26 +31,26 @@ struct PrepSectionView: View {
     private struct GuideTarget: Identifiable { let id: String }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(spacing: Space.s) {
+        // Kept small: a label line, then one short line per step and the caveat, so it reads at a glance and the lifting
+        // stays the main thing on screen.
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: Space.xs) {
                 Label(phase.title, systemImage: phase.symbol)
-                    .textRole(.headline)
-                    .foregroundStyle(ThemeColor.text)
+                    .textRole(.secondary)
+                    .foregroundStyle(ThemeColor.dim)
                     .accessibilityAddTraits(.isHeader)
-                if phase == .after { Chip("Optional").outlined() }
+                if phase == .after { Text("· optional").textRole(.secondary).foregroundStyle(ThemeColor.dim) }
                 Spacer(minLength: 0)
             }
             if let prep {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    ForEach(Array(prep.steps.enumerated()), id: \.offset) { _, step in stepRow(step) }
-                }
+                ForEach(Array(prep.steps.enumerated()), id: \.offset) { _, step in stepRow(step) }
                 if let note = prep.note {
                     Text(note).textRole(.footnote).foregroundStyle(ThemeColor.dim)
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Space.l)
+        .padding(.horizontal, Space.m).padding(.vertical, Space.s)
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(ThemeColor.accent.soft()))
         .sheet(item: $openGuide) { target in
             NavigationStack {
@@ -64,9 +64,8 @@ struct PrepSectionView: View {
     @ViewBuilder private func stepRow(_ step: PrepStep) -> some View {
         if let guideID = step.guideID, model.guides.contains(where: { $0.id == guideID }) {
             Button { openGuide = GuideTarget(id: guideID) } label: {
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    bullet
-                    Text(step.text).textRole(.body).foregroundStyle(ThemeColor.accent).multilineTextAlignment(.leading)
+                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                    Text(step.text).textRole(.callout).foregroundStyle(ThemeColor.accent).multilineTextAlignment(.leading)
                     Image(systemName: "chevron.right").textRole(.caption).foregroundStyle(ThemeColor.accent).accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
@@ -74,18 +73,8 @@ struct PrepSectionView: View {
             .buttonStyle(.pressable)
             .accessibilityHint("Opens the routine")
         } else {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                bullet
-                Text(step.text).textRole(.body).foregroundStyle(ThemeColor.text)
-            }
+            Text(step.text).textRole(.callout).foregroundStyle(ThemeColor.text)
         }
-    }
-
-    private var bullet: some View {
-        // A small dot sitting on the first line's x-height (a shape has no baseline of its own).
-        Circle().fill(ThemeColor.dim).frame(width: 5, height: 5)
-            .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
-            .accessibilityHidden(true)
     }
 }
 

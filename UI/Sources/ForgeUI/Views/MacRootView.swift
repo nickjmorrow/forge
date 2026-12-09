@@ -14,12 +14,13 @@ public struct MacRootView: View {
     public init() {}
 
     enum Section: String, CaseIterable, Identifiable {
-        case dashboard = "Dashboard", routines = "Routines", guides = "Mobility & Flexibility", history = "History", exercises = "Exercises", settings = "Settings"
+        case dashboard = "Dashboard", routines = "Routines", guides = "Mobility & Flexibility", cardio = "Cardio", history = "History", exercises = "Exercises",
+             settings = "Settings"
         var id: String { rawValue }
         /// Shown in the sidebar. The raw values stay as they were because `@AppStorage("macSection")` saves them.
         var title: String {
             switch self {
-            case .routines: return "Workouts"
+            case .routines: return "Strength"
             case .guides: return "Routines"
             default: return rawValue
             }
@@ -27,8 +28,9 @@ public struct MacRootView: View {
         var icon: String {
             switch self {
             case .dashboard: return "chart.bar.xaxis"
-            case .routines: return "list.bullet.rectangle"
+            case .routines: return "figure.strengthtraining.traditional"
             case .guides: return "figure.flexibility"
+            case .cardio: return "figure.run"
             case .history: return "clock"
             case .exercises: return "dumbbell"
             case .settings: return "gearshape"
@@ -47,7 +49,8 @@ public struct MacRootView: View {
         } detail: {
             switch section {
             case .dashboard: DashboardView()
-            case .routines: RoutinesView(hasUnsavedEdits: $routineHasUnsavedEdits)
+            case .routines: RoutinesView(kind: .strength, hasUnsavedEdits: $routineHasUnsavedEdits)
+            case .cardio: RoutinesView(kind: .cardio, hasUnsavedEdits: $routineHasUnsavedEdits)
             case .guides: GuidesView(hasUnsavedEdits: $guideHasUnsavedEdits)
             case .history: HistoryView()
             case .exercises: ExerciseListView()

@@ -10,10 +10,13 @@ struct RoutineEditorView: View {
     /// Reordering (a long press on an exercise's name) shows each exercise as one draggable line; the sets come back when it ends.
     @State private var reordering = false
 
-    init(routine: Routine?) {
+    /// A new routine starts as `kind` (Strength from the Strength list, Cardio from the Cardio list).
+    init(routine: Routine?, kind: RoutineKind = .strength) {
         isNew = routine == nil
-        _draft = State(initialValue: routine ?? Routine(title: ""))
+        _draft = State(initialValue: routine ?? Routine(title: "", kind: kind))
     }
+
+    private var noun: String { draft.kind == .cardio ? "Session" : "Workout" }
 
     var body: some View {
         NavigationStack {
@@ -21,7 +24,7 @@ struct RoutineEditorView: View {
                 Section {
                     HStack(spacing: Space.m) {
                         IconTile(systemImage: draft.shownIcon).accessibilityHidden(true)
-                        TextField("Workout name", text: $draft.title)
+                        TextField("\(noun) name", text: $draft.title)
                     }
                 }
                 .listRowBackground(ThemeColor.card.view)
@@ -36,7 +39,7 @@ struct RoutineEditorView: View {
             .environment(\.editMode, .constant(reordering ? .active : .inactive))     // shows the drag handles
             #endif
             .animate(value: reordering)
-            .navigationTitle(isNew ? "New Workout" : "Edit Workout")
+            .navigationTitle(isNew ? "New \(noun)" : "Edit \(noun)")
             .inlineTitle()
             .sheetActions(doneTitle: "Save", doneDisabled: draft.title.trimmingCharacters(in: .whitespaces).isEmpty,
                           onCancel: { dismiss() }, onDone: {

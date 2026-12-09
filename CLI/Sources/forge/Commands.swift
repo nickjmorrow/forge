@@ -117,10 +117,13 @@ struct RoutineView: Codable {
     var icon: String
     var before: RoutinePrep?
     var after: RoutinePrep?
+    /// Its own kind (strength, cardio or bodyweight), or the one suggested by its title and exercises when it has none.
+    var kind: RoutineKind
     var exercises: [Block]
 
-    init(_ r: Routine, names: [String: String]) {
+    init(_ r: Routine, names: [String: String], tracking: [String: TrackingType] = [:]) {
         id = r.id; title = r.title; folder = r.folder; position = r.position; icon = r.shownIcon; before = r.before; after = r.after
+        kind = r.shownKind { tracking[$0] }
         exercises = r.exercises.map { Block(exerciseID: $0.exerciseID, name: names[$0.exerciseID] ?? $0.exerciseID, notes: $0.notes,
                                             restSeconds: $0.restSeconds, supersetID: $0.supersetID, repsMin: $0.repsMin, repsMax: $0.repsMax, alternatives: $0.alternatives,
                                             alternativeNames: $0.alternatives?.map { names[$0] ?? $0 }, sets: $0.sets, phase: $0.phase) }
@@ -135,12 +138,16 @@ struct RoutineGroup: ParsableCommand {
         Dictionary(try forge.exercises().map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
     }
 
+    static func tracking(_ forge: Forge) throws -> [String: TrackingType] {
+        Dictionary(try forge.exercises().map { ($0.id, $0.tracking) }, uniquingKeysWith: { a, _ in a })
+    }
+
     struct List: ParsableCommand {
         @OptionGroup var global: GlobalOptions
         func run() throws {
             let forge = try global.open()
             let names = try RoutineGroup.names(forge)
-            try Output.json(try forge.routines().map { RoutineView($0, names: names) })
+            try Output.json(try forge.routines().map { RoutineView($0, names: names, tracking: try RoutineGroup.tracking(forge)) })
         }
     }
 
@@ -150,7 +157,7 @@ struct RoutineGroup: ParsableCommand {
         func run() throws {
             let forge = try global.open()
             guard let routine = try forge.routine(id: id) else { throw ForgeError.notFound("routine \(id)") }
-            try Output.json(RoutineView(routine, names: try RoutineGroup.names(forge)))
+            try Output.json(RoutineView(routine, names: try RoutineGroup.names(forge), tracking: try RoutineGroup.tracking(forge)))
         }
     }
 
@@ -161,7 +168,7 @@ struct RoutineGroup: ParsableCommand {
         func run() throws {
             let forge = try global.open()
             let r = try forge.putRoutine(try decodeJSON(RoutineInput.self, json), author: global.author)
-            try Output.json(RoutineView(r, names: try RoutineGroup.names(forge)))
+            try Output.json(RoutineView(r, names: try RoutineGroup.names(forge), tracking: try RoutineGroup.tracking(forge)))
         }
     }
 
@@ -225,7 +232,7 @@ struct WorkoutGroup: ParsableCommand {
     }
 
     struct Put: ParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Create a workout, or replace one by id, from JSON. Fields: title, startedAt (ISO-8601, required), endedAt, notes, routineID, offDay (true for a deliberately lighter session that never counts as \"last time\"), id, exercises: [{exercise (name) or exerciseID, notes, restSeconds, sets: [{weightLb or weightKg, reps, type, durationSeconds, distanceMeters, rpe}]}]. Sets default to completed.")
+        static let configuration = CommandConfiguration(abstract: "Create a workout, or replace one by id, from JSON. Fields: title, startedAt (ISO-8601, required), endedAt, notes, routineID, offDay (true for a deliberately lighter session that never counts as \"last time\"), kind (strength, cardio or bodyweight; left out keeps it), place (indoor or outdoor, for cardio), id, exercises: [{exercise (name) or exerciseID, notes, restSeconds, sets: [{weightLb or weightKg, reps, type, durationSeconds, distanceMeters, rpe}]}]. Sets default to completed.")
         @OptionGroup var global: GlobalOptions
         @Option(help: "The workout as JSON.") var json: String
         func run() throws {
@@ -250,9 +257,12 @@ struct WorkoutView: Codable {
     var notes: String?
     var routineID: String?
     var offDay: Bool?
+    var kind: RoutineKind?
+    var place: CardioPlace?
     var exercises: [RoutineView.Block]
 
     init(_ w: Workout, names: [String: String]) {
+        kind = w.kind; place = w.place
         func iso(_ ms: Int64) -> String { ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: Double(ms) / 1000)) }
         id = w.id; title = w.title; startedAt = iso(w.startedAt); endedAt = w.endedAt.map(iso); notes = w.notes; routineID = w.routineID; offDay = w.offDay
         exercises = w.exercises.map { RoutineView.Block(exerciseID: $0.exerciseID, name: names[$0.exerciseID] ?? $0.exerciseID, notes: $0.notes,

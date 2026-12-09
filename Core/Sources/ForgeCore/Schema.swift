@@ -211,6 +211,15 @@ enum Schema {
             ALTER TABLE routines ADD COLUMN after_prep TEXT;
             """)
         }
+        m.registerMigration("v12") { db in
+            // Strength, cardio or bodyweight on routines and workouts (null: worked out from the title and exercises), and
+            // indoors or outdoors for a cardio session. Nothing already stored changes.
+            try db.execute(sql: """
+            ALTER TABLE routines ADD COLUMN kind TEXT;
+            ALTER TABLE workouts ADD COLUMN kind TEXT;
+            ALTER TABLE workouts ADD COLUMN place TEXT;
+            """)
+        }
         return m
     }
 }

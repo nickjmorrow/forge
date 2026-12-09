@@ -7,7 +7,8 @@ enum WorkoutMath {
         w.exercises.flatMap(\.sets).filter { $0.completed && $0.type != .warmup }.reduce(0) { $0 + ($1.weightKg ?? 0) * Double($1.reps ?? 0) }
     }
 
-    static func seconds(_ w: Workout) -> Int? { w.endedAt.map { Int(($0 - w.startedAt) / 1000) } }
+    /// A bodyweight log is a day of sets, not a timed session, so it has no duration to show.
+    static func seconds(_ w: Workout) -> Int? { w.kind == .bodyweight ? nil : w.endedAt.map { Int(($0 - w.startedAt) / 1000) } }
 }
 
 public struct HistoryView: View {
@@ -54,7 +55,9 @@ public struct HistoryView: View {
     }
 
     private var calendarCard: some View {
-        CalendarCard(month: shownMonth, counts: HistoryCalendar.counts(workouts: model.workouts, calendar: calendar), calendar: calendar,
+        CalendarCard(month: shownMonth, counts: HistoryCalendar.counts(workouts: model.workouts, calendar: calendar),
+                     activity: MonthActivity(workouts: model.workouts, kind: model.kind(of:), guideDays: model.guideDays, guides: model.guides, calendar: calendar),
+                     calendar: calendar,
                      selectedDay: Binding(get: { selectedDay }, set: { selectedDay = $0 }), onShift: { delta in
             month = HistoryCalendar.month(shownMonth, shiftedBy: delta, calendar: calendar)
             selectedDay = nil
@@ -135,10 +138,12 @@ public struct HistoryView: View {
 
 extension Workout: @retroactive Identifiable {}
 
-/// A month of days; workout days are filled in sun-yellow, and tapping one shows just that day.
+/// A month of days with a dot in each kind's colour for what was done that day, the month's count of each kind below,
+/// and a tap on a workout day showing just that day.
 private struct CalendarCard: View {
     let month: Date
     let counts: [Date: Int]
+    let activity: MonthActivity
     let calendar: Calendar
     @Binding var selectedDay: Date?
     let onShift: (Int) -> Void
@@ -168,34 +173,61 @@ private struct CalendarCard: View {
                     Text(letter).font(.caption2.weight(.semibold)).foregroundStyle(ThemeColor.dim).frame(height: 20)
                 }
                 ForEach(Array(HistoryCalendar.cells(forMonthOf: month, calendar: calendar).enumerated()), id: \.offset) { _, day in
-                    if let day { dayCell(day) } else { Color.clear.frame(height: 40) }
+                    if let day { dayCell(day) } else { Color.clear.frame(height: 44) }
                 }
             }
+            monthCounts
         }
         .padding(Space.m)
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(ThemeColor.card))
         .frame(maxWidth: 520)   // on a wide Mac window a full-width month is mostly empty circles
     }
 
+    /// The month at a glance: one line per kind done this month, in the kind's colour. Kinds not done are left out.
+    @ViewBuilder private var monthCounts: some View {
+        let counts = activity.counts(inMonthOf: month, calendar: calendar)
+        if !counts.isEmpty {
+            FlowLayout(spacing: Space.xs, itemSpacing: Space.m) {
+                ForEach(counts, id: \.0) { kind, n in
+                    HStack(spacing: Space.xs) {
+                        Circle().fill(kind.color).frame(width: 8, height: 8).accessibilityHidden(true)
+                        Text(kind.title).textRole(.caption).foregroundStyle(ThemeColor.text)
+                        Text(kind.countLabel(n)).textRole(.caption).monospacedDigit().foregroundStyle(ThemeColor.dim)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, Space.xs)
+        }
+    }
+
     private func dayCell(_ day: Date) -> some View {
         let count = counts[day] ?? 0
+        let kinds = Activity.allCases.filter { activity.days[day]?.contains($0) == true }
         let selected = selectedDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
         let today = calendar.isDateInToday(day)
         return Button {
             guard count > 0 else { return }
             selectedDay = selected ? nil : day
         } label: {
-            Text("\(calendar.component(.day, from: day))")
-                .font(.subheadline.weight(count > 0 ? .bold : .regular).monospacedDigit())
-                .foregroundStyle(count > 0 ? ThemeColor.onAccent : (today ? ThemeColor.accent : ThemeColor.dim))
-                .frame(maxWidth: .infinity, minHeight: 40)
-                .background(Circle().fill((count > 1 ? ThemeColor.accentBright : ThemeColor.accent).opacity(count > 0 ? 1 : 0)))
-                .overlay(Circle().stroke(selected ? AnyShapeStyle(ThemeColor.text) : AnyShapeStyle(ThemeColor.accent.opacity(today && count == 0 ? 0.6 : 0)), lineWidth: 2))
-                .contentShape(Rectangle())
+            VStack(spacing: 3) {
+                Text("\(calendar.component(.day, from: day))")
+                    .font(.subheadline.weight(kinds.isEmpty ? .regular : .bold).monospacedDigit())
+                    .foregroundStyle(today ? ThemeColor.accent : (kinds.isEmpty ? ThemeColor.dim : ThemeColor.text))
+                HStack(spacing: 2) {
+                    ForEach(kinds, id: \.self) { Circle().fill($0.color).frame(width: 5, height: 5) }
+                }
+                .frame(height: 5)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.raised.opacity(selected ? 1 : 0)))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
         .disabled(count == 0)
-        .accessibilityLabel(day.formatted(date: .abbreviated, time: .omitted) + (count > 0 ? ", \(count) \(count == 1 ? "workout" : "workouts")" : ""))
+        .accessibilityLabel(day.formatted(date: .abbreviated, time: .omitted) + (kinds.isEmpty ? "" : ", " + kinds.map(\.title).joined(separator: ", ")))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -274,6 +306,19 @@ struct WorkoutDetailView: View {
         .confirmationDialog("Delete this workout?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete Workout", role: .destructive) { model.deleteWorkout(id: workout.id); dismiss() }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+}
+
+extension Activity {
+    /// Each kind's colour, from the theme: Strength the accent, Cardio blue, Mobility gold, Flexibility bone, Bodyweight grey.
+    var color: AnyShapeStyle {
+        switch self {
+        case .strength: AnyShapeStyle(ThemeColor.accent)
+        case .cardio: AnyShapeStyle(ThemeColor.info)
+        case .mobility: AnyShapeStyle(ThemeColor.record)
+        case .flexibility: AnyShapeStyle(ThemeExtra("bone"))
+        case .bodyweight: AnyShapeStyle(ThemeColor.faint)
         }
     }
 }

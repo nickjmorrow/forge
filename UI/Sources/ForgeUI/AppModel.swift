@@ -82,7 +82,7 @@ public final class AppModel {
             exercises = try forge.exercises()
             routines = try forge.routines()
             guides = try forge.guides()
-            guideDays = try forge.guideDays(since: Forge.dayString(Date().addingTimeInterval(-35 * 86_400)))
+            guideDays = try forge.guideDays()   // every day, so History can colour any month (one short row per marked day)
             workouts = try forge.workouts(limit: 1000)
             bodyweights = try forge.bodyweights()
             nameByID = Dictionary(exercises.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
@@ -102,13 +102,56 @@ public final class AppModel {
         reload()
     }
 
+    // MARK: kinds
+
+    /// A routine's kind, or the one suggested by its title and exercises.
+    public func kind(of routine: Routine) -> RoutineKind { routine.shownKind { self.exerciseByID[$0]?.tracking } }
+
+    /// A workout's kind: its own, its routine's, or worked out from its exercises (for workouts saved before kinds).
+    public func kind(of workout: Workout) -> RoutineKind {
+        workout.shownKind(routine: workout.routineID.flatMap { id in routines.first { $0.id == id } }) { self.exerciseByID[$0]?.tracking }
+    }
+
+    public func routines(_ kind: RoutineKind) -> [Routine] { routines.filter { self.kind(of: $0) == kind } }
+
+    /// The guides listed under Routines: all but the ones a bodyweight routine's steps open, which are read from inside
+    /// that routine instead of being listed twice.
+    public var listedGuides: [Guide] {
+        let linked = Set(routines(.bodyweight).flatMap { r in [r.before, r.after].compactMap(\.self).flatMap(\.steps).compactMap(\.guideID) })
+        return guides.filter { !linked.contains($0.id) }
+    }
+
+    // MARK: bodyweight
+
+    /// Today's bodyweight log for the routine (nil before the day's first set).
+    public func bodyweightToday(_ routine: Routine, now: Date = Date()) -> Workout? {
+        Forge.bodyweightDay(routineID: routine.id, in: workouts, on: now)
+    }
+
+    public func logBodyweightSet(routine: Routine, exerciseID: String, set: SetEntry) {
+        act { try forge.logBodyweightSet(routine: routine, exerciseID: exerciseID, set: set, author: .me) }
+        if syncConfigured { syncTask = Task { [weak self] in await self?.syncNow() } }
+    }
+
+    public func removeBodyweightSet(workoutID: String, exerciseID: String, at index: Int) {
+        act { try forge.removeBodyweightSet(workoutID: workoutID, exerciseID: exerciseID, at: index, author: .me) }
+    }
+
+    /// The best single set of each of the routine's exercises across everything logged: most reps, or longest hold.
+    public func bestSets(_ routine: Routine) -> [String: SetEntry] {
+        Forge.bestSets(exerciseIDs: routine.exercises.map(\.exerciseID), in: workouts)
+    }
+
     // MARK: workout
 
-    public func startWorkout(routine: Routine?) {
+    /// Starts a workout from a routine (or an empty one); a cardio session says whether it is indoors or outdoors.
+    public func startWorkout(routine: Routine?, place: CardioPlace? = nil) {
         guard session == nil else { return }
         // Starting writes only the draft, not the database, so there is nothing to reload: the tap stays instant.
-        do { session = try WorkoutSession.start(routine: routine, forge: forge, store: draftStore, defaultRestSeconds: defaultRestSeconds, restAlerts: restAlerts, weightStepKg: weightStepKg) }
-        catch { lastError = (error as? ForgeError)?.message ?? "\(error)" }
+        do {
+            session = try WorkoutSession.start(routine: routine, forge: forge, store: draftStore, defaultRestSeconds: defaultRestSeconds, restAlerts: restAlerts,
+                                               weightStepKg: weightStepKg, kind: routine.map(kind(of:)), place: place)
+        } catch { lastError = (error as? ForgeError)?.message ?? "\(error)" }
     }
 
     @discardableResult
@@ -233,6 +276,27 @@ public final class AppModel {
 
     public func deleteRoutine(id: String) { act { try forge.perform([.deleteRoutine(id: id)], author: .me) } }
     public func reorderRoutines(_ ids: [String]) { act { try forge.reorderRoutines(ids, author: .me) } }
+
+    /// Moves routines within one group (Strength, say): the group keeps the slots it had among all routines.
+    public func moveRoutines(in group: [String], from source: IndexSet, to destination: Int) {
+        var moved = group
+        moved.move(fromOffsets: source, toOffset: destination)
+        reorderRoutines(Self.merging(moved, into: routines.map(\.id)))
+    }
+
+    /// Moves guides within the listed ones; any not listed keep their places.
+    public func moveGuides(in group: [String], from source: IndexSet, to destination: Int) {
+        var moved = group
+        moved.move(fromOffsets: source, toOffset: destination)
+        reorderGuides(Self.merging(moved, into: guides.map(\.id)))
+    }
+
+    /// `all` with the ids that are in `subset` rewritten, slot by slot, in `subset`'s order.
+    nonisolated static func merging(_ subset: [String], into all: [String]) -> [String] {
+        let members = Set(subset)
+        var next = subset.makeIterator()
+        return all.map { members.contains($0) ? (next.next() ?? $0) : $0 }
+    }
 
     // MARK: guides
 

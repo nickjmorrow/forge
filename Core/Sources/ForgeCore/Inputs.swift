@@ -42,6 +42,9 @@ public struct RoutineInput: Codable, Sendable {
     /// "Before you work out" and "After you work out": left out keeps what the routine has; {"steps": []} clears it.
     public var before: RoutinePrep?
     public var after: RoutinePrep?
+    /// "strength", "cardio" or "bodyweight". Left out keeps the routine's kind (a new one gets one suggested by its title
+    /// and exercises); "" clears it back to the suggestion.
+    public var kind: String?
 }
 
 public struct WorkoutInput: Codable, Sendable {
@@ -55,6 +58,10 @@ public struct WorkoutInput: Codable, Sendable {
     /// A deliberately lighter session: kept in history, never used as "last time".
     public var offDay: Bool?
     public var exercises: [BlockInput]?
+    /// "strength", "cardio" or "bodyweight"; left out keeps what the workout had (or its routine's kind for a new one).
+    public var kind: String?
+    /// "indoor" or "outdoor", for a cardio session; left out keeps what the workout had.
+    public var place: String?
 }
 
 public struct ExerciseInput: Codable, Sendable {
@@ -126,17 +133,26 @@ extension Forge {
             if input.icon != nil { routine.icon = try RoutineIcon.normalized(input.icon) }
             if let before = input.before { routine.before = try normalized(before) }
             if let after = input.after { routine.after = try normalized(after) }
+            if let kind = input.kind { routine.kind = try Self.kind(kind) }
         } else {
             let count = try routines().count
             routine = Routine(id: input.id ?? UUID().uuidString, title: input.title, folder: input.folder, position: input.position ?? count,
                               createdAt: now,
                               icon: try RoutineIcon.normalized(input.icon) ?? RoutineIcon.suggested(for: input.title, isGuide: false),
-                              before: try input.before.flatMap(normalized), after: try input.after.flatMap(normalized))
+                              before: try input.before.flatMap(normalized), after: try input.after.flatMap(normalized),
+                              kind: try input.kind.flatMap(Self.kind))
         }
         routine.exercises = blocks
         routine.updatedAt = now
         try perform([.putRoutine(routine)], author: author)
         return routine
+    }
+
+    /// "" is no kind (shown as the suggested one); anything else must name one.
+    static func kind(_ text: String) throws -> RoutineKind? {
+        if text.isEmpty { return nil }
+        guard let kind = RoutineKind(rawValue: text) else { throw ForgeError.invalid("kind is \"strength\", \"cardio\" or \"bodyweight\"") }
+        return kind
     }
 
     /// A before or after section as it should be saved: lines trimmed, blank ones refused, a guide that exists; nil when
@@ -164,10 +180,17 @@ extension Forge {
             guard let e = HevyJSON.millis(endText) else { throw ForgeError.invalid("endedAt must be an ISO-8601 time") }
             ended = e
         }
+        let existing = try input.id.flatMap { try self.workout(id: $0) }
+        var place = existing?.place
+        if let text = input.place {
+            guard text.isEmpty || CardioPlace(rawValue: text) != nil else { throw ForgeError.invalid("place is \"indoor\" or \"outdoor\"") }
+            place = CardioPlace(rawValue: text)
+        }
+        let kind = try input.kind.map(Self.kind) ?? existing?.kind ?? input.routineID.flatMap { try self.routine(id: $0)?.kind }
         let workout = Workout(id: input.id ?? UUID().uuidString, title: input.title, startedAt: started, endedAt: ended, routineID: input.routineID,
                               notes: input.notes, exercises: try blocks(from: input.exercises, setsCompleted: true),
-                              hevyID: try input.id.flatMap { try self.workout(id: $0)?.hevyID },
-                              offDay: input.offDay == true ? true : nil)
+                              hevyID: existing?.hevyID,
+                              offDay: input.offDay == true ? true : nil, kind: kind, place: place)
         try perform([.putWorkout(workout)], author: author)
         return workout
     }

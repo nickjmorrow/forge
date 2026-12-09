@@ -51,8 +51,11 @@ ROUTINE_SHAPE = ("A routine object: {title, id?, folder?, position?, " + ICON_TE
                  "before? and after?: {steps: [{text (one short line, e.g. 'Mobility, 3 min'), guideID? (a guide the step opens)}], note? (one short caveat line)}: "
                  "the 'Before you work out' section shown above the lifting and the 'After you work out' section below it (always shown as optional). "
                  "Write them as invitations, never as something skipped or missed. Left out keeps what the routine has; {steps: []} clears one. "
+                 "kind?: strength|cardio|bodyweight decides where it shows in the app: Strength workouts, Cardio sessions (started indoors or outdoors), "
+                 "or Bodyweight (a daily list of sets logged any time, no session; each day's sets are one workout of kind bodyweight). "
+                 "Left out keeps the routine's kind; reads show the kind suggested by the title when none is set. "
                  "With an existing id it replaces that routine.")
-WORKOUT_SHAPE = ("A workout object: {title, startedAt (ISO-8601, required), endedAt?, notes?, routineID?, offDay?: true for a deliberately lighter session (kept in history, never used as 'last time'), id?, exercises: same shape as routines}. "
+WORKOUT_SHAPE = ("A workout object: {title, startedAt (ISO-8601, required), endedAt?, notes?, routineID?, offDay?: true for a deliberately lighter session (kept in history, never used as 'last time'), kind?: strength|cardio|bodyweight, place?: indoor|outdoor (cardio; both left out keep what the workout had), id?, exercises: same shape as routines}. "
                  "Sets default to completed. With an existing id it replaces that workout.")
 GUIDE_SHAPE = ("A guide object: {title, id?, notes? (one line for the whole guide, e.g. reps or hold time), position?, " + ICON_TEXT + ", sections: [{title?, steps: [{name, cue? (how to do it), figure? (a looping line drawing of the movement: send it back exactly as you read it, because leaving it out removes it)}]}]}. "
                "With an existing id it replaces that guide, so send the whole guide.")

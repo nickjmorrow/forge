@@ -42,16 +42,17 @@ enum Store {
         return Routine(id: id, title: r["title"], folder: r["folder"], position: r["position"],
                        exercises: try blocks(table: "routine_exercises", setTable: "routine_sets", keyColumn: "routine_id", key: id, db),
                        hevyID: r["hevy_id"], createdAt: r["created_at"], updatedAt: r["updated_at"], icon: r["icon"],
-                       before: decodePrep(r["before_prep"]), after: decodePrep(r["after_prep"]))
+                       before: decodePrep(r["before_prep"]), after: decodePrep(r["after_prep"]),
+                       kind: (r["kind"] as String?).flatMap(RoutineKind.init(rawValue:)))
     }
 
     static func writeRoutine(_ r: Routine, _ db: Database) throws {
         try db.execute(sql: "DELETE FROM routines WHERE id = ?", arguments: [r.id])
         try db.execute(sql: """
-                           INSERT INTO routines (id, title, folder, position, hevy_id, created_at, updated_at, icon, before_prep, after_prep)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           INSERT INTO routines (id, title, folder, position, hevy_id, created_at, updated_at, icon, before_prep, after_prep, kind)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                            """,
-                       arguments: [r.id, r.title, r.folder, r.position, r.hevyID, r.createdAt, r.updatedAt, r.icon, try encodePrep(r.before), try encodePrep(r.after)])
+                       arguments: [r.id, r.title, r.folder, r.position, r.hevyID, r.createdAt, r.updatedAt, r.icon, try encodePrep(r.before), try encodePrep(r.after), r.kind?.rawValue])
         try writeBlocks(r.exercises, table: "routine_exercises", setTable: "routine_sets", keyColumn: "routine_id", key: r.id, db)
     }
 
@@ -109,16 +110,18 @@ enum Store {
         return Workout(id: id, title: r["title"], startedAt: r["started_at"], endedAt: r["ended_at"], routineID: r["routine_id"],
                        notes: r["notes"],
                        exercises: try blocks(table: "workout_exercises", setTable: "workout_sets", keyColumn: "workout_id", key: id, db),
-                       hevyID: r["hevy_id"], offDay: offDay(r))
+                       hevyID: r["hevy_id"], offDay: offDay(r), kind: kind(r), place: place(r))
     }
 
     /// Stored as 0/1; read back as nil when off so a workout round-trips unchanged whether or not it ever carried the field.
     static func offDay(_ r: Row) -> Bool? { (r["off_day"] as Bool) ? true : nil }
+    static func kind(_ r: Row) -> RoutineKind? { (r["kind"] as String?).flatMap(RoutineKind.init(rawValue:)) }
+    static func place(_ r: Row) -> CardioPlace? { (r["place"] as String?).flatMap(CardioPlace.init(rawValue:)) }
 
     static func writeWorkout(_ w: Workout, _ db: Database) throws {
         try db.execute(sql: "DELETE FROM workouts WHERE id = ?", arguments: [w.id])
-        try db.execute(sql: "INSERT INTO workouts (id, title, started_at, ended_at, routine_id, notes, hevy_id, off_day) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                       arguments: [w.id, w.title, w.startedAt, w.endedAt, w.routineID, w.notes, w.hevyID, w.isOffDay])
+        try db.execute(sql: "INSERT INTO workouts (id, title, started_at, ended_at, routine_id, notes, hevy_id, off_day, kind, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                       arguments: [w.id, w.title, w.startedAt, w.endedAt, w.routineID, w.notes, w.hevyID, w.isOffDay, w.kind?.rawValue, w.place?.rawValue])
         try writeBlocks(w.exercises, table: "workout_exercises", setTable: "workout_sets", keyColumn: "workout_id", key: w.id, db)
     }
 
@@ -191,7 +194,7 @@ enum Store {
             let id: String = r["id"]
             return Workout(id: id, title: r["title"], startedAt: r["started_at"], endedAt: r["ended_at"], routineID: r["routine_id"], notes: r["notes"],
                            exercises: makeBlocksByIndex(exerciseRows: exercisesByWorkout[id] ?? [], setRows: setsByWorkout[id] ?? []), hevyID: r["hevy_id"],
-                           offDay: offDay(r))
+                           offDay: offDay(r), kind: kind(r), place: place(r))
         }
     }
 

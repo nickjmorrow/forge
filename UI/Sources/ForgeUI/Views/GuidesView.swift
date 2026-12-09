@@ -30,7 +30,7 @@ struct GuidesView: View {
             .navigationTitle("Routines")
             .onAppear { if selection == nil { selection = model.guides.first?.id } }
             .onChange(of: model.guides) { old, new in
-                guard let s = selection, !new.contains(where: { $0.id == s }) else { orphan = nil; return }
+                guard let s = selection, !s.hasPrefix("daily:"), !new.contains(where: { $0.id == s }) else { orphan = nil; return }
                 if hasUnsavedEdits, let was = old.first(where: { $0.id == s }) ?? orphan { orphan = was } else { orphan = nil; selection = new.first?.id }
             }
             .confirmationDialog("Delete \(deleting?.title ?? "routine")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -65,7 +65,7 @@ struct GuidesView: View {
     private var guideList: some View {
         // Selection is drawn here rather than by the system, which would paint it in the Mac's accent color instead of ink.
         List {
-            ForEach(model.guides) { g in
+            ForEach(model.listedGuides) { g in
                 HStack(spacing: 0) {
                 Button { leave(.select(g.id)) } label: {
                     HStack(spacing: Space.s) {
@@ -94,10 +94,22 @@ struct GuidesView: View {
                     Button("Delete", systemImage: "trash", role: .destructive) { deleting = g }
                 }
             }
-            .onMove { source, destination in
-                var ids = model.guides.map(\.id)
-                ids.move(fromOffsets: source, toOffset: destination)
-                model.reorderGuides(ids)
+            .onMove { source, destination in model.moveGuides(in: model.listedGuides.map(\.id), from: source, to: destination) }
+            // Bodyweight lists (logged through the day) sit with the routines; selecting one shows today's sets and bests.
+            ForEach(model.routines(.bodyweight)) { r in
+                let key = Self.dailyKey(r.id)
+                Button { leave(.select(key)) } label: {
+                    DailySetsRow(routine: r)
+                        .padding(.horizontal, Space.m).padding(.vertical, Space.s)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.raised.opacity(selection == key ? 1 : 0)))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .listRowInsets(EdgeInsets(top: 1, leading: 10, bottom: 1, trailing: 10))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .accessibilityAddTraits(selection == key ? .isSelected : [])
             }
         }
         .listStyle(.plain)
@@ -105,8 +117,19 @@ struct GuidesView: View {
         .background(ThemeColor.bar)
     }
 
+    /// The selection key for a bodyweight list, kept apart from guide ids.
+    static func dailyKey(_ routineID: String) -> String { "daily:" + routineID }
+
     @ViewBuilder private var detail: some View {
         let live = model.guides.first(where: { $0.id == selection })
+        if let key = selection, key.hasPrefix("daily:") {
+            NavigationStack { DailySetsView(routineID: String(key.dropFirst("daily:".count))) }
+        } else {
+            guideDetail(live)
+        }
+    }
+
+    @ViewBuilder private func guideDetail(_ live: Guide?) -> some View {
         if let guide = live ?? orphan.flatMap({ $0.id == selection ? $0 : nil }) {
             GuideDetail(guide: guide, deletedElsewhere: live == nil, startsEditing: created == guide.id, hasUnsavedEdits: $hasUnsavedEdits,
                         onNew: { leave(.new) }, onDelete: { deleting = guide },

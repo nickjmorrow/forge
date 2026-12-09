@@ -86,9 +86,11 @@ public final class WorkoutSession {
     }
 
     public static func start(routine: Routine?, forge: Forge, store: DraftStore?, now: Date = Date(), defaultRestSeconds: Int = 90,
-                             restAlerts: RestAlerting? = nil, weightStepKg: Double = WorkoutSession.defaultWeightStepKg) throws -> WorkoutSession {
+                             restAlerts: RestAlerting? = nil, weightStepKg: Double = WorkoutSession.defaultWeightStepKg,
+                             kind: RoutineKind? = nil, place: CardioPlace? = nil) throws -> WorkoutSession {
         let blocks = routine.map { planned($0, forge: forge, before: Self.millis(now), weightStepKg: weightStepKg) } ?? []
-        let workout = Workout(title: routine?.title ?? defaultTitle(at: now), startedAt: Self.millis(now), routineID: routine?.id, exercises: blocks)
+        let workout = Workout(title: routine?.title ?? defaultTitle(at: now), startedAt: Self.millis(now), routineID: routine?.id, exercises: blocks,
+                              kind: kind, place: kind == .cardio ? place : nil)
         let session = WorkoutSession(forge: forge, workout: workout, store: store, defaultRestSeconds: defaultRestSeconds, restAlerts: restAlerts,
                                      weightStepKg: weightStepKg)
         session.persist()

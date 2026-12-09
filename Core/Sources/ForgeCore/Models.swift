@@ -102,15 +102,29 @@ public struct Routine: Codable, Sendable, Equatable, Identifiable {
     public var before: RoutinePrep?
     /// "After you work out" (always optional): short steps shown below the lifting.
     public var after: RoutinePrep?
+    /// Strength, cardio or bodyweight. Nil (routines saved before this existed) shows the kind suggested by the title and
+    /// exercises: see `shownKind`.
+    public var kind: RoutineKind?
 
     public init(id: String = UUID().uuidString, title: String, folder: String? = nil, position: Int = 0,
                 exercises: [ExerciseBlock] = [], hevyID: String? = nil,
                 createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis(), icon: String? = nil,
-                before: RoutinePrep? = nil, after: RoutinePrep? = nil) {
+                before: RoutinePrep? = nil, after: RoutinePrep? = nil, kind: RoutineKind? = nil) {
         self.id = id; self.title = title; self.folder = folder; self.position = position
         self.exercises = exercises; self.hevyID = hevyID; self.createdAt = createdAt; self.updatedAt = updatedAt
-        self.icon = icon; self.before = before; self.after = after
+        self.icon = icon; self.before = before; self.after = after; self.kind = kind
     }
+}
+
+/// What a routine is for, which decides where it lives in the app: Strength workouts are started and logged as sessions;
+/// Cardio sessions are started indoors or outdoors; Bodyweight is a daily list of sets logged any time, with no session.
+public enum RoutineKind: String, Codable, Sendable, CaseIterable {
+    case strength, cardio, bodyweight
+}
+
+/// Where a cardio session happened. Outdoors is the one a route can be recorded for.
+public enum CardioPlace: String, Codable, Sendable, CaseIterable {
+    case indoor, outdoor
 }
 
 /// Which part of a workout an exercise belongs to, when it isn't the lifting itself.
@@ -147,13 +161,18 @@ public struct Workout: Codable, Sendable, Equatable, Identifiable {
     /// A deliberately lighter session. It is kept in history but never becomes "last time": it doesn't change the routine
     /// and isn't what the next workout is compared with. Nil (workouts saved before this existed) means no.
     public var offDay: Bool?
+    /// Strength, cardio or bodyweight, taken from the routine it started from. Nil for workouts saved before this existed:
+    /// `Forge.kind(of:routines:tracking:)` works it out.
+    public var kind: RoutineKind?
+    /// Indoors or outdoors, for a cardio session.
+    public var place: CardioPlace?
 
     public init(id: String = UUID().uuidString, title: String, startedAt: Int64, endedAt: Int64? = nil,
                 routineID: String? = nil, notes: String? = nil, exercises: [ExerciseBlock] = [], hevyID: String? = nil,
-                offDay: Bool? = nil) {
+                offDay: Bool? = nil, kind: RoutineKind? = nil, place: CardioPlace? = nil) {
         self.id = id; self.title = title; self.startedAt = startedAt; self.endedAt = endedAt
         self.routineID = routineID; self.notes = notes; self.exercises = exercises; self.hevyID = hevyID
-        self.offDay = offDay
+        self.offDay = offDay; self.kind = kind; self.place = place
     }
 
     public var isOffDay: Bool { offDay ?? false }

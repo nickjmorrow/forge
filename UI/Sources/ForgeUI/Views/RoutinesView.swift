@@ -6,8 +6,17 @@ import SwiftUI
 /// Mac routines: the list on the left (drag to reorder), the whole selected routine on the right, read-only until you press Edit.
 struct RoutinesView: View {
     @Environment(AppModel.self) private var model
+    /// Strength or Cardio: which routines this page lists and what a new one is.
+    let kind: RoutineKind
     /// Kept across launches, so a live reload comes back on the same workout.
-    @AppStorage("macRoutineSelection") private var selection: String?
+    @AppStorage("macRoutineSelection") private var strengthSelection: String?
+    @AppStorage("macCardioSelection") private var cardioSelection: String?
+    private var selection: String? {
+        get { kind == .cardio ? cardioSelection : strengthSelection }
+        nonmutating set { if kind == .cardio { cardioSelection = newValue } else { strengthSelection = newValue } }
+    }
+    private var listed: [Routine] { model.routines(kind) }
+    private var noun: String { kind == .cardio ? "Session" : "Workout" }
     @State private var created: String?
     @State private var deleting: Routine?
     /// Set by the open routine while it has unsaved edits; leaving it then asks first.
@@ -24,12 +33,12 @@ struct RoutinesView: View {
                 detail.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .screenSurface()
-            .navigationTitle("Workouts")
+            .navigationTitle(kind.title)
             .toolbar {
-                ToolbarItem(placement: .primaryAction) { Button("New Workout", systemImage: "plus") { leave(.new) }.help("New Workout") }
+                ToolbarItem(placement: .primaryAction) { Button("New \(noun)", systemImage: "plus") { leave(.new) }.help("New \(noun)") }
             }
-            .onAppear { if selection == nil { selection = model.routines.first?.id } }
-            .onChange(of: model.routines.map(\.id)) { _, ids in
+            .onAppear { if selection == nil || !listed.contains(where: { $0.id == selection }) { selection = listed.first?.id } }
+            .onChange(of: listed.map(\.id)) { _, ids in
                 if let s = selection, !ids.contains(s) { selection = ids.first }
             }
             .confirmationDialog("Delete \(deleting?.title ?? "workout")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -61,7 +70,7 @@ struct RoutinesView: View {
     private var routineList: some View {
         // Selection is drawn here rather than by the system, which would paint it in the Mac's accent color instead of ink.
         List {
-            ForEach(model.routines) { r in
+            ForEach(listed) { r in
                 Button { leave(.select(r.id)) } label: {
                     HStack(spacing: Space.s) {
                         IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
@@ -86,11 +95,7 @@ struct RoutinesView: View {
                     Button("Delete", systemImage: "trash", role: .destructive) { deleting = r }
                 }
             }
-            .onMove { source, destination in
-                var ids = model.routines.map(\.id)
-                ids.move(fromOffsets: source, toOffset: destination)
-                model.reorderRoutines(ids)
-            }
+            .onMove { source, destination in model.moveRoutines(in: listed.map(\.id), from: source, to: destination) }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -98,22 +103,23 @@ struct RoutinesView: View {
     }
 
     @ViewBuilder private var detail: some View {
-        if let routine = model.routines.first(where: { $0.id == selection }) {
+        if let routine = listed.first(where: { $0.id == selection }) {
             RoutineDetail(routine: routine, startsEditing: created == routine.id, hasUnsavedEdits: $hasUnsavedEdits, onDelete: { deleting = routine })
                 .id(routine.id)
-        } else if model.routines.isEmpty {
-            EmptyState("No workouts yet", systemImage: "list.bullet.rectangle",
-                       message: model.exercises.isEmpty ? "Add the starter exercises, then build a workout from them." : "A workout is the lifting plan your phone starts a session from.") {
+        } else if listed.isEmpty {
+            EmptyState(kind == .cardio ? "No cardio sessions yet" : "No workouts yet", systemImage: kind == .cardio ? "figure.run" : "list.bullet.rectangle",
+                       message: kind == .cardio ? "A cardio session is a run, ride or row your phone or Watch starts, indoors or outdoors."
+                           : model.exercises.isEmpty ? "Add the starter exercises, then build a workout from them." : "A workout is the lifting plan your phone starts a session from.") {
                 if model.exercises.isEmpty { Button("Add Starter Exercises") { model.addStarterLibrary() } }
-                Button("New Workout") { leave(.new) }.buttonStyle(.primary(compact: true))
+                Button("New \(noun)") { leave(.new) }.buttonStyle(.primary(compact: true))
             }
         } else {
-            EmptyState("Select a workout", systemImage: "list.bullet.rectangle")
+            EmptyState("Select a \(noun.lowercased())", systemImage: "list.bullet.rectangle")
         }
     }
 
     private func newRoutine() {
-        let routine = Routine(title: "New Workout", position: model.routines.count)
+        let routine = Routine(title: "New \(noun)", position: model.routines.count, kind: kind)
         model.saveRoutine(routine)
         created = routine.id
         selection = routine.id

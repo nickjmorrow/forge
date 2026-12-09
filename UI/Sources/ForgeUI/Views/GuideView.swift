@@ -206,30 +206,6 @@ extension View {
     }
 }
 
-/// The guides, to read during a workout. Nothing here can change a guide or the workout.
-struct GuideListSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List {
-                ForEach(model.guides) { guide in
-                    NavigationLink(value: GuideRoute(id: guide.id, editable: false)) { GuideRow(guide: guide) }
-                }
-                .listRowBackground(ThemeColor.card.view)
-            }
-            .listSurface()
-            .guideDestinations()
-            .navigationTitle("Routines")
-            .inlineTitle()
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
-        .sharedTheme(.forge)
-    }
-}
-
-/// The "Routines" rows on the Workout tab's home: open one to read it, or edit, duplicate, delete and reorder.
 struct GuidesHomeSection: View {
     @Environment(AppModel.self) private var model
     @State private var editing: EditTarget?
@@ -239,7 +215,7 @@ struct GuidesHomeSection: View {
 
     var body: some View {
         Section("Routines") {
-            ForEach(model.guides) { guide in
+            ForEach(model.listedGuides) { guide in
                 HStack(spacing: Space.s) {
                     NavigationLink(value: GuideRoute(id: guide.id, editable: true)) { GuideRow(guide: guide, doneThisWeek: model.guideDaysThisWeek(guide.id)) }
                     GuideDoneButton(guide: guide)
@@ -254,10 +230,10 @@ struct GuidesHomeSection: View {
                         Button("Edit") { editing = EditTarget(guide: guide) }.tint(ThemeColor.info)
                     }
             }
-            .onMove { source, destination in
-                var ids = model.guides.map(\.id)
-                ids.move(fromOffsets: source, toOffset: destination)
-                model.reorderGuides(ids)
+            .onMove { source, destination in model.moveGuides(in: model.listedGuides.map(\.id), from: source, to: destination) }
+            // Bodyweight: sets logged through the day, with no session to start.
+            ForEach(model.routines(.bodyweight)) { r in
+                NavigationLink { DailySetsView(routineID: r.id) } label: { DailySetsRow(routine: r) }
             }
             Button { editing = EditTarget(guide: nil) } label: { Label("New Routine", systemImage: "plus") }
                 .sheet(item: $editing) { target in

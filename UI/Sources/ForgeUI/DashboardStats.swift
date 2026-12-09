@@ -54,7 +54,8 @@ public enum DashboardStats {
         for w in workouts {
             guard let i = index[weekStart(of: Date(timeIntervalSince1970: Double(w.startedAt) / 1000), calendar: calendar)] else { continue }
             totals[i].workouts += 1
-            if let end = w.endedAt, end > w.startedAt { totals[i].seconds += Int((end - w.startedAt) / 1000) }
+            // A bodyweight log spans the day it was kept, not time spent training.
+            if w.kind != .bodyweight, let end = w.endedAt, end > w.startedAt { totals[i].seconds += Int((end - w.startedAt) / 1000) }
         }
         return totals
     }

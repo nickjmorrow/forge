@@ -16,7 +16,6 @@ public struct ActiveWorkoutView: View {
     @State private var swapIndex: Int?
     @State private var confirmLeave = false
     @State private var message: String?
-    @State private var showGuides = false
     /// Reordering shows each exercise as one draggable line; the cards come back when it ends.
     @State private var reordering = false
 
@@ -39,11 +38,6 @@ public struct ActiveWorkoutView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { leave() } label: { Label("Leave workout", systemImage: "xmark") }
                 }
-                if !model.guides.isEmpty, !reordering {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { showGuides = true } label: { Label("Routines", systemImage: "book") }
-                    }
-                }
                 ToolbarItem(placement: .primaryAction) {
                     if reordering { Button("Done") { reordering = false }.bold() } else { Button("Finish") { finish() }.bold() }
                 }
@@ -54,7 +48,6 @@ public struct ActiveWorkoutView: View {
                 }
                 #endif
             }
-            .sheet(isPresented: $showGuides) { GuideListSheet() }
             .sheet(isPresented: $showPicker) { ExercisePickerView { session.addExercise($0) } }
             .sheet(item: Binding(get: { swapIndex.map(SwapTarget.init) }, set: { swapIndex = $0?.index })) { target in
                 ExercisePickerView { session.swapExercise(at: target.index, with: $0) }
