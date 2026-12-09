@@ -227,6 +227,10 @@ enum Schema {
             ALTER TABLE routines ADD COLUMN days TEXT;
             """)
         }
+        m.registerMigration("v14") { db in
+            // An outdoor run's route: a JSON array of location fixes. Nothing already stored changes.
+            try db.execute(sql: "ALTER TABLE workouts ADD COLUMN route TEXT")
+        }
         return m
     }
 }

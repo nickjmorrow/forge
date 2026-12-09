@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ForgeCore",
-    platforms: [.macOS(.v15), .iOS(.v18)],
+    platforms: [.macOS(.v15), .iOS(.v18), .watchOS(.v11)],
     products: [.library(name: "ForgeCore", targets: ["ForgeCore"])],
     dependencies: [.package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0")],
     targets: [

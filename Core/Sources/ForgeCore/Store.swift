@@ -112,7 +112,12 @@ enum Store {
         return Workout(id: id, title: r["title"], startedAt: r["started_at"], endedAt: r["ended_at"], routineID: r["routine_id"],
                        notes: r["notes"],
                        exercises: try blocks(table: "workout_exercises", setTable: "workout_sets", keyColumn: "workout_id", key: id, db),
-                       hevyID: r["hevy_id"], offDay: offDay(r), kind: kind(r), place: place(r))
+                       hevyID: r["hevy_id"], offDay: offDay(r), kind: kind(r), place: place(r), route: try route(r))
+    }
+
+    static func route(_ r: Row) throws -> [TrackPoint]? {
+        guard let text = r["route"] as String? else { return nil }
+        return try JSONDecoder().decode([TrackPoint].self, from: Data(text.utf8))
     }
 
     /// Stored as 0/1; read back as nil when off so a workout round-trips unchanged whether or not it ever carried the field.
@@ -122,8 +127,9 @@ enum Store {
 
     static func writeWorkout(_ w: Workout, _ db: Database) throws {
         try db.execute(sql: "DELETE FROM workouts WHERE id = ?", arguments: [w.id])
-        try db.execute(sql: "INSERT INTO workouts (id, title, started_at, ended_at, routine_id, notes, hevy_id, off_day, kind, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                       arguments: [w.id, w.title, w.startedAt, w.endedAt, w.routineID, w.notes, w.hevyID, w.isOffDay, w.kind?.rawValue, w.place?.rawValue])
+        try db.execute(sql: "INSERT INTO workouts (id, title, started_at, ended_at, routine_id, notes, hevy_id, off_day, kind, place, route) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                       arguments: [w.id, w.title, w.startedAt, w.endedAt, w.routineID, w.notes, w.hevyID, w.isOffDay, w.kind?.rawValue, w.place?.rawValue,
+                                   try w.route.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }])
         try writeBlocks(w.exercises, table: "workout_exercises", setTable: "workout_sets", keyColumn: "workout_id", key: w.id, db)
     }
 

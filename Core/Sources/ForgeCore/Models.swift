@@ -171,13 +171,15 @@ public struct Workout: Codable, Sendable, Equatable, Identifiable {
     public var kind: RoutineKind?
     /// Indoors or outdoors, for a cardio session.
     public var place: CardioPlace?
+    /// Where an outdoor run went: the location fixes that counted, in order. Nil for everything else.
+    public var route: [TrackPoint]?
 
     public init(id: String = UUID().uuidString, title: String, startedAt: Int64, endedAt: Int64? = nil,
                 routineID: String? = nil, notes: String? = nil, exercises: [ExerciseBlock] = [], hevyID: String? = nil,
-                offDay: Bool? = nil, kind: RoutineKind? = nil, place: CardioPlace? = nil) {
+                offDay: Bool? = nil, kind: RoutineKind? = nil, place: CardioPlace? = nil, route: [TrackPoint]? = nil) {
         self.id = id; self.title = title; self.startedAt = startedAt; self.endedAt = endedAt
         self.routineID = routineID; self.notes = notes; self.exercises = exercises; self.hevyID = hevyID
-        self.offDay = offDay; self.kind = kind; self.place = place
+        self.offDay = offDay; self.kind = kind; self.place = place; self.route = route
     }
 
     public var isOffDay: Bool { offDay ?? false }

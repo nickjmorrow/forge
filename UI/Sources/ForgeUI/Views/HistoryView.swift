@@ -280,6 +280,7 @@ struct WorkoutDetailView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
             }
+            if let route = workout.route, route.count > 1 { RunRouteSection(route: route, unit: model.unit) }
             if let r = model.recovery(for: workout) {
                 Section("Recovery that morning") {
                     if let sleep = r.sleepSeconds { LabeledContent("Sleep", value: DisplayFormat.duration(seconds: sleep)) }

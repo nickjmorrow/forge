@@ -50,13 +50,7 @@ public final class CardioSession {
 
     /// The session as a workout, ended at `now`: completed, kind cardio, with this session's place.
     public func workout(endingAt now: Date) -> Workout {
-        let seconds = movingSeconds(now: now)
-        let meters = place == .outdoor && track.distanceMeters > 0 ? track.distanceMeters.rounded() : nil
-        let blocks = routine.exercises.first.map {
-            [ExerciseBlock(exerciseID: $0.exerciseID, sets: [SetEntry(durationSeconds: seconds, distanceMeters: meters, completed: true)])]
-        } ?? []
-        return Workout(title: routine.title, startedAt: track.startedAt, endedAt: Self.millis(now), routineID: routine.id, exercises: blocks,
-                       kind: .cardio, place: place)
+        track.workout(routine: routine, place: place, endedAt: Self.millis(now))
     }
 
     static func millis(_ d: Date) -> Int64 { Int64((d.timeIntervalSince1970 * 1000).rounded()) }

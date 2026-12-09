@@ -58,6 +58,7 @@ ROUTINE_SHAPE = ("A routine object: {title, id?, folder?, position?, " + ICON_TE
                  "days?: [1-7] the weekdays it is usually done, 1 = Monday ([] clears): on those days the app lists it first with a small Suggested tag, and says nothing otherwise. "
                  "With an existing id it replaces that routine.")
 WORKOUT_SHAPE = ("A workout object: {title, startedAt (ISO-8601, required), endedAt?, notes?, routineID?, offDay?: true for a deliberately lighter session (kept in history, never used as 'last time'), kind?: strength|cardio|bodyweight, place?: indoor|outdoor (cardio; both left out keep what the workout had), id?, exercises: same shape as routines}. "
+                 "Reads of an outdoor run also give routePoints, mileSplits and kmSplits ([{meters, seconds}]); the route itself is kept as it was on any write. "
                  "Sets default to completed. With an existing id it replaces that workout.")
 GUIDE_SHAPE = ("A guide object: {title, id?, notes? (one line for the whole guide, e.g. reps or hold time), position?, " + ICON_TEXT + ", sections: [{title?, steps: [{name, cue? (how to do it), figure? (a looping line drawing of the movement: send it back exactly as you read it, because leaving it out removes it)}]}]}. "
                "With an existing id it replaces that guide, so send the whole guide.")

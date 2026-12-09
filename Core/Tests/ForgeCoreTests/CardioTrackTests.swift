@@ -37,4 +37,52 @@ import Testing
         #expect(abs(t.distanceMeters - 40) < 1)
         #expect(t.pace(at: 20_000) != nil)
     }
+
+    @Test func splitsAreTheTimeForEachWholeMileAndTheRest() {
+        // 1 mile at 4 m/s, then 1 mile at 2 m/s, then 200 m more at 2 m/s: made-up points every 10 s.
+        var t = CardioTrack(startedAt: 0)
+        var meters = 0.0, s: Int64 = 0
+        while meters < 2 * 1609.344 + 200 {
+            t.add(north(meters, s))
+            meters += meters < 1609.344 ? 40 : 20
+            s += 10
+        }
+        let splits = Splits.of(t.points, unitMeters: 1609.344)
+        #expect(splits.count == 3)
+        #expect(abs(splits[0].seconds - 1609.344 / 4) < 5)
+        #expect(abs(splits[1].seconds - 1609.344 / 2) < 10)   // its first 30 m were still at 4 m/s
+        #expect(abs(splits[2].meters - 200) < 25 && splits[2].meters < 1609)
+    }
+
+    @Test func aPauseInTheMiddleLeavesItsGapOutOfTheSplits() {
+        var t = CardioTrack(startedAt: 0)
+        t.add(north(0, 0)); t.add(north(500, 125))      // 4 m/s
+        t.pause(at: 125_000)
+        t.resume(at: 725_000)                          // ten minutes stopped, 300 m away
+        t.add(north(800, 725)); t.add(north(1300, 850))
+        #expect(t.points[2].resumed == true && t.points[1].resumed == nil)
+        let km = Splits.of(t.points, unitMeters: 1000)
+        #expect(km.count == 1 && abs(km[0].seconds - 250) < 1)   // 1000 m in 250 s, the stop left out
+    }
+
+    @Test func autoPauseWaitsFiveStoppedSecondsAndResumesOnAWalk() {
+        var a = AutoPause()
+        #expect(a.update(speed: 3, at: 0, isPaused: false) == nil)
+        #expect(a.update(speed: 0.2, at: 1000, isPaused: false) == nil)
+        #expect(a.update(speed: 0.1, at: 4000, isPaused: false) == nil)       // 3 s stopped: not yet
+        #expect(a.update(speed: 0.1, at: 6000, isPaused: false) == .pause)    // 5 s
+        #expect(a.update(speed: 0.9, at: 7000, isPaused: true) == nil)        // shuffling
+        #expect(a.update(speed: 1.5, at: 8000, isPaused: true) == .resume)
+        #expect(a.update(speed: nil, at: 9000, isPaused: false) == nil)       // no speed: no change
+    }
+
+    @Test func autoPauseNeverEndsAPauseTheRunnerChose() {
+        var a = AutoPause()
+        #expect(a.update(speed: 3, at: 0, isPaused: true) == nil)
+        #expect(a.update(speed: 0.1, at: 1000, isPaused: false) == nil)
+        #expect(a.update(speed: 0.1, at: 3000, isPaused: false) == nil)
+        #expect(a.update(speed: 3, at: 4000, isPaused: false) == nil)         // moved off before 5 s: no pause
+        #expect(a.update(speed: 0.1, at: 5000, isPaused: false) == nil)
+        #expect(a.update(speed: 0.1, at: 9000, isPaused: false) == nil)
+    }
 }

@@ -210,7 +210,7 @@ extension Forge {
         let workout = Workout(id: input.id ?? UUID().uuidString, title: input.title, startedAt: started, endedAt: ended, routineID: input.routineID,
                               notes: input.notes, exercises: try blocks(from: input.exercises, setsCompleted: true),
                               hevyID: existing?.hevyID,
-                              offDay: input.offDay == true ? true : nil, kind: kind, place: place)
+                              offDay: input.offDay == true ? true : nil, kind: kind, place: place, route: existing?.route)
         try perform([.putWorkout(workout)], author: author)
         return workout
     }

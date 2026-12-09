@@ -38,7 +38,7 @@ private final class FakeFeed: LocationFeed {
         let s = CardioSession(routine: routine, place: .indoor, feed: feed, now: start)
         #expect(feed.send == nil)
         let w = s.end(now: start.addingTimeInterval(600))
-        #expect(w.place == .indoor && w.exercises[0].sets[0].durationSeconds == 600 && w.exercises[0].sets[0].distanceMeters == nil)
+        #expect(w.place == .indoor && w.exercises[0].sets[0].durationSeconds == 600 && w.exercises[0].sets[0].distanceMeters == nil && w.route == nil)
     }
 
     @Test func historyShowsARunsDistanceNotAWeightTotal() {

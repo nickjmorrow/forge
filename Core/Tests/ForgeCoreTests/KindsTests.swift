@@ -32,6 +32,17 @@ import Testing
         #expect(kept.kind == .cardio && kept.place == .indoor)
     }
 
+    @Test func aRunKeepsItsRouteThroughSavingAndEditing() throws {
+        let f = try Forge.inMemory()
+        let route = [TrackPoint(latitude: 0, longitude: 0, at: 0), TrackPoint(latitude: 0.001, longitude: 0, at: 30000, resumed: true)]
+        let run = Workout(title: "Run", startedAt: 0, endedAt: 60000, kind: .cardio, place: .outdoor, route: route)
+        try f.perform([.putWorkout(run)], author: .me)
+        #expect(try f.workout(id: run.id)?.route == route)
+        let edited = try f.putWorkout(WorkoutInput(id: run.id, title: "Morning run", startedAt: "1970-01-01T00:00:00Z"), author: .me)
+        #expect(edited.route == route && edited.title == "Morning run")
+        #expect(try f.workout(id: Workout(title: "Lift", startedAt: 0).id)?.route == nil)
+    }
+
     @Test func oldWorkoutsGetTheirKindFromTheirRoutineOrExercises() {
         let tracking: (String) -> TrackingType? = { ["run": .distanceDuration, "squat": .weightReps][$0] }
         let run = Workout(title: "Run", startedAt: 0, exercises: [ExerciseBlock(exerciseID: "run")])

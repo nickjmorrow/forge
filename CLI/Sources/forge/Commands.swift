@@ -263,10 +263,20 @@ struct WorkoutView: Codable {
     var offDay: Bool?
     var kind: RoutineKind?
     var place: CardioPlace?
+    /// An outdoor run's route, summed up: how many location fixes it has and the time for each mile and kilometer
+    /// (the points themselves stay in the database).
+    var routePoints: Int?
+    var mileSplits: [Split]?
+    var kmSplits: [Split]?
     var exercises: [RoutineView.Block]
 
     init(_ w: Workout, names: [String: String]) {
         kind = w.kind; place = w.place
+        if let route = w.route, !route.isEmpty {
+            routePoints = route.count
+            mileSplits = Splits.of(route, unitMeters: 1609.344)
+            kmSplits = Splits.of(route, unitMeters: 1000)
+        }
         func iso(_ ms: Int64) -> String { ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: Double(ms) / 1000)) }
         id = w.id; title = w.title; startedAt = iso(w.startedAt); endedAt = w.endedAt.map(iso); notes = w.notes; routineID = w.routineID; offDay = w.offDay
         exercises = w.exercises.map { RoutineView.Block(exerciseID: $0.exerciseID, name: names[$0.exerciseID] ?? $0.exerciseID, notes: $0.notes,
