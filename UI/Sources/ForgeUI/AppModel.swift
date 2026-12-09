@@ -11,7 +11,6 @@ public final class AppModel {
     public private(set) var exercises: [Exercise] = []
     public private(set) var routines: [Routine] = []
     public private(set) var guides: [Guide] = []
-    public private(set) var plan: [PlanItem] = []
     /// Guides marked done in the last five weeks, newest first.
     public private(set) var guideDays: [GuideDone] = []
     public private(set) var workouts: [Workout] = []
@@ -83,7 +82,6 @@ public final class AppModel {
             exercises = try forge.exercises()
             routines = try forge.routines()
             guides = try forge.guides()
-            plan = try forge.planItems()
             guideDays = try forge.guideDays(since: Forge.dayString(Date().addingTimeInterval(-35 * 86_400)))
             workouts = try forge.workouts(limit: 1000)
             bodyweights = try forge.bodyweights()
@@ -259,23 +257,6 @@ public final class AppModel {
 
     public func deleteGuide(id: String) { act { try forge.perform([.deleteGuide(id: id)], author: .me) } }
     public func reorderGuides(_ ids: [String]) { act { try forge.reorderGuides(ids, author: .me) } }
-
-    // MARK: plan
-
-    /// Saves the line tidied up (see `PlanItem.normalized`). Returns false, with `lastError` set, when it can't be saved.
-    @discardableResult
-    public func savePlanItem(_ p: PlanItem) -> Bool {
-        var saved = false
-        act {
-            var edited = try p.normalized()
-            edited.updatedAt = Forge.nowMillis()
-            try forge.perform([.putPlanItem(edited)], author: .me)
-            saved = true
-        }
-        return saved
-    }
-
-    public func deletePlanItem(id: String) { act { try forge.perform([.deletePlanItem(id: id)], author: .me) } }
 
     // MARK: guide days
 

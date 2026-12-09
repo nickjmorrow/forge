@@ -27,7 +27,6 @@ public struct StartWorkoutView: View {
                         .padding(.vertical, Space.xs)
                     }.listRowBackground(ThemeColor.card.view)
                 }
-                PlanWeekSection()
                 Section("Workouts") {
                     ForEach(model.routines) { r in
                         HStack(spacing: Space.m) {
