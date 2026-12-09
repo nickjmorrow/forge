@@ -444,12 +444,13 @@ private struct SetRow: View, Equatable {
             // A ramp-up set says what it is instead of last time's numbers: lighter sets ahead of the work.
             Group {
                 if let share = entry.rampPercent {
-                    Text("Ramp · \(Int((share * 100).rounded()))%")
+                    Chip("Ramp · \(Int((share * 100).rounded()))%")
                 } else {
                     Text(previous.map { SetFormat.describe($0, tracking: tracking, unit: unit) } ?? "–")
+                        .textRole(.figureFootnote).foregroundStyle(ThemeColor.dim)
                 }
             }
-            .textRole(.figureFootnote).foregroundStyle(ThemeColor.dim).frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity)
             ForEach(tracking.columns, id: \.self) { column in
                 ValueField(placeholder: previous.map { column.text(of: $0, unit: unit) } ?? "", initial: column.text(of: entry, unit: unit)) { text in
                     edit { s, b, j in s.update(exercise: b, set: j) { column.apply(text, to: &$0, unit: unit) } }

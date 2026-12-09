@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Forge — Upper A · Warm-up States</title>
+  <style>
+    :root {
+      --color-background: #0B0908;
+      --color-bar: #12100F;
+      --color-card: #161412;
+      --color-field: #1C1A18;
+      --color-raised: #262322;
+      --color-line: #3D3936;
+      --color-text: #F5EFE6;
+      --color-dim: #D5CCC0;
+      --color-faint: #8C8276;
+      --color-accent: #FF4B0C;
+      --color-accentBright: #FF5B21;
+      --color-onAccent: #0B0908;
+      --color-done: #FF4B0C;
+      --color-danger: #FF6B8F;
+      --color-warning: #DCB565;
+      --color-info: #86B9D8;
+      --color-record: #DCB565;
+
+      /* Studio Glass tokens */
+      --glass-card-bg: rgba(255, 248, 240, 0.045);
+      --glass-card-border: rgba(255, 248, 240, 0.10);
+      --glass-field-bg: rgba(255, 248, 240, 0.07);
+      --accent-glow: 0 6px 18px rgba(255, 75, 12, 0.35);
+
+      /* Spacing scale (pt/px) */
+      --space-xxs: 2px;
+      --space-xs: 4px;
+      --space-s: 8px;
+      --space-m: 12px;
+      --space-l: 16px;
+      --space-xl: 24px;
+      --space-xxl: 32px;
+
+      /* Radii */
+      --radius-xxs: 2px;
+      --radius-xs: 4px;
+      --radius-small: 6px;
+      --radius-control: 10px;
+      --radius-card: 12px;
+      --radius-sheet: 20px;
+      --radius-widget: 22px;
+      --radius-widgetInset: 16px;
+
+      /* Motion */
+      --motion-press: 150ms;
+      --motion-standard: 280ms;
+      --motion-settle: 400ms;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      background-color: var(--color-background);
+      color: var(--color-text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(255, 75, 12, 0.06) 0%, transparent 55%),
+        var(--color-background);
+      padding: var(--space-xxl) var(--space-l);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-xl);
+    }
+
+    /* Presentation stage for the two side-by-side 402pt screens */
+    .stage {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: flex-start;
+      gap: var(--space-xxl);
+      width: 100%;
+      max-width: 900px;
+    }
+
+    .state-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-m);
+    }
+
+    .state-caption {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--color-faint);
+    }
+
+    /* 402 pt wide x 874 pt tall iPhone screen */
+    .phone-screen {
+      width: 402px;
+      min-height: 874px;
+      background:
+        radial-gradient(ellipse 90% 42% at 82% 8%, rgba(255, 75, 12, 0.13) 0%, transparent 70%),
+        linear-gradient(180deg, #100D0C 0%, #070606 100%);
+      border-radius: 36px;
+      border: 1px solid rgba(255, 248, 240, 0.10);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Top Bar */
+    .top-bar {
+      height: 52px;
+      padding: var(--space-xs) var(--space-l);
+      background: var(--color-bar);
+      border-bottom: 1px solid rgba(255, 248, 240, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .icon-btn-close {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-control);
+      background: transparent;
+      border: none;
+      color: var(--color-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color var(--motion-press) ease;
+    }
+
+    .icon-btn-close:hover {
+      background: var(--glass-field-bg);
+    }
+
+    .top-title {
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 24px;
+      color: var(--color-text);
+      letter-spacing: -0.01em;
+    }
+
+    .btn-finish {
+      min-height: 44px;
+      padding: 0 var(--space-l);
+      border-radius: var(--radius-card);
+      background: var(--color-accent);
+      color: var(--color-onAccent);
+      border: none;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--accent-glow);
+      transition: background-color var(--motion-press) ease, transform var(--motion-press) ease;
+    }
+
+    .btn-finish:hover {
+      background: var(--color-accentBright);
+    }
+
+    .btn-finish:active {
+      transform: translateY(1px);
+    }
+
+    /* Screen Body */
+    .screen-body {
+      padding: var(--space-m) var(--space-l) var(--space-xl);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-l);
+      flex: 1;
+    }
+
+    /* Meta row: elapsed time + Off day chip */
+    .meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 24px;
+    }
+
+    .elapsed-time {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--color-dim);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 var(--space-m);
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 14px;
+      white-space: nowrap;
+    }
+
+    .chip-warning {
+      background: rgba(220, 181, 101, 0.16);
+      color: var(--color-warning);
+      border: 1px solid rgba(220, 181, 101, 0.28);
+    }
+
+    /* SectionLabel */
+    .section-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-m);
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 14px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--color-dim);
+    }
+
+    /* Studio Glass Card */
+    .card {
+      background: var(--glass-card-bg);
+      border: 1px solid var(--glass-card-border);
+      border-radius: var(--radius-widget);
+      padding: var(--space-l);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-m);
+    }
+
+    .card-compact {
+      padding: var(--space-m) var(--space-l);
+      border-radius: var(--radius-widgetInset);
+    }
+
+    /* Warm-up Card */
+    .warmup-header {
+      display: flex;
+      align-items: center;
+      gap: var(--space-s);
+      min-height: 44px;
+    }
+
+    .check-hit {
+      width: 44px;
+      height: 44px;
+      margin: -8px 0 -8px -8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .check-circle {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 1.5px solid var(--color-line);
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--color-onAccent);
+      transition: background-color var(--motion-press) ease, border-color var(--motion-press) ease;
+    }
+
+    .check-hit[aria-pressed="true"] .check-circle {
+      background: var(--color-done);
+      border-color: var(--color-done);
+    }
+
+    .check-circle svg {
+      width: 13px;
+      height: 13px;
+      opacity: 0;
+      transform: scale(0.75);
+      transition: opacity var(--motion-press) ease, transform var(--motion-press) ease;
+    }
+
+    .check-hit[aria-pressed="true"] .check-circle svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .warmup-summary-btn {
+      flex: 1;
+      min-height: 44px;
+      background: transparent;
+      border: none;
+      color: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-s);
+      cursor: pointer;
+      text-align: left;
+      padding: 0;
+    }
+
+    .warmup-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xxs);
+    }
+
+    .warmup-title {
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 22px;
+      color: var(--color-text);
+      transition: color var(--motion-press) ease;
+    }
+
+    .warmup-card.is-done .warmup-title {
+      color: var(--color-dim);
+      text-decoration: line-through;
+      text-decoration-color: var(--color-faint);
+    }
+
+    .warmup-meta {
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 17px;
+      color: var(--color-dim);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .warmup-card.is-done .warmup-meta {
+      color: var(--color-faint);
+    }
+
+    .chevron-icon {
+      width: 20px;
+      height: 20px;
+      color: var(--color-faint);
+      flex-shrink: 0;
+      transition: transform var(--motion-standard) var(--ease-in-out);
+    }
+
+    .warmup-card[data-expanded="true"] .chevron-icon {
+      transform: rotate(180deg);
+    }
+
+    /* ProgressLine in collapsed state */
+    .progress-line {
+      height: 3px;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--glass-field-bg);
+      overflow: hidden;
+    }
+
+    .progress-line-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--color-accent);
+      transition: width var(--motion-standard) var(--ease-out);
+    }
+
+    .warmup-card.is-done .progress-line-fill {
+      width: 100%;
+    }
+
+    /* Expanded Warm-up Moves */
+    .warmup-moves {
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--radius-control);
+      background: var(--glass-field-bg);
+      overflow: hidden;
+      border: 1px solid rgba(255, 248, 240, 0.06);
+    }
+
+    .warmup-card[data-expanded="false"] .warmup-moves {
+      display: none;
+    }
+
+    .move-row {
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-m);
+      display: flex;
+      align-items: center;
+      gap: var(--space-m);
+      border-bottom: 1px solid var(--color-line);
+      cursor: pointer;
+      background: transparent;
+      border-left: none;
+      border-right: none;
+      border-top: none;
+      width: 100%;
+      text-align: left;
+      color: var(--color-text);
+      transition: background-color var(--motion-press) ease;
+    }
+
+    .move-row:last-child {
+      border-bottom: none;
+    }
+
+    .move-row:hover {
+      background: var(--color-raised);
+    }
+
+    .move-tile {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-small);
+      background: var(--color-field);
+      border: 1px solid rgba(255, 248, 240, 0.08);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .move-tile svg {
+      width: 24px;
+      height: 24px;
+      stroke: var(--color-text);
+      fill: none;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .move-name {
+      flex: 1;
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 20px;
+      color: var(--color-text);
+      text-transform: lowercase;
+    }
+
+    .move-cue-hint {
+      font-size: 12px;
+      color: var(--color-faint);
+    }
+
+    /* Stick-figure looping animations */
+    @keyframes arm-circle-spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes hip-sway {
+      0%, 100% { transform: translateX(-1.5px); }
+      50% { transform: translateX(1.5px); }
+    }
+    @keyframes lunge-reach {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(1.5px, -1.5px); }
+    }
+    @keyframes leg-swing {
+      0%, 100% { transform: rotate(-18deg); }
+      50% { transform: rotate(22deg); }
+    }
+    @keyframes bridge-lift {
+      0%, 100% { transform: translateY(1.5px); }
+      50% { transform: translateY(-2px); }
+    }
+
+    .anim-arm { transform-origin: 12px 9px; animation: arm-circle-spin 2.2s linear infinite; }
+    .anim-hip { animation: hip-sway 1.6s ease-in-out infinite; }
+    .anim-lunge { animation: lunge-reach 2s ease-in-out infinite; }
+    .anim-leg { transform-origin: 11px 13px; animation: leg-swing 1.5s ease-in-out infinite; }
+    .anim-bridge { animation: bridge-lift 2s ease-in-out infinite; }
+
+    /* Easy Bike Card */
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-s);
+    }
+
+    .card-title {
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 25px;
+      color: var(--color-text);
+      letter-spacing: -0.01em;
+    }
+
+    .swap-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-s);
+    }
+
+    .swap-label {
+      font-size: 13px;
+      color: var(--color-dim);
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+
+    .swap-chip {
+      height: 28px;
+      padding: 0 var(--space-m);
+      border-radius: 999px;
+      background: var(--color-raised);
+      border: 1px solid rgba(255, 248, 240, 0.08);
+      color: var(--color-dim);
+      font-size: 12px;
+      font-weight: 400;
+      cursor: pointer;
+      transition: background-color var(--motion-press) ease, color var(--motion-press) ease;
+    }
+
+    .swap-chip:hover,
+    .swap-chip[aria-pressed="true"] {
+      background: rgba(255, 75, 12, 0.16);
+      border-color: rgba(255, 75, 12, 0.35);
+      color: var(--color-text);
+    }
+
+    .inset-set-row {
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-m);
+      border-radius: var(--radius-control);
+      background: var(--glass-field-bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-m);
+    }
+
+    .set-time-label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--color-dim);
+    }
+
+    .set-time-value {
+      font-size: 16px;
+      font-weight: 400;
+      color: var(--color-text);
+      font-variant-numeric: tabular-nums;
+      margin-right: auto;
+    }
+
+    /* Caveat line */
+    .caveat-line {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--color-faint);
+      padding: 0 var(--space-xs);
+    }
+
+    /* Lift Card: Incline Press (Dumbbell) */
+    .lift-header-left {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-s);
+      flex-wrap: wrap;
+    }
+
+    .rest-badge {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--color-dim);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .more-btn {
+      width: 44px;
+      height: 44px;
+      margin: -8px -8px -8px 0;
+      border-radius: var(--radius-control);
+      background: transparent;
+      border: none;
+      color: var(--color-faint);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .set-table {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .set-table-header {
+      display: grid;
+      grid-template-columns: 32px 1fr 48px 48px 44px;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: 0 0 var(--space-s);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-faint);
+      letter-spacing: 0.04em;
+    }
+
+    .set-table-header span:nth-child(3),
+    .set-table-header span:nth-child(4),
+    .set-table-header span:nth-child(5) {
+      text-align: center;
+    }
+
+    .set-row {
+      display: grid;
+      grid-template-columns: 32px 1fr 48px 48px 44px;
+      align-items: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      border-top: 1px solid var(--color-line);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .set-row.is-ramp {
+      opacity: 0.78;
+    }
+
+    .set-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: var(--radius-small);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .set-badge-ramp {
+      border: 1px solid var(--color-line);
+      color: var(--color-dim);
+      background: transparent;
+    }
+
+    .set-badge-work {
+      background: var(--glass-field-bg);
+      color: var(--color-text);
+    }
+
+    .set-prev {
+      font-size: 13px;
+      color: var(--color-dim);
+      display: flex;
+      align-items: center;
+      gap: var(--space-s);
+    }
+
+    .ramp-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 var(--space-s);
+      border-radius: 999px;
+      background: var(--glass-field-bg);
+      color: var(--color-dim);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .set-val {
+      font-size: 15px;
+      font-weight: 400;
+      color: var(--color-text);
+      text-align: center;
+    }
+
+    .set-row .check-hit {
+      margin: 0;
+      justify-self: center;
+    }
+
+    /* Fold indicator line at 874pt */
+    .fold-note {
+      font-size: 11px;
+      color: var(--color-faint);
+      text-align: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .anim-arm, .anim-hip, .anim-lunge, .anim-leg, .anim-bridge {
+        animation: none;
+      }
+      * {
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @media (max-width: 440px) {
+      body {
+        padding: var(--space-l) var(--space-s);
+      }
+      .phone-screen {
+        width: 100%;
+        max-width: 402px;
+        border-radius: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <!-- STATE 1: WARM-UP COLLAPSED (DEFAULT) -->
+    <section class="state-column" aria-label="State 1: Warm-up collapsed">
+      <div class="state-caption">1 · Warm-up collapsed (default)</div>
+      <div class="phone-screen" id="screen-collapsed">
+        <header class="top-bar">
+          <button class="icon-btn-close" type="button" aria-label="Close workout">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+          <h1 class="top-title">Upper A</h1>
+          <button class="btn-finish" type="button">Finish</button>
+        </header>
+
+        <div class="screen-body">
+          <div class="meta-row">
+            <span class="elapsed-time">0:04</span>
+            <span class="chip chip-warning">Off day</span>
+          </div>
+
+          <section class="section-group" aria-label="Before you work out">
+            <div class="section-label">Before you work out</div>
+
+            <!-- Warm-up Card (Collapsed) -->
+            <div class="card card-compact warmup-card" data-expanded="false">
+              <div class="warmup-header">
+                <button class="check-hit warmup-done-toggle" type="button" aria-pressed="false" aria-label="Mark warm-up done">
+                  <span class="check-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                </button>
+                <button class="warmup-summary-btn" type="button" aria-expanded="false">
+                  <span class="warmup-title-wrap">
+                    <span class="warmup-title">Warm-up</span>
+                    <span class="warmup-meta">5 moves · ~3 min</span>
+                  </span>
+                  <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+              </div>
+              <div class="progress-line" aria-hidden="true">
+                <div class="progress-line-fill"></div>
+              </div>
+              <div class="warmup-moves">
+                <button class="move-row" type="button">
+                  <span class="move-tile" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.5"/><line x1="12" y1="7" x2="12" y2="15"/><line x1="12" y1="15" x2="9.5" y2="20"/><line x1="12" y1="15" x2="14.5" y2="20"/><g class="anim-arm"><line x1="6" y1="9" x2="18" y2="9"/></g></svg>
+                  </span>
+                  <span class="move-name">arm circles</span>
+                  <span class="move-cue-hint">How-to</span>
+                </button>
+                <button class="move-row" type="button">
+                  <span class="move-tile" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.5"/><g class="anim-hip"><line x1="12" y1="7" x2="12" y2="14"/><line x1="8.5" y1="10" x2="15.5" y2="10"/></g><line x1="12" y1="14" x2="9.5" y2="20"/><line x1="12" y1="14" x2="14.5" y2="20"/></svg>
+                  </span>
+                  <span class="move-name">hip circles</span>
+                  <span class="move-cue-hint">How-to</span>
+                </button>
+                <button class="move-row" type="button">
+                  <span class="move-tile" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><g class="anim-lunge"><circle cx="14.5" cy="7" r="1.5"/><line x1="13.5" y1="8.5" x2="10.5" y2="14"/><line x1="12.5" y1="10" x2="17" y2="6.5"/></g><line x1="10.5" y1="14" x2="15" y2="19.5"/><line x1="10.5" y1="14" x2="6" y2="19.5"/></svg>
+                  </span>
+                  <span class="move-name">world's greatest stretch</span>
+                  <span class="move-cue-hint">How-to</span>
+                </button>
+                <button class="move-row" type="button">
+                  <span class="move-tile" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="11" cy="5.5" r="1.5"/><line x1="11" y1="7" x2="11" y2="13.5"/><line x1="11" y1="13.5" x2="10" y2="20"/><g class="anim-leg"><line x1="11" y1="13.5" x2="15.5" y2="18.5"/></g></svg>
+                  </span>
+                  <span class="move-name">leg swings</span>
+                  <span class="move-cue-hint">How-to</span>
+                </button>
+                <button class="move-row" type="button">
+                  <span class="move-tile" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><g class="anim-bridge"><circle cx="6.5" cy="14" r="1.5"/><line x1="8" y1="14.5" x2="14.5" y2="12"/></g><line x1="14.5" y1="12" x2="17.5" y2="17.5"/><line x1="6" y1="17.5" x2="18" y2="17.5"/></svg>
+                  </span>
+                  <span class="move-name">glute bridges</span>
+                  <span class="move-cue-hint">How-to</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Warm-up Cardio Card -->
+            <div class="card card-compact">
+              <div class="card-title-row">
+                <h2 class="card-title">Easy bike</h2>
+              </div>
+              <div class="swap-row">
+                <span class="swap-label">or</span>
+                <button class="swap-chip" type="button" aria-pressed="false">Treadmill walk</button>
+                <button class="swap-chip" type="button" aria-pressed="false">Rower</button>
+              </div>
+              <div class="inset-set-row">
+                <span class="set-time-label">TIME</span>
+                <span class="set-time-value">5:00</span>
+                <button class="check-hit" type="button" aria-pressed="false" aria-label="Complete Easy bike">
+                  <span class="check-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <p class="caveat-line">Keep stretches short before heavy sets.</p>
+          </section>
+
+          <!-- First Lift: Incline Press (Dumbbell) -->
+          <section class="card" aria-label="Incline Press (Dumbbell)">
+            <div class="card-title-row">
+              <div class="lift-header-left">
+                <h2 class="card-title">Incline Press (Dumbbell)</h2>
+                <span class="rest-badge">2:00</span>
+              </div>
+              <button class="more-btn" type="button" aria-label="Exercise options">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="5" cy="12" r="1.5" />
+                  <circle cx="12" cy="12" r="1.5" />
+                  <circle cx="19" cy="12" r="1.5" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="set-table">
+              <div class="set-table-header">
+                <span>SET</span>
+                <span>PREVIOUS</span>
+                <span>LB</span>
+                <span>REPS</span>
+                <span></span>
+              </div>
+
+              <div class="set-row is-ramp">
+                <span class="set-badge set-badge-ramp">R</span>
+                <span class="set-prev"><span class="ramp-pill">Ramp · 50%</span></span>
+                <span class="set-val">25</span>
+                <span class="set-val">8</span>
+                <button class="check-hit" type="button" aria-pressed="false" aria-label="Complete ramp set 1">
+                  <span class="check-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                </button>
+              </div>
+
+              <div class="set-row is-ramp">
+                <span class="set-badge set-badge-ramp">R</span>
+                <span class="set-prev"><span class="ramp-pill">Ramp · 70%</span></span>
+                <span class="set-val">35</span>
+                <span class="set-val">3</span>
+                <button class="check-hit" type="button" aria-pressed="false" aria-label="Complete ramp set 2">
+                  <span class="check-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                </button>
+              </div>
+
+              <div class="set-row">
+                <span class="set-badge set-badge-work">1</span>
+                <span class="set-prev">50 × 9</span>
+                <span class="set-val">50</span>
+                <span class="set-val">10</span>
+                <button class="check-hit" type="button" aria-pressed="false" aria-label="Complete set 1">
+                  <span class="check-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                </button>
+              </div>
+
+              <div class="set-row">
+                <span class="set-badge set-badge-work">2</span>
+                <span class="set-prev">50 × 9</span>
+                <span class="set-val">50</span>
+                <span class="set-val">9</span>
+                <button class="check-hit" type="button" aria-pressed="false" aria-label="Complete set 2">
+                  <span class="check-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                </button>
+              </div>
+
+              <div class="set-row">
+                <span class="set-badge set-badge-work">3</span>
+                <span class="set-prev">50 × 9</span>
+                <span class="set-val">50</span>
+                <span class="set-val">8</span>
+                <button class="check-hit" type="button" aria-pressed="false" aria-label="Complete set 3">
+                  <span class="check-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATE 2: WARM-UP EXPANDED -->
+    <section class="state-column" aria-label="State 2: Warm-up expanded">
+      <div class="state-caption">2 · Warm-up expanded</div>
+      <div class="phone-screen" id="screen-expanded">
+        <header class="top-bar">
+          <button class="icon-btn-close" type="button" aria-label="Close workout">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+          <h1 class="top-title">Upper A</h1>
+          <button class="btn-finish" type="button">Finish</button>
+        </header>
+
+        <div class="screen-body">
+          <div class="meta-row">
+            <span class="elapsed-time">0:04</span>
+            <span class="chip chip-warning">Off day</span>
+          </div>
+
+          <section class="section-group" aria-label="Before you work out">
+            <div class="section-label">Before you work out</div>
+
+            <!-- Warm-up Card (Expanded) -->
+            <div class="card card-compact warmup-card" data-expanded="true">
+              <div class="warmup-header">
+                <button class="check-hit warmup-done-toggle" type="button" aria-pressed="false" aria-label="Mark warm-up done">
+                  <span class="check-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                </button>
+                <button class="warmup-summary-btn" type="button" aria-expanded="true">
+                  <span class="warmup-title-wrap">
+                    <span class="warmup-title">Warm-up</span>
+                    <span class="warmup-meta">5 moves · ~3 min</span>
+                  </span>
+                  <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+              </div>
+              <div class="progress-line" aria-hidden="true">
+                <div class="progress-line-fill"></div>
+              </div>
+              <div class="warmup-moves">
+                <button class="move-row" type="button">
+                  <span class="move-tile" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.5"/><line x1="12" y1="7" x2="12" y2="15"/><line x1="12" y1="15" x2="9.5" y2="20"/><line x1="12" y1="15" x2="14.5" y2="20"/><g class="anim-arm"><line x1="6" y1="9" x2="18" y2="9"/></g></svg>
+                  </span>
+                  <span class="move-name">arm circles</span>
+                  <span class="move-cue-hint">How-to</span>
+                </button>
+                <button class="move-row" type="button">
+                  <span class="move-tile" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.5"/><g class="anim-hip"><line x1="12" y1="7" x2="12" y2="14"/><line x1="8.5" y1="10" x2="15.5" y2="10"/></g><line x1="12" y1="14" x2="9.5" y2="20"/><line x1="12" y1="14" x2="14.5" y2="20"/></svg>
+                  </span>
+                  <span class="move-name">hip circles</span>
+                  <span class="move-cue-hint">How-to</span>
+                </button>
+                <button class="move-row" type="button">
+                  <span class="move-tile" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><g class="anim-lunge"><circle cx="14.5" cy="7" r="1.5"/><line x1="13.5" y1="8.5" x2="10.5" y2="14"/><line x1="12.5" y1="10" x2="17" y2="6.5"/></g><line x1="10.5" y1="14" x2="15" y2="19.5"/><line x1="10.5" y1="14" x2="6" y2="19.5"/></svg>
+                  </span>
+                  <span class="move-name">world's greatest stretch</span>
+                  <span class="move-cue-hint">How-to</span>
+                </button>
+                <button class="move-row" type="button">
+                  <span class="move-tile" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="11" cy="5.5" r="1.5"/><line x1="11" y1="7" x2="11" y2="13.5"/><line x1="11" y1="13.5" x2="10" y2="20"/><g class="anim-leg"><line x1="11" y1="13.5" x2="15.5" y2="18.5"/></g></svg>
+                  </span>
+                  <span class="move-name">leg swings</span>
+                  <span class="move-cue-hint">How-to</span>
+                </button>
+                <button class="move-row" type="button">
+                  <span class="move-tile" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><g class="anim-bridge"><circle cx="6.5" cy="14" r="1.5"/><line x1="8" y1="14.5" x2="14.5" y2="12"/></g><line x1="14.5" y1="12" x2="17.5" y2="17.5"/><line x1="6" y1="17.5" x2="18" y2="17.5"/></svg>
+                  </span>
+                  <span class="move-name">glute bridges</span>
+                  <span class="move-cue-hint">How-to</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Warm-up Cardio Card -->
+            <div class="card card-compact">
+              <div class="card-title-row">
+                <h2 class="card-title">Easy bike</h2>
+              </div>
+              <div class="swap-row">
+                <span class="swap-label">or</span>
+                <button class="swap-chip" type="button" aria-pressed="false">Treadmill walk</button>
+                <button class="swap-chip" type="button" aria-pressed="false">Rower</button>
+              </div>
+              <div class="inset-set-row">
+                <span class="set-time-label">TIME</span>
+                <span class="set-time-value">5:00</span>
+                <button class="check-hit" type="button" aria-pressed="false" aria-label="Complete Easy bike">
+                  <span class="check-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <p class="caveat-line">Keep stretches short before heavy sets.</p>
+          </section>
+
+          <!-- First Lift: Incline Press (Dumbbell) -->
+          <section class="card" aria-label="Incline Press (Dumbbell)">
+            <div class="card-title-row">
+              <div class="lift-header-left">
+                <h2 class="card-title">Incline Press (Dumbbell)</h2>
+                <span class="rest-badge">2:00</span>
+              </div>
+              <button class="more-btn" type="button" aria-label="Exercise options">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="5" cy="12" r="1.5" />
+                  <circle cx="12" cy="12" r="1.5" />
+                  <circle cx="19" cy="12" r="1.5" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="set-table">
+              <div class="set-table-header">
+                <span>SET</span>
+                <span>PREVIOUS</span>
+                <span>LB</span>
+                <span>REPS</span>
+                <span></span>
+              </div>
+
+              <div class="set-row is-ramp">
+                <span class="set-badge set-badge-ramp">R</span>
+                <span class="set-prev"><span class="ramp-pill">Ramp · 50%</span></span>
+                <span class="set-val">25</span>
+                <span class="set-val">8</span>
+                <button class="check-hit" type="button" aria-pressed="false" aria-label="Complete ramp set 1">
+                  <span class="check-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                </button>
+              </div>
+
+              <div class="set-row is-ramp">
+                <span class="set-badge set-badge-ramp">R</span>
+                <span class="set-prev"><span class="ramp-pill">Ramp · 70%</span></span>
+                <span class="set-val">35</span>
+                <span class="set-val">3</span>
+                <button class="check-hit" type="button" aria-pressed="false" aria-label="Complete ramp set 2">
+                  <span class="check-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                </button>
+              </div>
+
+              <div class="set-row">
+                <span class="set-badge set-badge-work">1</span>
+                <span class="set-prev">50 × 9</span>
+                <span class="set-val">50</span>
+                <span class="set-val">10</span>
+                <button class="check-hit" type="button" aria-pressed="false" aria-label="Complete set 1">
+                  <span class="check-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      // Toggle warm-up expand/collapse
+      document.querySelectorAll('.warmup-summary-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var card = btn.closest('.warmup-card');
+          var expanded = card.getAttribute('data-expanded') === 'true';
+          card.setAttribute('data-expanded', String(!expanded));
+          btn.setAttribute('aria-expanded', String(!expanded));
+        });
+      });
+
+      // Toggle check circles
+      document.querySelectorAll('.check-hit').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var pressed = btn.getAttribute('aria-pressed') === 'true';
+          var next = !pressed;
+          btn.setAttribute('aria-pressed', String(next));
+
+          if (btn.classList.contains('warmup-done-toggle')) {
+            var card = btn.closest('.warmup-card');
+            card.classList.toggle('is-done', next);
+            if (next) {
+              card.setAttribute('data-expanded', 'false');
+              var summary = card.querySelector('.warmup-summary-btn');
+              if (summary) summary.setAttribute('aria-expanded', 'false');
+            }
+          }
+        });
+      });
+
+      // Toggle swap chips
+      document.querySelectorAll('.swap-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          var row = chip.closest('.swap-row');
+          var wasPressed = chip.getAttribute('aria-pressed') === 'true';
+          row.querySelectorAll('.swap-chip').forEach(function (c) {
+            c.setAttribute('aria-pressed', 'false');
+          });
+          chip.setAttribute('aria-pressed', String(!wasPressed));
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -82,28 +82,27 @@ struct PrepSectionView: View {
     }
 }
 
-/// A short guide inside a workout's before part: its moves at a glance, each with its looping drawing, and one check that
-/// marks the whole guide done today (the same mark as on the Routines screen). The title opens the guide for the cues.
+/// A short guide inside a workout's before part, folded to one row by default so the first lift stays on screen: the
+/// check (tickable while folded), the title, how many moves and a rough time, a chevron, and a line that fills once it's
+/// done. Unfolded, each move shows with its looping drawing; a move opens the guide for the cues. Folding isn't kept
+/// between workouts. Ticking it folds it again and it reads as done; leaving it unticked shows nothing.
 struct GuideBlock: View {
     let guide: Guide
     let open: () -> Void
     @Environment(AppModel.self) private var model
+    @State private var isExpanded: Bool
+    @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 32
 
     var body: some View {
         let done = model.isGuideDone(guide.id)
+        let steps = guide.sections.flatMap(\.steps)
         VStack(alignment: .leading, spacing: Space.s) {
-            HStack(spacing: Space.s) {
-                Button(action: open) {
-                    HStack(spacing: Space.xs) {
-                        Text(guide.title).textRole(.headline).foregroundStyle(ThemeColor.text)
-                        Image(systemName: "chevron.right").textRole(.caption).foregroundStyle(ThemeColor.dim).accessibilityHidden(true)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.pressable)
-                .accessibilityHint("Opens the routine with how to do each move")
-                Spacer(minLength: 0)
-                Button { model.toggleGuideDone(guide.id) } label: {
+            HStack(spacing: Space.xs) {
+                Button {
+                    let ticking = !done
+                    model.toggleGuideDone(guide.id)
+                    if ticking { isExpanded = false }
+                } label: {
                     CheckCircle(isDone: done).frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
@@ -111,18 +110,81 @@ struct GuideBlock: View {
                 #if os(iOS)
                     .sensoryFeedback(.success, trigger: done) { _, now in now }
                 #endif
-            }
-            ForEach(Array(guide.sections.flatMap(\.steps).enumerated()), id: \.offset) { _, step in
-                HStack(spacing: Space.s) {
-                    if let figure = step.figure {
-                        FigureView(figure: figure).frame(width: Target.minimum, height: Target.minimum)
+                Button { isExpanded.toggle() } label: {
+                    HStack(spacing: Space.s) {
+                        VStack(alignment: .leading, spacing: Space.xxs) {
+                            Text(guide.title).textRole(.headline)
+                                .foregroundStyle(done ? ThemeColor.dim : ThemeColor.text)
+                                .strikethrough(done)
+                            Text(guide.summary).textRole(.footnote).foregroundStyle(ThemeColor.dim)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.down").textRole(.footnote, weight: .semibold).foregroundStyle(ThemeColor.dim)
+                            .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                            .accessibilityHidden(true)
                     }
-                    Text(step.name).textRole(.callout).foregroundStyle(done ? ThemeColor.dim : ThemeColor.text)
-                    Spacer(minLength: 0)
+                    .frame(minHeight: Target.minimum)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(guide.title)
+                .accessibilityValue("\(guide.summary)\(done ? ", done" : ""), \(isExpanded ? "expanded" : "collapsed")")
+                .accessibilityHint(isExpanded ? "Hides the moves" : "Shows the moves")
+            }
+            ProgressLine(done ? 1 : 0, thickness: 3)
+            if isExpanded {
+                VStack(spacing: 0) {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                        if index > 0 { Rectangle().fill(ThemeColor.line).frame(height: 1).accessibilityHidden(true) }
+                        moveRow(step)
+                    }
+                }
+                .background(ThemeColor.field, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                .transition(.opacity)
             }
         }
-        .padding(.top, Space.xs)
+        .padding(.vertical, Space.xs)
+        .animate(value: isExpanded)
+    }
+
+    init(guide: Guide, isExpanded: Bool = false, open: @escaping () -> Void) {
+        self.guide = guide
+        self.open = open
+        _isExpanded = State(initialValue: isExpanded)
+    }
+
+    private func moveRow(_ step: GuideStep) -> some View {
+        Button(action: open) {
+            HStack(spacing: Space.m) {
+                Group {
+                    if let figure = step.figure { FigureView(figure: figure).padding(Space.xs) } else { Color.clear }
+                }
+                .frame(width: tileSize, height: tileSize)
+                .background(ThemeColor.raised, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+                .accessibilityHidden(true)
+                Text(step.name).textRole(.secondary).foregroundStyle(ThemeColor.text).multilineTextAlignment(.leading)
+                Spacer(minLength: Space.s)
+                Text("How-to").textRole(.caption).foregroundStyle(ThemeColor.dim).accessibilityHidden(true)
+            }
+            .padding(.horizontal, Space.m).padding(.vertical, Space.xs)
+            .frame(minHeight: Target.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(step.name)
+        .accessibilityHint("Opens the routine with how to do each move")
+    }
+}
+
+extension Guide {
+    /// Rough seconds a move takes in a short warm-up, for the folded row's estimate.
+    static let secondsPerMove = 35
+
+    /// "5 moves · ~3 min".
+    var summary: String {
+        let minutes = max(1, Int((Double(stepCount * Self.secondsPerMove) / 60).rounded()))
+        return "\(stepCount) \(stepCount == 1 ? "move" : "moves") · ~\(minutes) min"
     }
 }
 

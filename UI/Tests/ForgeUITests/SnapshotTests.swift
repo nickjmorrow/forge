@@ -127,6 +127,20 @@ import Testing
         }
     }
 
+    @Test func aWarmUpBlockRendersFoldedUnfoldedAndDone() throws {
+        let forge = try Forge.inMemory()
+        try forge.perform([.putGuide(sampleGuide)], author: .me)
+        let model = AppModel(forge: forge, draftStore: nil, defaults: UserDefaults(suiteName: "snap-\(UUID().uuidString)")!)
+        #expect(sampleGuide.summary == "4 moves · ~2 min")
+        let folded = GuideBlock(guide: sampleGuide) {}
+        let unfolded = GuideBlock(guide: sampleGuide, isExpanded: true) {}
+        try png(VStack(spacing: 24) { folded; unfolded }.padding(16).frame(maxHeight: .infinity, alignment: .top).environment(model),
+                width: 402, height: 460, name: "warmup.png")
+        model.toggleGuideDone(sampleGuide.id)
+        try png(GuideBlock(guide: sampleGuide) {}.padding(16).frame(maxHeight: .infinity, alignment: .top).environment(model),
+                width: 402, height: 110, name: "warmup-done.png")
+    }
+
     @Test func guideRendersToAnImage() throws {
         try png(GuideContent(guide: sampleGuide).padding(16), width: 390, height: 700, name: "guide.png")
     }

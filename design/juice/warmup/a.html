@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Forge — Upper A Workout (Collapsed &amp; Expanded Warm-up)</title>
+  <style>
+    :root {
+      --color-background: #0B0908;
+      --color-bar: #12100F;
+      --color-card: #161412;
+      --color-field: #1C1A18;
+      --color-raised: #262322;
+      --color-line: #3D3936;
+      --color-text: #F5EFE6;
+      --color-dim: #D5CCC0;
+      --color-faint: #8C8276;
+      --color-accent: #FF4B0C;
+      --color-accentBright: #FF5B21;
+      --color-onAccent: #0B0908;
+      --color-done: #FF4B0C;
+      --color-danger: #FF6B8F;
+      --color-warning: #DCB565;
+      --color-info: #86B9D8;
+      --color-record: #DCB565;
+
+      /* Studio Glass & Spacing */
+      --glass-card: rgba(255, 248, 240, 0.045);
+      --glass-border: rgba(255, 248, 240, 0.10);
+      --glass-field: rgba(255, 248, 240, 0.07);
+
+      --space-xxs: 2px;
+      --space-xs: 4px;
+      --space-s: 8px;
+      --space-m: 12px;
+      --space-l: 16px;
+      --space-xl: 24px;
+      --space-xxl: 32px;
+
+      --radius-xxs: 2px;
+      --radius-xs: 4px;
+      --radius-small: 6px;
+      --radius-control: 10px;
+      --radius-card: 12px;
+      --radius-sheet: 20px;
+      --radius-widget: 22px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background-color: var(--color-background);
+      color: var(--color-text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      min-height: 100vh;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Desktop presentation stage */
+    .stage {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 60px;
+      padding: 40px 24px 64px;
+      background: var(--color-background);
+    }
+
+    .phone-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      animation: phonesArrive 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .state-caption {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--color-faint);
+    }
+
+    /* iPhone 402 x 874 frame */
+    .phone-frame {
+      position: relative;
+      width: 402px;
+      height: 874px;
+      border-radius: 48px;
+      border: 7px solid var(--color-bar);
+      background:
+        radial-gradient(circle at 82% 88%, rgba(255, 75, 12, 0.13) 0%, rgba(255, 75, 12, 0) 52%),
+        linear-gradient(180deg, #100D0C 0%, #070606 100%);
+      box-shadow: 0 1px 18px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 248, 240, 0.06);
+      overflow: hidden;
+    }
+
+    /* Side button */
+    .phone-side-btn {
+      position: absolute;
+      left: -10px;
+      top: 180px;
+      width: 3px;
+      height: 54px;
+      background: var(--color-bar);
+      border-radius: 2px 0 0 2px;
+    }
+
+    /* Top notch */
+    .phone-notch {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 112px;
+      height: 28px;
+      background: var(--color-bar);
+      border-radius: 0 0 18px 18px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    /* Scrollable screen inside phone */
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-top: 28px;
+      padding-bottom: 24px;
+      scrollbar-width: none;
+    }
+    .phone-screen::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Top bar (scrolls with screen) */
+    .top-bar {
+      height: 44px;
+      padding: 8px 16px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: transparent;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+      color: var(--color-text);
+    }
+
+    .icon-btn-inner {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: var(--color-field);
+      border: 1px solid var(--glass-border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 150ms ease;
+    }
+
+    .icon-btn:hover .icon-btn-inner {
+      background: var(--color-raised);
+    }
+
+    .top-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--color-text);
+      letter-spacing: -0.2px;
+    }
+
+    .finish-btn {
+      min-width: 44px;
+      height: 44px;
+      padding: 0 10px;
+      border: none;
+      background: transparent;
+      color: var(--color-text);
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      border-radius: 10px;
+      transition: color 150ms ease, background-color 150ms ease;
+    }
+    .finish-btn:hover {
+      color: var(--color-accentBright);
+    }
+
+    /* Time row */
+    .time-row {
+      padding: 10px 16px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .elapsed-time {
+      font-size: 16px;
+      font-weight: 400;
+      color: var(--color-dim);
+    }
+
+    .off-day-chip {
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--glass-card);
+      border: 1px solid var(--glass-border);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--color-dim);
+    }
+
+    .off-day-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--color-warning);
+    }
+
+    /* Content container */
+    .content {
+      padding: 16px 16px 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--color-dim);
+      margin-bottom: 8px;
+    }
+
+    /* Glass Card */
+    .card {
+      background: var(--glass-card);
+      border: 1px solid var(--glass-border);
+      border-radius: 22px;
+      padding: 16px;
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;
+    }
+
+    /* Warm-up card */
+    .warmup-card {
+      border-color: rgba(140, 130, 118, 0.28);
+      padding: 12px 16px;
+    }
+
+    .warmup-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 44px;
+      gap: 8px;
+    }
+
+    .warmup-title-btn {
+      flex: 1;
+      min-height: 44px;
+      background: transparent;
+      border: none;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      text-align: left;
+      color: inherit;
+      font-family: inherit;
+    }
+
+    .card-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--color-text);
+      letter-spacing: -0.3px;
+      transition: color 200ms ease;
+    }
+
+    .warmup-meta-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .warmup-meta {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--color-dim);
+      white-space: nowrap;
+    }
+
+    .chevron-icon {
+      color: var(--color-faint);
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+      flex-shrink: 0;
+    }
+
+    .warmup-card.is-open .chevron-icon {
+      transform: rotate(180deg);
+    }
+
+    /* Quiet done state */
+    .warmup-card.is-done .card-title,
+    .warmup-card.is-done .warmup-meta,
+    .warmup-card.is-done .move-name,
+    .warmup-card.is-done .move-count {
+      color: var(--color-faint);
+    }
+
+    /* Check circle button (44x44 tap target) */
+    .check-btn {
+      width: 44px;
+      height: 44px;
+      margin-right: -6px;
+      background: transparent;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+    }
+
+    .check-circle {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1.5px solid var(--color-line);
+      background: var(--color-card);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .check-circle svg {
+      opacity: 0;
+      transform: scale(0.75);
+      transition: opacity 180ms ease, transform 180ms ease;
+      color: var(--color-onAccent);
+    }
+
+    .check-btn[aria-pressed="true"] .check-circle {
+      background: var(--color-done);
+      border-color: var(--color-done);
+    }
+
+    .check-btn[aria-pressed="true"] .check-circle svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Warm-up moves list */
+    .warmup-list {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .warmup-card.is-open .warmup-list {
+      grid-template-rows: 1fr;
+    }
+
+    .warmup-list-inner {
+      overflow: hidden;
+    }
+
+    .warmup-moves {
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .move-row {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: inherit;
+      border-radius: 10px;
+      transition: background-color 150ms ease;
+    }
+
+    .move-row:hover {
+      background: rgba(255, 248, 240, 0.03);
+    }
+
+    .move-tile {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--color-raised);
+      border: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--color-text);
+    }
+
+    .move-name {
+      flex: 1;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--color-text);
+      text-transform: lowercase;
+    }
+
+    .move-count {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--color-dim);
+      padding-right: 4px;
+    }
+
+    /* Looping stick figure animations */
+    @keyframes armCircle {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(24deg); }
+    }
+    @keyframes hipSway {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(1.5px); }
+    }
+    @keyframes lungeReach {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-1.5px); }
+    }
+    @keyframes legSwing {
+      0%, 100% { transform: rotate(-10deg); }
+      50% { transform: rotate(16deg); }
+    }
+    @keyframes gluteBridge {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-2px); }
+    }
+
+    .anim-arm { transform-origin: 12px 10px; animation: armCircle 2.2s ease-in-out infinite; }
+    .anim-hip { animation: hipSway 2s ease-in-out infinite; }
+    .anim-lunge { animation: lungeReach 2.4s ease-in-out infinite; }
+    .anim-leg { transform-origin: 11px 13px; animation: legSwing 1.8s ease-in-out infinite; }
+    .anim-bridge { animation: gluteBridge 2.2s ease-in-out infinite; }
+
+    /* Easy bike card */
+    .card-gap {
+      margin-top: 12px;
+    }
+
+    .swap-row {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .swap-or {
+      font-size: 13px;
+      color: var(--color-dim);
+    }
+
+    .chip {
+      min-height: 32px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--glass-field);
+      border: 1px solid var(--glass-border);
+      color: var(--color-text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 400;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .chip:hover {
+      background: var(--color-raised);
+    }
+
+    .chip.is-selected {
+      border-color: var(--color-accent);
+      color: var(--color-accentBright);
+    }
+
+    .cardio-set-row {
+      margin-top: 12px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--glass-field);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .cardio-time-group {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .col-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-faint);
+      letter-spacing: 0.04em;
+    }
+
+    .cardio-time {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--color-text);
+    }
+
+    /* Caveat */
+    .caveat {
+      margin-top: 8px;
+      margin-bottom: 24px;
+      font-size: 15px;
+      font-weight: 400;
+      color: var(--color-dim);
+    }
+
+    /* Main lift card */
+    .lift-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .rest-pill {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--color-dim);
+      margin-top: 4px;
+    }
+
+    .rest-pill strong {
+      color: var(--color-text);
+      font-weight: 600;
+    }
+
+    /* Set table */
+    .set-table-head {
+      margin-top: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--color-line);
+      display: grid;
+      grid-template-columns: 76px 1fr 56px 56px 36px;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--color-faint);
+      text-transform: uppercase;
+    }
+
+    .set-table-head span:nth-child(3),
+    .set-table-head span:nth-child(4) {
+      text-align: center;
+    }
+
+    .set-rows {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .set-row {
+      min-height: 48px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: var(--glass-field);
+      display: grid;
+      grid-template-columns: 76px 1fr 56px 56px 36px;
+      align-items: center;
+      gap: 4px;
+      transition: background-color 150ms ease;
+    }
+
+    .set-row:hover {
+      background: var(--color-raised);
+    }
+
+    .set-row.is-ramp {
+      background: rgba(255, 248, 240, 0.035);
+    }
+
+    .set-id {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--color-text);
+    }
+
+    .ramp-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 6px;
+      background: var(--color-field);
+      border: 1px solid var(--color-line);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--color-dim);
+    }
+
+    .ramp-pct {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--color-faint);
+    }
+
+    .set-prev {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--color-faint);
+    }
+
+    .set-val {
+      text-align: center;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--color-text);
+    }
+
+    .set-row.is-ramp .set-val {
+      color: var(--color-dim);
+      font-weight: 400;
+    }
+
+    /* Animations */
+    @keyframes phonesArrive {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 900px) {
+      .stage {
+        flex-direction: column;
+        align-items: center;
+        gap: 48px;
+      }
+    }
+
+    @media (max-width: 440px) {
+      .phone-frame {
+        width: calc(100vw - 32px);
+        height: auto;
+        aspect-ratio: 402 / 874;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <!-- LEFT PHONE: Warm-up collapsed by default -->
+    <div class="phone-wrap">
+      <div class="state-caption">1 · Warm-up Collapsed (Default)</div>
+      <div class="phone-frame">
+        <div class="phone-side-btn" aria-hidden="true"></div>
+        <div class="phone-notch" aria-hidden="true"></div>
+        <div class="phone-screen" data-phone="collapsed">
+          <header class="top-bar">
+            <button class="icon-btn" type="button" aria-label="Close workout">
+              <span class="icon-btn-inner">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </span>
+            </button>
+            <div class="top-title">Upper A</div>
+            <button class="finish-btn" type="button">Finish</button>
+          </header>
+
+          <div class="time-row">
+            <span class="elapsed-time tabular">0:04</span>
+            <span class="off-day-chip">
+              <span class="off-day-dot" aria-hidden="true"></span>
+              Off day
+            </span>
+          </div>
+
+          <div class="content">
+            <div class="section-label">Before you work out</div>
+
+            <!-- Warm-up (Collapsed) -->
+            <section class="card warmup-card" aria-label="Warm-up">
+              <div class="warmup-header">
+                <button class="warmup-title-btn" type="button" aria-expanded="false" aria-controls="warmup-list-1">
+                  <span class="card-title">Warm-up</span>
+                  <span class="warmup-meta-group">
+                    <span class="warmup-meta tabular">5 moves · ~3 min</span>
+                    <svg class="chevron-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </span>
+                </button>
+                <button class="check-btn warmup-check" type="button" aria-pressed="false" aria-label="Mark warm-up done">
+                  <span class="check-circle">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+              <div class="warmup-list" id="warmup-list-1">
+                <div class="warmup-list-inner">
+                  <div class="warmup-moves">
+                    <a class="move-row" href="#routine" onclick="return false;">
+                      <span class="move-tile" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="12" cy="5" r="2"></circle>
+                          <line x1="12" y1="7" x2="12" y2="14"></line>
+                          <path class="anim-arm" d="M6 10 L12 9 L18 10"></path>
+                          <path d="M9 20 L12 14 L15 20"></path>
+                        </svg>
+                      </span>
+                      <span class="move-name">arm circles</span>
+                      <span class="move-count tabular">10</span>
+                    </a>
+                    <a class="move-row" href="#routine" onclick="return false;">
+                      <span class="move-tile" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="12" cy="5" r="2"></circle>
+                          <line class="anim-hip" x1="12" y1="7" x2="12" y2="14"></line>
+                          <path class="anim-hip" d="M9 12 A4 2 0 0 0 15 12"></path>
+                          <path d="M9 20 L12 14 L15 20"></path>
+                        </svg>
+                      </span>
+                      <span class="move-name">hip circles</span>
+                      <span class="move-count tabular">10</span>
+                    </a>
+                    <a class="move-row" href="#routine" onclick="return false;">
+                      <span class="move-tile" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="15" cy="6" r="1.8"></circle>
+                          <path class="anim-lunge" d="M14 8 L11 13 L6 19"></path>
+                          <path class="anim-lunge" d="M11 13 L17 19"></path>
+                          <line x1="13" y1="10" x2="13" y2="18"></line>
+                        </svg>
+                      </span>
+                      <span class="move-name">world's greatest stretch</span>
+                      <span class="move-count tabular">5</span>
+                    </a>
+                    <a class="move-row" href="#routine" onclick="return false;">
+                      <span class="move-tile" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="11" cy="5" r="2"></circle>
+                          <line x1="11" y1="7" x2="11" y2="14"></line>
+                          <line x1="11" y1="14" x2="10" y2="20"></line>
+                          <line class="anim-leg" x1="11" y1="14" x2="18" y2="16"></line>
+                        </svg>
+                      </span>
+                      <span class="move-name">leg swings</span>
+                      <span class="move-count tabular">8</span>
+                    </a>
+                    <a class="move-row" href="#routine" onclick="return false;">
+                      <span class="move-tile" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="5" cy="17" r="1.8"></circle>
+                          <path class="anim-bridge" d="M7 17 L13 12 L17 18"></path>
+                          <line x1="4" y1="19" x2="20" y2="19"></line>
+                        </svg>
+                      </span>
+                      <span class="move-name">glute bridges</span>
+                      <span class="move-count tabular">15</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Easy bike -->
+            <section class="card card-gap" aria-label="Easy bike">
+              <div class="card-title">Easy bike</div>
+              <div class="swap-row">
+                <span class="swap-or">or</span>
+                <button class="chip" type="button">Treadmill walk</button>
+                <button class="chip" type="button">Rower</button>
+              </div>
+              <div class="cardio-set-row">
+                <div class="cardio-time-group">
+                  <span class="col-label">TIME</span>
+                  <span class="cardio-time tabular">5:00</span>
+                </div>
+                <button class="check-btn" type="button" aria-pressed="false" aria-label="Complete Easy bike">
+                  <span class="check-circle">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+            </section>
+
+            <p class="caveat">Keep stretches short before heavy sets.</p>
+
+            <!-- First lift: Incline Press (Dumbbell) -->
+            <section class="card" aria-label="Incline Press (Dumbbell)">
+              <div class="lift-header">
+                <div class="card-title">Incline Press (Dumbbell)</div>
+              </div>
+              <div class="rest-pill">Rest <strong class="tabular">2:00</strong></div>
+
+              <div class="set-table-head">
+                <span>SET</span>
+                <span>PREVIOUS</span>
+                <span>LB</span>
+                <span>REPS</span>
+                <span></span>
+              </div>
+
+              <div class="set-rows">
+                <div class="set-row is-ramp">
+                  <div class="set-id">
+                    <span class="ramp-badge">R</span>
+                    <span class="ramp-pct tabular">50%</span>
+                  </div>
+                  <div class="set-prev">Ramp</div>
+                  <div class="set-val tabular">25</div>
+                  <div class="set-val tabular">8</div>
+                  <button class="check-btn" type="button" aria-pressed="false" aria-label="Complete ramp set 1">
+                    <span class="check-circle">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </span>
+                  </button>
+                </div>
+
+                <div class="set-row is-ramp">
+                  <div class="set-id">
+                    <span class="ramp-badge">R</span>
+                    <span class="ramp-pct tabular">70%</span>
+                  </div>
+                  <div class="set-prev">Ramp</div>
+                  <div class="set-val tabular">35</div>
+                  <div class="set-val tabular">3</div>
+                  <button class="check-btn" type="button" aria-pressed="false" aria-label="Complete ramp set 2">
+                    <span class="check-circle">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </span>
+                  </button>
+                </div>
+
+                <div class="set-row">
+                  <div class="set-id tabular">1</div>
+                  <div class="set-prev tabular">50 × 9</div>
+                  <div class="set-val tabular">50</div>
+                  <div class="set-val tabular">10</div>
+                  <button class="check-btn" type="button" aria-pressed="false" aria-label="Complete set 1">
+                    <span class="check-circle">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </span>
+                  </button>
+                </div>
+
+                <div class="set-row">
+                  <div class="set-id tabular">2</div>
+                  <div class="set-prev tabular">50 × 9</div>
+                  <div class="set-val tabular">50</div>
+                  <div class="set-val tabular">9</div>
+                  <button class="check-btn" type="button" aria-pressed="false" aria-label="Complete set 2">
+                    <span class="check-circle">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </span>
+                  </button>
+                </div>
+
+                <div class="set-row">
+                  <div class="set-id tabular">3</div>
+                  <div class="set-prev tabular">50 × 9</div>
+                  <div class="set-val tabular">50</div>
+                  <div class="set-val tabular">8</div>
+                  <button class="check-btn" type="button" aria-pressed="false" aria-label="Complete set 3">
+                    <span class="check-circle">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PHONE: Warm-up expanded -->
+    <div class="phone-wrap">
+      <div class="state-caption">2 · Warm-up Expanded</div>
+      <div class="phone-frame">
+        <div class="phone-side-btn" aria-hidden="true"></div>
+        <div class="phone-notch" aria-hidden="true"></div>
+        <div class="phone-screen" data-phone="expanded">
+          <header class="top-bar">
+            <button class="icon-btn" type="button" aria-label="Close workout">
+              <span class="icon-btn-inner">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </span>
+            </button>
+            <div class="top-title">Upper A</div>
+            <button class="finish-btn" type="button">Finish</button>
+          </header>
+
+          <div class="time-row">
+            <span class="elapsed-time tabular">0:04</span>
+            <span class="off-day-chip">
+              <span class="off-day-dot" aria-hidden="true"></span>
+              Off day
+            </span>
+          </div>
+
+          <div class="content">
+            <div class="section-label">Before you work out</div>
+
+            <!-- Warm-up (Expanded) -->
+            <section class="card warmup-card is-open" aria-label="Warm-up">
+              <div class="warmup-header">
+                <button class="warmup-title-btn" type="button" aria-expanded="true" aria-controls="warmup-list-2">
+                  <span class="card-title">Warm-up</span>
+                  <span class="warmup-meta-group">
+                    <span class="warmup-meta tabular">5 moves · ~3 min</span>
+                    <svg class="chevron-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </span>
+                </button>
+                <button class="check-btn warmup-check" type="button" aria-pressed="false" aria-label="Mark warm-up done">
+                  <span class="check-circle">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+              <div class="warmup-list" id="warmup-list-2">
+                <div class="warmup-list-inner">
+                  <div class="warmup-moves">
+                    <a class="move-row" href="#routine" onclick="return false;">
+                      <span class="move-tile" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="12" cy="5" r="2"></circle>
+                          <line x1="12" y1="7" x2="12" y2="14"></line>
+                          <path class="anim-arm" d="M6 10 L12 9 L18 10"></path>
+                          <path d="M9 20 L12 14 L15 20"></path>
+                        </svg>
+                      </span>
+                      <span class="move-name">arm circles</span>
+                      <span class="move-count tabular">10</span>
+                    </a>
+                    <a class="move-row" href="#routine" onclick="return false;">
+                      <span class="move-tile" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="12" cy="5" r="2"></circle>
+                          <line class="anim-hip" x1="12" y1="7" x2="12" y2="14"></line>
+                          <path class="anim-hip" d="M9 12 A4 2 0 0 0 15 12"></path>
+                          <path d="M9 20 L12 14 L15 20"></path>
+                        </svg>
+                      </span>
+                      <span class="move-name">hip circles</span>
+                      <span class="move-count tabular">10</span>
+                    </a>
+                    <a class="move-row" href="#routine" onclick="return false;">
+                      <span class="move-tile" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="15" cy="6" r="1.8"></circle>
+                          <path class="anim-lunge" d="M14 8 L11 13 L6 19"></path>
+                          <path class="anim-lunge" d="M11 13 L17 19"></path>
+                          <line x1="13" y1="10" x2="13" y2="18"></line>
+                        </svg>
+                      </span>
+                      <span class="move-name">world's greatest stretch</span>
+                      <span class="move-count tabular">5</span>
+                    </a>
+                    <a class="move-row" href="#routine" onclick="return false;">
+                      <span class="move-tile" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="11" cy="5" r="2"></circle>
+                          <line x1="11" y1="7" x2="11" y2="14"></line>
+                          <line x1="11" y1="14" x2="10" y2="20"></line>
+                          <line class="anim-leg" x1="11" y1="14" x2="18" y2="16"></line>
+                        </svg>
+                      </span>
+                      <span class="move-name">leg swings</span>
+                      <span class="move-count tabular">8</span>
+                    </a>
+                    <a class="move-row" href="#routine" onclick="return false;">
+                      <span class="move-tile" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="5" cy="17" r="1.8"></circle>
+                          <path class="anim-bridge" d="M7 17 L13 12 L17 18"></path>
+                          <line x1="4" y1="19" x2="20" y2="19"></line>
+                        </svg>
+                      </span>
+                      <span class="move-name">glute bridges</span>
+                      <span class="move-count tabular">15</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Easy bike -->
+            <section class="card card-gap" aria-label="Easy bike">
+              <div class="card-title">Easy bike</div>
+              <div class="swap-row">
+                <span class="swap-or">or</span>
+                <button class="chip" type="button">Treadmill walk</button>
+                <button class="chip" type="button">Rower</button>
+              </div>
+              <div class="cardio-set-row">
+                <div class="cardio-time-group">
+                  <span class="col-label">TIME</span>
+                  <span class="cardio-time tabular">5:00</span>
+                </div>
+                <button class="check-btn" type="button" aria-pressed="false" aria-label="Complete Easy bike">
+                  <span class="check-circle">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+            </section>
+
+            <p class="caveat">Keep stretches short before heavy sets.</p>
+
+            <!-- First lift: Incline Press (Dumbbell) -->
+            <section class="card" aria-label="Incline Press (Dumbbell)">
+              <div class="lift-header">
+                <div class="card-title">Incline Press (Dumbbell)</div>
+              </div>
+              <div class="rest-pill">Rest <strong class="tabular">2:00</strong></div>
+
+              <div class="set-table-head">
+                <span>SET</span>
+                <span>PREVIOUS</span>
+                <span>LB</span>
+                <span>REPS</span>
+                <span></span>
+              </div>
+
+              <div class="set-rows">
+                <div class="set-row is-ramp">
+                  <div class="set-id">
+                    <span class="ramp-badge">R</span>
+                    <span class="ramp-pct tabular">50%</span>
+                  </div>
+                  <div class="set-prev">Ramp</div>
+                  <div class="set-val tabular">25</div>
+                  <div class="set-val tabular">8</div>
+                  <button class="check-btn" type="button" aria-pressed="false" aria-label="Complete ramp set 1">
+                    <span class="check-circle">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </span>
+                  </button>
+                </div>
+
+                <div class="set-row is-ramp">
+                  <div class="set-id">
+                    <span class="ramp-badge">R</span>
+                    <span class="ramp-pct tabular">70%</span>
+                  </div>
+                  <div class="set-prev">Ramp</div>
+                  <div class="set-val tabular">35</div>
+                  <div class="set-val tabular">3</div>
+                  <button class="check-btn" type="button" aria-pressed="false" aria-label="Complete ramp set 2">
+                    <span class="check-circle">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </span>
+                  </button>
+                </div>
+
+                <div class="set-row">
+                  <div class="set-id tabular">1</div>
+                  <div class="set-prev tabular">50 × 9</div>
+                  <div class="set-val tabular">50</div>
+                  <div class="set-val tabular">10</div>
+                  <button class="check-btn" type="button" aria-pressed="false" aria-label="Complete set 1">
+                    <span class="check-circle">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      // Toggle warm-up collapse/expand
+      document.querySelectorAll('.warmup-title-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var card = btn.closest('.warmup-card');
+          var isOpen = card.classList.toggle('is-open');
+          btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        });
+      });
+
+      // Toggle check circles (warm-up, cardio, set rows)
+      document.querySelectorAll('.check-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var pressed = btn.getAttribute('aria-pressed') === 'true';
+          btn.setAttribute('aria-pressed', pressed ? 'false' : 'true');
+
+          if (btn.classList.contains('warmup-check')) {
+            var card = btn.closest('.warmup-card');
+            card.classList.toggle('is-done', !pressed);
+          }
+        });
+      });
+
+      // Swap cardio chip selection
+      document.querySelectorAll('.swap-row .chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          var row = chip.closest('.swap-row');
+          var wasSelected = chip.classList.contains('is-selected');
+          row.querySelectorAll('.chip').forEach(function (c) {
+            c.classList.remove('is-selected');
+          });
+          if (!wasSelected) {
+            chip.classList.add('is-selected');
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
