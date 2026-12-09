@@ -2,6 +2,8 @@
 
 Each slice ships on its own (main, CI, deployed, checked). See `watch-app.md` for the intent.
 
+Look: Tactile Cards (rounded tiles like the iPhone cards, big tap targets, run stats in a 2×2 grid, rest as a bar that empties), in the existing Forge theme.
+
 ## How data moves
 
 - The Watch keeps its own Forge store and works with no phone nearby.
