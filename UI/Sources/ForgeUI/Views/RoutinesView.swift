@@ -432,7 +432,7 @@ private struct ExerciseRow: View {
         return HStack(spacing: Space.xs) {
             Menu {
                 ForEach([SetType.normal, .warmup, .failure, .drop], id: \.self) { t in
-                    Button(t == .normal ? "Normal" : t.rawValue.capitalized) { block.sets[j].type = t }
+                    Button(t == .normal ? "Normal" : t.rawValue.capitalized) { block.sets[j].type = t; if t != .warmup { block.sets[j].rampPercent = nil } }
                 }
                 Divider()
                 Button("Delete Set", role: .destructive) { block.sets.remove(at: j) }

@@ -113,7 +113,7 @@ extension Forge {
                 guard let p = BlockPhase(rawValue: text) else { throw ForgeError.invalid("phase is \"before\" or \"after\" (leave it out for lifting)") }
                 phase = p
             }
-            return try ExerciseBlock(
+            return ExerciseBlock(
                 exerciseID: try resolveExercise(id: b.exerciseID, name: b.exercise), notes: b.notes, restSeconds: b.restSeconds ?? 0,
                 supersetID: b.supersetID, repsMin: b.repsMin, repsMax: b.repsMax,
                 alternatives: try b.alternatives?.map { try exercise(id: $0) != nil ? $0 : try resolveExercise(id: nil, name: $0) },

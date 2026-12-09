@@ -432,7 +432,7 @@ private struct SetRow: View, Equatable {
         HStack(spacing: Space.s) {
             Menu {
                 ForEach([SetType.normal, .warmup, .failure, .drop], id: \.self) { type in
-                    Button(type.rawValue.capitalized) { edit { s, b, j in s.update(exercise: b, set: j) { $0.type = type } } }
+                    Button(type.rawValue.capitalized) { edit { s, b, j in s.update(exercise: b, set: j) { $0.type = type; if type != .warmup { $0.rampPercent = nil } } } }
                 }
                 Button("Delete Set", systemImage: "trash", role: .destructive) { edit { s, b, j in s.removeSet(exercise: b, set: j) } }
             } label: {

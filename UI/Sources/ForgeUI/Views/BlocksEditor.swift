@@ -128,7 +128,7 @@ struct BlocksEditor: View {
         HStack(spacing: Space.s) {
             Menu {
                 ForEach([SetType.normal, .warmup, .failure, .drop], id: \.self) { t in
-                    Button(t.rawValue.capitalized) { blocks[i].sets[j].type = t; revision += 1 }
+                    Button(t.rawValue.capitalized) { blocks[i].sets[j].type = t; if t != .warmup { blocks[i].sets[j].rampPercent = nil }; revision += 1 }
                 }
                 Button("Delete Set", role: .destructive) { blocks[i].sets.remove(at: j); revision += 1 }
             } label: {
