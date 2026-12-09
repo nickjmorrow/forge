@@ -3,7 +3,7 @@ import Foundation
 
 /// The five kinds of training History tells apart: strength and cardio sessions, the day's bodyweight sets, and the
 /// mobility and flexibility routines marked done.
-public enum Activity: String, CaseIterable, Sendable, Hashable {
+public enum TrainingKind: String, CaseIterable, Sendable, Hashable {
     case strength, cardio, bodyweight, mobility, flexibility
 
     public var title: String { rawValue.capitalized }
@@ -25,7 +25,7 @@ public enum Activity: String, CaseIterable, Sendable, Hashable {
     }
 
     /// A guide's kind, read from its title ("Mobility", "Evening flexibility", "Hip stretches"); nil for any other guide.
-    public static func of(guide: Guide) -> Activity? {
+    public static func of(guide: Guide) -> TrainingKind? {
         let title = guide.title.lowercased()
         if title.contains("mobility") { return .mobility }
         if title.contains("flexib") || title.contains("stretch") { return .flexibility }
@@ -36,19 +36,19 @@ public enum Activity: String, CaseIterable, Sendable, Hashable {
 /// Which kinds of training happened on each day, and how many of each in a month.
 public struct MonthActivity: Sendable {
     /// Each day (start of day) and the kinds done on it.
-    public let days: [Date: Set<Activity>]
-    private let sessions: [Date: [Activity: Int]]
+    public let days: [Date: Set<TrainingKind>]
+    private let sessions: [Date: [TrainingKind: Int]]
 
     public init(workouts: [Workout], kind: (Workout) -> RoutineKind, guideDays: [GuideDone], guides: [Guide], calendar: Calendar) {
-        var days: [Date: Set<Activity>] = [:]
-        var sessions: [Date: [Activity: Int]] = [:]
+        var days: [Date: Set<TrainingKind>] = [:]
+        var sessions: [Date: [TrainingKind: Int]] = [:]
         for w in workouts {
             let day = calendar.startOfDay(for: Date(timeIntervalSince1970: Double(w.startedAt) / 1000))
-            let activity = Activity(kind(w))
+            let activity = TrainingKind(kind(w))
             days[day, default: []].insert(activity)
             sessions[day, default: [:]][activity, default: 0] += 1
         }
-        let guideKinds = Dictionary(guides.compactMap { g in Activity.of(guide: g).map { (g.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        let guideKinds = Dictionary(guides.compactMap { g in TrainingKind.of(guide: g).map { (g.id, $0) } }, uniquingKeysWith: { a, _ in a })
         let parse = DateFormatter()
         parse.calendar = calendar
         parse.timeZone = calendar.timeZone
@@ -63,9 +63,9 @@ public struct MonthActivity: Sendable {
     }
 
     /// The month's count of each kind that happened at least once: sessions for strength and cardio, days for the rest.
-    public func counts(inMonthOf month: Date, calendar: Calendar) -> [(Activity, Int)] {
+    public func counts(inMonthOf month: Date, calendar: Calendar) -> [(TrainingKind, Int)] {
         guard let range = calendar.dateInterval(of: .month, for: month) else { return [] }
-        var counts: [Activity: Int] = [:]
+        var counts: [TrainingKind: Int] = [:]
         for (day, kinds) in days where range.contains(day) {
             for kind in kinds {
                 switch kind {
@@ -74,6 +74,6 @@ public struct MonthActivity: Sendable {
                 }
             }
         }
-        return Activity.allCases.compactMap { a in counts[a].map { (a, $0) } }
+        return TrainingKind.allCases.compactMap { a in counts[a].map { (a, $0) } }
     }
 }

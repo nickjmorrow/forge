@@ -31,7 +31,7 @@ import Testing
         #expect(counts.map(\.1) == [2, 1, 1, 2, 1])
         let day2 = calendar.startOfDay(for: Date(timeIntervalSince1970: Double(ms(2)) / 1000))
         #expect(activity.days[day2] == [.strength, .mobility])
-        #expect(Activity.cardio.countLabel(1) == "1 session" && Activity.mobility.countLabel(2) == "2 days")
+        #expect(TrainingKind.cardio.countLabel(1) == "1 session" && TrainingKind.mobility.countLabel(2) == "2 days")
     }
 
     @Test func movingWithinAGroupKeepsTheOtherGroupsInPlace() {

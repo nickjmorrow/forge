@@ -204,7 +204,7 @@ private struct CalendarCard: View {
 
     private func dayCell(_ day: Date) -> some View {
         let count = counts[day] ?? 0
-        let kinds = Activity.allCases.filter { activity.days[day]?.contains($0) == true }
+        let kinds = TrainingKind.allCases.filter { activity.days[day]?.contains($0) == true }
         let selected = selectedDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
         let today = calendar.isDateInToday(day)
         return Button {
@@ -310,7 +310,7 @@ struct WorkoutDetailView: View {
     }
 }
 
-extension Activity {
+extension TrainingKind {
     /// Each kind's colour, from the theme: Strength the accent, Cardio blue, Mobility gold, Flexibility bone, Bodyweight grey.
     var color: AnyShapeStyle {
         switch self {
