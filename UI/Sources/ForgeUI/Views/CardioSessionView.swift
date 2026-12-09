@@ -33,12 +33,12 @@ struct CardioSessionView: View {
         .padding(Space.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .screenSurface()
-        .onChange(of: focus) { old, new in
+        .onChange(of: focus) { old, _ in
             if old == .time, let seconds = Units.parseRunTime(timeText) { session.setMovingSeconds(seconds) }
-            if old == .distance { session.setDistance(meters: distanceText.isEmpty ? 0 : Units.parseMeters(distanceText, unit: model.unit) ?? session.track.distanceMeters) }
-            if new == .time { timeText = Units.clock(seconds: session.movingSeconds()) }
-            if new == .distance { distanceText = Units.distanceText(meters: session.track.distanceMeters > 0 ? session.track.distanceMeters : nil, unit: model.unit) }
-            if new != nil { selectAllInFocusedField() }
+            if old == .distance, let typed = Units.parseMeters(distanceText, unit: model.unit) { session.setDistance(meters: typed) }
+            // Cleared on the way out, so a field is already empty when the next tap lands and typing never joins the old value.
+            if old == .time { timeText = "" }
+            if old == .distance { distanceText = "" }
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -57,15 +57,14 @@ struct CardioSessionView: View {
         let seconds = session.movingSeconds(now: now)
         let meters = session.track.distanceMeters
         return VStack(alignment: .leading, spacing: Space.m) {
-            figureField(.time, text: Binding(get: { focus == .time ? timeText : Units.clock(seconds: seconds) }, set: { timeText = $0 }),
-                        placeholder: "0:00", role: .figureHero, color: session.isPaused ? ThemeColor.dim : ThemeColor.accent)
+            figureField(.time, text: $timeText,
+                        placeholder: Units.clock(seconds: seconds), role: .figureHero, color: session.isPaused ? ThemeColor.dim : ThemeColor.accent)
                 .accessibilityLabel("Time")
                 .accessibilityValue(DisplayFormat.duration(seconds: seconds))
                 .accessibilityHint("Type a time; the stopwatch carries on from it")
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                figureField(.distance, text: Binding(get: { focus == .distance ? distanceText : Units.distanceText(meters: meters > 0 ? meters : nil, unit: model.unit) },
-                                                     set: { distanceText = $0 }),
-                            placeholder: "0", role: .figureLarge, color: ThemeColor.text)
+                figureField(.distance, text: $distanceText,
+                            placeholder: meters > 0 ? Units.distanceText(meters: meters, unit: model.unit) : "0", role: .figureLarge, color: ThemeColor.text)
                     .frame(maxWidth: 180, alignment: .leading)
                     .accessibilityLabel(model.unit == .lb ? "Miles" : "Kilometers")
                 Text(model.unit == .lb ? "MI" : "KM").textRole(.secondary).fontWeight(.semibold).foregroundStyle(ThemeColor.dim).accessibilityHidden(true)
@@ -75,9 +74,10 @@ struct CardioSessionView: View {
         }
     }
 
-    /// A figure that is also a field: it shows the live value, and a tap types over it.
+    /// A figure that is also a field. Its text is empty except while typing and the live value is its placeholder, so a tap
+    /// never leaves an old value for the typing to join; focused, the value dims behind the cursor.
     private func figureField(_ field: Field, text: Binding<String>, placeholder: String, role: TextRole, color: ThemeColor) -> some View {
-        TextField("", text: text, prompt: Text(placeholder).foregroundStyle(ThemeColor.dim))
+        TextField("", text: text, prompt: Text(placeholder).foregroundStyle(focus == field ? ThemeColor.dim : color))
             .focused($focus, equals: field)
             .textRole(role)
             .foregroundStyle(focus == field ? ThemeColor.text : color)
@@ -153,6 +153,11 @@ struct CardioSummaryView: View {
     @FocusState private var focus: Field?
     @State private var timeText = ""
     @State private var distanceText = ""
+    /// What's saved, shown as each field's placeholder: a field's text is only what's being typed, so a tap never leaves
+    /// an old value for the typing to join.
+    @State private var current: Workout?
+    @State private var savedSeconds = 0
+    @State private var savedMeters: Double?
 
     private enum Field { case time, distance }
 
@@ -164,14 +169,14 @@ struct CardioSummaryView: View {
             List {
                 Section {
                     LabeledContent("Time") {
-                        if editable { field(.time, text: $timeText, placeholder: "0:00") } else { Text(DisplayFormat.duration(seconds: seconds)) }
+                        if editable { field(.time, text: $timeText, placeholder: Units.clock(seconds: savedSeconds)) } else { Text(DisplayFormat.duration(seconds: seconds)) }
                     }
                     if editable || (set?.distanceMeters ?? 0) > 0 {
                         LabeledContent("Distance (\(model.unit == .lb ? "mi" : "km"))") {
-                            if editable { field(.distance, text: $distanceText, placeholder: "0") } else { Text(Units.distanceText(meters: set?.distanceMeters, unit: model.unit)) }
+                            if editable { field(.distance, text: $distanceText, placeholder: savedMeters.map { Units.distanceText(meters: $0, unit: model.unit) } ?? "0") } else { Text(Units.distanceText(meters: set?.distanceMeters, unit: model.unit)) }
                         }
                     }
-                    if let meters = set?.distanceMeters, meters > 0, seconds > 0 {
+                    if let meters = editable ? savedMeters : set?.distanceMeters, meters > 0, case let seconds = editable ? savedSeconds : seconds, seconds > 0 {
                         let perUnit = Int((Double(seconds) / (model.unit == .lb ? meters / Units.metersPerMile : meters / 1000)).rounded())
                         LabeledContent("Pace", value: "\(perUnit / 60)'\(String(format: "%02d", perUnit % 60))\" per \(model.unit == .lb ? "mile" : "km")")
                     }
@@ -192,15 +197,14 @@ struct CardioSummaryView: View {
                 }
             }
             .onAppear { load(seconds: seconds, meters: set?.distanceMeters) }
-            .onChange(of: focus) { old, new in
+            .onChange(of: focus) { old, _ in
                 if old != nil { save() }
-                if new != nil { selectAllInFocusedField() }
             }
         }
     }
 
     private func field(_ field: Field, text: Binding<String>, placeholder: String) -> some View {
-        TextField("", text: text, prompt: Text(placeholder).foregroundStyle(ThemeColor.dim))
+        TextField("", text: text, prompt: Text(placeholder).foregroundStyle(focus == field ? ThemeColor.dim : ThemeColor.text))
             .focused($focus, equals: field)
             .multilineTextAlignment(.trailing)
             .textRole(.figureCallout)
@@ -211,16 +215,19 @@ struct CardioSummaryView: View {
     }
 
     private func load(seconds: Int, meters: Double?) {
-        timeText = Units.clock(seconds: seconds)
-        distanceText = Units.distanceText(meters: meters.flatMap { $0 > 0 ? $0 : nil }, unit: model.unit)
+        savedSeconds = seconds
+        savedMeters = meters.flatMap { $0 > 0 ? $0 : nil }
+        timeText = ""
+        distanceText = ""
     }
 
-    /// Saves what was typed; text that isn't a time or a distance goes back to what was saved.
+    /// Saves what was typed (0 clears the distance); text that isn't a time or a distance keeps what was saved.
     private func save() {
-        let set = workout.exercises.first?.sets.first
-        let seconds = Units.parseRunTime(timeText) ?? set?.durationSeconds
-        let meters = distanceText.isEmpty ? nil : Units.parseMeters(distanceText, unit: model.unit) ?? set?.distanceMeters
-        if let updated = model.updateCardio(workout, seconds: seconds, meters: meters) { load(seconds: seconds ?? 0, meters: updated.exercises.first?.sets.first?.distanceMeters) }
+        let seconds = Units.parseRunTime(timeText) ?? savedSeconds
+        let meters = Units.parseMeters(distanceText, unit: model.unit).map { $0 > 0 ? $0 : nil } ?? savedMeters
+        guard let updated = model.updateCardio(current ?? workout, seconds: seconds, meters: meters) else { return }
+        current = updated
+        load(seconds: seconds, meters: updated.exercises.first?.sets.first?.distanceMeters)
     }
 }
 
