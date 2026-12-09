@@ -119,11 +119,15 @@ struct RoutineView: Codable {
     var after: RoutinePrep?
     /// Its own kind (strength, cardio or bodyweight), or the one suggested by its title and exercises when it has none.
     var kind: RoutineKind
+    /// A cardio routine's place: indoor or outdoor.
+    var place: CardioPlace?
+    /// The weekdays it is usually done, 1 (Monday) to 7 (Sunday).
+    var days: [Int]?
     var exercises: [Block]
 
     init(_ r: Routine, names: [String: String], tracking: [String: TrackingType] = [:]) {
         id = r.id; title = r.title; folder = r.folder; position = r.position; icon = r.shownIcon; before = r.before; after = r.after
-        kind = r.shownKind { tracking[$0] }
+        kind = r.shownKind { tracking[$0] }; place = r.place; days = r.days
         exercises = r.exercises.map { Block(exerciseID: $0.exerciseID, name: names[$0.exerciseID] ?? $0.exerciseID, notes: $0.notes,
                                             restSeconds: $0.restSeconds, supersetID: $0.supersetID, repsMin: $0.repsMin, repsMax: $0.repsMax, alternatives: $0.alternatives,
                                             alternativeNames: $0.alternatives?.map { names[$0] ?? $0 }, sets: $0.sets, phase: $0.phase) }
@@ -162,7 +166,7 @@ struct RoutineGroup: ParsableCommand {
     }
 
     struct Put: ParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Create a routine, or replace one by id, from JSON. Fields: title, folder, position, id, exercises: [{exercise (name) or exerciseID, notes, restSeconds, supersetID, repsMin and repsMax (the rep range to progress in), alternatives (ids or names of exercises that can be done instead), sets: [{weightLb or weightKg, reps, type (normal|warmup|failure|drop), durationSeconds, distanceMeters, rpe}]}].")
+        static let configuration = CommandConfiguration(abstract: "Create a routine, or replace one by id, from JSON. Fields: title, folder, position, id, kind (strength, cardio or bodyweight), place (indoor or outdoor, for cardio), days (weekdays usually done, 1 = Monday to 7), exercises: [{exercise (name) or exerciseID, notes, restSeconds, supersetID, repsMin and repsMax (the rep range to progress in), alternatives (ids or names of exercises that can be done instead), sets: [{weightLb or weightKg, reps, type (normal|warmup|failure|drop), durationSeconds, distanceMeters, rpe}]}].")
         @OptionGroup var global: GlobalOptions
         @Option(help: "The routine as JSON.") var json: String
         func run() throws {

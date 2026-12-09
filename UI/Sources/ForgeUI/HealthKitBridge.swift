@@ -23,7 +23,13 @@ public final class HealthKitBridge: HealthService, @unchecked Sendable {
     public func exportWorkout(_ workout: Workout) async throws {
         guard Self.isAvailable, let end = workout.endedAt else { return }
         let configuration = HKWorkoutConfiguration()
-        configuration.activityType = .traditionalStrengthTraining
+        // A cardio session is saved as a run (indoors or outdoors); everything else as strength training.
+        if workout.kind == .cardio {
+            configuration.activityType = .running
+            configuration.locationType = workout.place == .indoor ? .indoor : .outdoor
+        } else {
+            configuration.activityType = .traditionalStrengthTraining
+        }
         let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
         let start = Date(timeIntervalSince1970: Double(workout.startedAt) / 1000)
         try await builder.beginCollection(at: start)

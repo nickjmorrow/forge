@@ -105,14 +105,19 @@ public struct Routine: Codable, Sendable, Equatable, Identifiable {
     /// Strength, cardio or bodyweight. Nil (routines saved before this existed) shows the kind suggested by the title and
     /// exercises: see `shownKind`.
     public var kind: RoutineKind?
+    /// For a cardio routine: whether it is done indoors or outdoors (a session started from it is the same).
+    public var place: CardioPlace?
+    /// The weekdays it is usually done, 1 (Monday) to 7 (Sunday). On one of them the app suggests it; nothing is said on
+    /// other days or when it is skipped.
+    public var days: [Int]?
 
     public init(id: String = UUID().uuidString, title: String, folder: String? = nil, position: Int = 0,
                 exercises: [ExerciseBlock] = [], hevyID: String? = nil,
                 createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis(), icon: String? = nil,
-                before: RoutinePrep? = nil, after: RoutinePrep? = nil, kind: RoutineKind? = nil) {
+                before: RoutinePrep? = nil, after: RoutinePrep? = nil, kind: RoutineKind? = nil, place: CardioPlace? = nil, days: [Int]? = nil) {
         self.id = id; self.title = title; self.folder = folder; self.position = position
         self.exercises = exercises; self.hevyID = hevyID; self.createdAt = createdAt; self.updatedAt = updatedAt
-        self.icon = icon; self.before = before; self.after = after; self.kind = kind
+        self.icon = icon; self.before = before; self.after = after; self.kind = kind; self.place = place; self.days = days
     }
 }
 

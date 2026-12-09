@@ -8,8 +8,6 @@ public struct StartWorkoutView: View {
     @Environment(AppModel.self) private var model
     @State private var editing: EditTarget?
     @State private var deleting: Routine?
-    /// The cardio session waiting for Indoor or Outdoor.
-    @State private var startingCardio: Routine?
 
     public init() {}
 
@@ -33,16 +31,19 @@ public struct StartWorkoutView: View {
                         .padding(.vertical, Space.xs)
                     }.listRowBackground(ThemeColor.card.view)
                 }
-                let strength = model.routines(.strength)
+                // A routine usually done today comes first with a small Suggested tag; other days nothing is said.
+                let strength = AppModel.suggestedFirst(model.routines(.strength), on: Date())
+                let today = AppModel.weekday(of: Date())
                 Section("Strength") {
-                    ForEach(strength) { r in routineRow(r) { model.startWorkout(routine: r) } }
+                    ForEach(strength) { r in routineRow(r, suggested: r.days?.contains(today) == true) { model.startWorkout(routine: r) } }
                         .onMove { model.moveRoutines(in: strength.map(\.id), from: $0, to: $1) }
                     Button { editing = EditTarget(routine: nil) } label: { Label("New Workout", systemImage: "plus") }
                 }.listRowBackground(ThemeColor.card.view)
                 GuidesHomeSection()
                 let cardio = model.routines(.cardio)
                 Section("Cardio") {
-                    ForEach(cardio) { r in routineRow(r) { startingCardio = r } }
+                    // A tap starts the session at once: no name to type, indoors or outdoors as the entry says.
+                    ForEach(cardio) { r in routineRow(r) { model.startCardio(r) } }
                         .onMove { model.moveRoutines(in: cardio.map(\.id), from: $0, to: $1) }
                     Button { editing = EditTarget(routine: nil, kind: .cardio) } label: { Label("New Session", systemImage: "plus") }
                 }.listRowBackground(ThemeColor.card.view)
@@ -67,22 +68,19 @@ public struct StartWorkoutView: View {
                 Button("Delete", role: .destructive) { if let r = deleting { model.deleteRoutine(id: r.id) } }
                 Button("Cancel", role: .cancel) {}
             } message: { Text("Past sessions from it are kept.") }
-            .confirmationDialog("Where are you going?", isPresented: Binding(get: { startingCardio != nil }, set: { if !$0 { startingCardio = nil } }),
-                                titleVisibility: .visible, presenting: startingCardio) { r in
-                Button("Outdoors") { model.startWorkout(routine: r, place: .outdoor) }
-                Button("Indoors") { model.startWorkout(routine: r, place: .indoor) }
-                Button("Cancel", role: .cancel) {}
-            }
         }
     }
 
-    private func routineRow(_ r: Routine, start: @escaping () -> Void) -> some View {
+    private func routineRow(_ r: Routine, suggested: Bool = false, start: @escaping () -> Void) -> some View {
         HStack(spacing: Space.m) {
             Button(action: start) {
                 HStack(spacing: Space.m) {
                     IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
+                        HStack(spacing: Space.xs) {
+                            Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
+                            if suggested { Chip("Suggested", tone: .accent) }
+                        }
                         Text(r.exercises.map { model.name(for: $0.exerciseID) }.prefix(4).joined(separator: ", ") + (r.exercises.count > 4 ? "…" : ""))
                             .textRole(.caption).foregroundStyle(ThemeColor.dim).lineLimit(2)
                     }

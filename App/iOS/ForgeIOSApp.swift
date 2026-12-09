@@ -8,7 +8,11 @@ struct ForgeIOSApp: App {
 
     init() {
         SharedTheme.appDefault = .forge
-        do { _model = State(initialValue: try AppModel.openDefault(restAlerts: CombinedRestAlerts([LocalNotificationRestAlerts(), RestLiveActivity()]), health: HealthKitBridge())) } catch { fatalError("Can't open the Forge database: \(error)") }
+        do {
+            let model = try AppModel.openDefault(restAlerts: CombinedRestAlerts([LocalNotificationRestAlerts(), RestLiveActivity()]), health: HealthKitBridge())
+            model.makeLocationFeed = { PhoneLocationFeed() }   // outdoor cardio sessions use the phone's GPS
+            _model = State(initialValue: model)
+        } catch { fatalError("Can't open the Forge database: \(error)") }
     }
 
     @Environment(\.scenePhase) private var scenePhase

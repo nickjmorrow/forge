@@ -11,12 +11,19 @@ public struct PhoneRootView: View {
         @Bindable var model = model
         TabView {
             Tab("Workout", systemImage: "figure.strengthtraining.traditional") {
-                if let session = model.session { ActiveWorkoutView(session: session) } else { StartWorkoutView() }
+                if let session = model.session {
+                    ActiveWorkoutView(session: session)
+                } else if let cardio = model.cardio {
+                    CardioSessionView(session: cardio)
+                } else {
+                    StartWorkoutView()
+                }
             }
             Tab("History", systemImage: "clock") { HistoryView() }
             Tab("Settings", systemImage: "gearshape") { SettingsView() }
         }
         .sharedTheme(.forge)
         .sheet(item: $model.lastSummary) { FinishSummaryView(summary: $0).sharedTheme(.forge) }
+        .sheet(item: $model.lastCardio) { CardioSummaryView(workout: $0).sharedTheme(.forge) }
     }
 }

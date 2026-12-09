@@ -45,6 +45,10 @@ public struct RoutineInput: Codable, Sendable {
     /// "strength", "cardio" or "bodyweight". Left out keeps the routine's kind (a new one gets one suggested by its title
     /// and exercises); "" clears it back to the suggestion.
     public var kind: String?
+    /// "indoor" or "outdoor", for a cardio routine. Left out keeps it; "" clears it.
+    public var place: String?
+    /// The weekdays it is usually done, 1 (Monday) to 7 (Sunday). Left out keeps them; [] clears them.
+    public var days: [Int]?
 }
 
 public struct WorkoutInput: Codable, Sendable {
@@ -134,18 +138,35 @@ extension Forge {
             if let before = input.before { routine.before = try normalized(before) }
             if let after = input.after { routine.after = try normalized(after) }
             if let kind = input.kind { routine.kind = try Self.kind(kind) }
+            if let place = input.place { routine.place = try Self.place(place) }
+            if let days = input.days { routine.days = try Self.days(days) }
         } else {
             let count = try routines().count
             routine = Routine(id: input.id ?? UUID().uuidString, title: input.title, folder: input.folder, position: input.position ?? count,
                               createdAt: now,
                               icon: try RoutineIcon.normalized(input.icon) ?? RoutineIcon.suggested(for: input.title, isGuide: false),
                               before: try input.before.flatMap(normalized), after: try input.after.flatMap(normalized),
-                              kind: try input.kind.flatMap(Self.kind))
+                              kind: try input.kind.flatMap(Self.kind), place: try input.place.flatMap(Self.place),
+                              days: try input.days.flatMap(Self.days))
         }
         routine.exercises = blocks
         routine.updatedAt = now
         try perform([.putRoutine(routine)], author: author)
         return routine
+    }
+
+    /// "" is no place; anything else must be indoor or outdoor.
+    static func place(_ text: String) throws -> CardioPlace? {
+        if text.isEmpty { return nil }
+        guard let place = CardioPlace(rawValue: text) else { throw ForgeError.invalid("place is \"indoor\" or \"outdoor\"") }
+        return place
+    }
+
+    /// Weekdays sorted without repeats; none is nil. Each must be 1 (Monday) to 7 (Sunday).
+    static func days(_ days: [Int]) throws -> [Int]? {
+        guard days.allSatisfy({ (1...7).contains($0) }) else { throw ForgeError.invalid("days are 1 (Monday) to 7 (Sunday)") }
+        let sorted = Array(Set(days)).sorted()
+        return sorted.isEmpty ? nil : sorted
     }
 
     /// "" is no kind (shown as the suggested one); anything else must name one.
@@ -182,9 +203,8 @@ extension Forge {
         }
         let existing = try input.id.flatMap { try self.workout(id: $0) }
         var place = existing?.place
-        if let text = input.place {
-            guard text.isEmpty || CardioPlace(rawValue: text) != nil else { throw ForgeError.invalid("place is \"indoor\" or \"outdoor\"") }
-            place = CardioPlace(rawValue: text)
+        if let text = input.place { place = try Self.place(text) } else if existing == nil {
+            place = try input.routineID.flatMap { try self.routine(id: $0)?.place }
         }
         let kind = try input.kind.map(Self.kind) ?? existing?.kind ?? input.routineID.flatMap { try self.routine(id: $0)?.kind }
         let workout = Workout(id: input.id ?? UUID().uuidString, title: input.title, startedAt: started, endedAt: ended, routineID: input.routineID,

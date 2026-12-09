@@ -54,6 +54,8 @@ ROUTINE_SHAPE = ("A routine object: {title, id?, folder?, position?, " + ICON_TE
                  "kind?: strength|cardio|bodyweight decides where it shows in the app: Strength workouts, Cardio sessions (started indoors or outdoors), "
                  "or Bodyweight (a daily list of sets logged any time, no session; each day's sets are one workout of kind bodyweight). "
                  "Left out keeps the routine's kind; reads show the kind suggested by the title when none is set. "
+                 "place?: indoor|outdoor for a cardio routine (a session started from it records the same; '' clears). "
+                 "days?: [1-7] the weekdays it is usually done, 1 = Monday ([] clears): on those days the app lists it first with a small Suggested tag, and says nothing otherwise. "
                  "With an existing id it replaces that routine.")
 WORKOUT_SHAPE = ("A workout object: {title, startedAt (ISO-8601, required), endedAt?, notes?, routineID?, offDay?: true for a deliberately lighter session (kept in history, never used as 'last time'), kind?: strength|cardio|bodyweight, place?: indoor|outdoor (cardio; both left out keep what the workout had), id?, exercises: same shape as routines}. "
                  "Sets default to completed. With an existing id it replaces that workout.")

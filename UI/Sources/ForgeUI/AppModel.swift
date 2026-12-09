@@ -16,6 +16,12 @@ public final class AppModel {
     public private(set) var workouts: [Workout] = []
     public private(set) var bodyweights: [BodyweightEntry] = []
     public private(set) var session: WorkoutSession?
+    /// A cardio session in progress (started from a cardio routine, no name to type).
+    public private(set) var cardio: CardioSession?
+    /// The cardio session just ended, shown as its summary until dismissed.
+    public var lastCardio: Workout?
+    /// Makes the location feed for an outdoor session; nil where there is no GPS (the Mac, tests).
+    @ObservationIgnored public var makeLocationFeed: (@MainActor () -> LocationFeed)?
     public var lastSummary: FinishSummary?
     public var lastError: String?
     public private(set) var healthEnabled: Bool
@@ -114,6 +120,17 @@ public final class AppModel {
 
     public func routines(_ kind: RoutineKind) -> [Routine] { routines.filter { self.kind(of: $0) == kind } }
 
+    /// The weekday of `date`, 1 (Monday) to 7 (Sunday), the numbering `Routine.days` uses.
+    nonisolated static func weekday(of date: Date, calendar: Calendar = .current) -> Int {
+        (calendar.component(.weekday, from: date) + 5) % 7 + 1
+    }
+
+    /// The routines with today among their usual days first, then the rest, each part in its saved order.
+    nonisolated static func suggestedFirst(_ routines: [Routine], on date: Date, calendar: Calendar = .current) -> [Routine] {
+        let today = weekday(of: date, calendar: calendar)
+        return routines.filter { $0.days?.contains(today) == true } + routines.filter { $0.days?.contains(today) != true }
+    }
+
     /// The guides listed under Routines: all but the ones a bodyweight routine's steps open, which are read from inside
     /// that routine instead of being listed twice.
     public var listedGuides: [Guide] {
@@ -140,6 +157,36 @@ public final class AppModel {
     /// The best single set of each of the routine's exercises across everything logged: most reps, or longest hold.
     public func bestSets(_ routine: Routine) -> [String: SetEntry] {
         Forge.bestSets(exerciseIDs: routine.exercises.map(\.exerciseID), in: workouts)
+    }
+
+    // MARK: cardio
+
+    /// Starts a session for this cardio routine at once, indoors or outdoors as the routine says (outdoors when it doesn't).
+    public func startCardio(_ routine: Routine) {
+        guard session == nil, cardio == nil else { return }
+        let place = routine.place ?? .outdoor
+        cardio = CardioSession(routine: routine, place: place, feed: place == .outdoor ? makeLocationFeed?() : nil)
+    }
+
+    /// Ends the session, saves it (and to Apple Health when that is on) and shows its summary.
+    public func endCardio() {
+        guard let cardio else { return }
+        let workout = cardio.end()
+        self.cardio = nil
+        act { try forge.perform([.putWorkout(workout)], author: .me) }
+        lastCardio = workout
+        if syncConfigured { syncTask = Task { [weak self] in await self?.syncNow() } }
+        if healthEnabled, let health {
+            healthExport = Task { [weak self] in
+                do { try await health.exportWorkout(workout) } catch { self?.lastError = "Apple Health: \((error as? ForgeError)?.message ?? "\(error)")" }
+            }
+        }
+    }
+
+    /// Stops the session without saving anything.
+    public func discardCardio() {
+        _ = cardio?.end()
+        cardio = nil
     }
 
     // MARK: workout

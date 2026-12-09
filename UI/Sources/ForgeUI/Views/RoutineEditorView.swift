@@ -18,6 +18,40 @@ struct RoutineEditorView: View {
 
     private var noun: String { draft.kind == .cardio ? "Session" : "Workout" }
 
+    /// The weekdays it is usually done: on those days it is listed first with a Suggested tag.
+    private var weekdaySection: some View {
+        Section {
+            HStack(spacing: Space.xs) {
+                ForEach(1...7, id: \.self) { day in
+                    let on = draft.days?.contains(day) == true
+                    Button {
+                        var days = Set(draft.days ?? [])
+                        if on { days.remove(day) } else { days.insert(day) }
+                        draft.days = days.isEmpty ? nil : days.sorted()
+                    } label: {
+                        Text(Self.letters[day - 1])
+                            .textRole(.secondary).fontWeight(.semibold)
+                            .foregroundStyle(on ? ThemeColor.onAccent : ThemeColor.dim)
+                            .frame(maxWidth: .infinity, minHeight: Target.minimum)
+                            .background(Circle().fill(on ? AnyShapeStyle(ThemeColor.accent) : AnyShapeStyle(ThemeColor.field)))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Self.names[day - 1])
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        } header: {
+            Text("Usually on")
+        } footer: {
+            Text("Shown first, marked Suggested, on these days.").textRole(.footnote).foregroundStyle(ThemeColor.dim)
+        }
+        .listRowBackground(ThemeColor.card.view)
+    }
+
+    private static let letters = ["M", "T", "W", "T", "F", "S", "S"]
+    private static let names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
     var body: some View {
         NavigationStack {
             Form {
@@ -28,6 +62,19 @@ struct RoutineEditorView: View {
                     }
                 }
                 .listRowBackground(ThemeColor.card.view)
+                if draft.kind == .cardio {
+                    Section {
+                        Picker("Where", selection: Binding(get: { draft.place ?? .outdoor }, set: { draft.place = $0 })) {
+                            Text("Outdoors").tag(CardioPlace.outdoor)
+                            Text("Indoors").tag(CardioPlace.indoor)
+                        }
+                    } footer: {
+                        Text("Outdoors records distance and pace from GPS; indoors records time.").textRole(.footnote).foregroundStyle(ThemeColor.dim)
+                    }
+                    .listRowBackground(ThemeColor.card.view)
+                } else {
+                    weekdaySection
+                }
                 if draft.hasSection(.before) { prepSection(.before) }
                 BlocksEditor(blocks: $draft.exercises, reordering: $reordering)
                 if draft.hasSection(.after) { prepSection(.after) }

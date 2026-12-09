@@ -220,6 +220,13 @@ enum Schema {
             ALTER TABLE workouts ADD COLUMN place TEXT;
             """)
         }
+        m.registerMigration("v13") { db in
+            // A cardio routine's place (indoors or outdoors) and the weekdays a routine is usually done (a JSON array of 1-7).
+            try db.execute(sql: """
+            ALTER TABLE routines ADD COLUMN place TEXT;
+            ALTER TABLE routines ADD COLUMN days TEXT;
+            """)
+        }
         return m
     }
 }

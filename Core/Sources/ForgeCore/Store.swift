@@ -43,16 +43,18 @@ enum Store {
                        exercises: try blocks(table: "routine_exercises", setTable: "routine_sets", keyColumn: "routine_id", key: id, db),
                        hevyID: r["hevy_id"], createdAt: r["created_at"], updatedAt: r["updated_at"], icon: r["icon"],
                        before: decodePrep(r["before_prep"]), after: decodePrep(r["after_prep"]),
-                       kind: (r["kind"] as String?).flatMap(RoutineKind.init(rawValue:)))
+                       kind: (r["kind"] as String?).flatMap(RoutineKind.init(rawValue:)), place: place(r),
+                       days: (r["days"] as String?).flatMap { try? JSONDecoder().decode([Int].self, from: Data($0.utf8)) })
     }
 
     static func writeRoutine(_ r: Routine, _ db: Database) throws {
         try db.execute(sql: "DELETE FROM routines WHERE id = ?", arguments: [r.id])
         try db.execute(sql: """
-                           INSERT INTO routines (id, title, folder, position, hevy_id, created_at, updated_at, icon, before_prep, after_prep, kind)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           INSERT INTO routines (id, title, folder, position, hevy_id, created_at, updated_at, icon, before_prep, after_prep, kind, place, days)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                            """,
-                       arguments: [r.id, r.title, r.folder, r.position, r.hevyID, r.createdAt, r.updatedAt, r.icon, try encodePrep(r.before), try encodePrep(r.after), r.kind?.rawValue])
+                       arguments: [r.id, r.title, r.folder, r.position, r.hevyID, r.createdAt, r.updatedAt, r.icon, try encodePrep(r.before), try encodePrep(r.after),
+                                   r.kind?.rawValue, r.place?.rawValue, try r.days.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }])
         try writeBlocks(r.exercises, table: "routine_exercises", setTable: "routine_sets", keyColumn: "routine_id", key: r.id, db)
     }
 

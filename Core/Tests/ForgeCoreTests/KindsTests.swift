@@ -72,4 +72,23 @@ import Testing
         try f.removeBodyweightSet(workoutID: tomorrow.id, exerciseID: push, at: 0, author: .me)
         #expect(try f.workout(id: tomorrow.id) == nil)
     }
+
+    @Test func aRoutineKeepsItsPlaceAndWeekdaysAndASessionFromItTakesThePlace() throws {
+        let f = try Forge.inMemory()
+        try f.putExercise(ExerciseInput(name: "Run"), author: .me)
+        let r = try f.putRoutine(RoutineInput(title: "Running (Indoor)", exercises: [BlockInput(exercise: "Run")], kind: "cardio", place: "indoor",
+                                              days: [4, 1, 1]), author: .me)
+        let saved = try #require(try f.routine(id: r.id))
+        #expect(saved.place == .indoor && saved.days == [1, 4])
+        let kept = try f.putRoutine(RoutineInput(id: r.id, title: "Running (Indoor)"), author: .me)
+        #expect(kept.place == .indoor && kept.days == [1, 4])
+        let cleared = try f.putRoutine(RoutineInput(id: r.id, title: "Running (Indoor)", place: "", days: []), author: .me)
+        #expect(cleared.place == nil && cleared.days == nil)
+        #expect(throws: ForgeError.self) { try f.putRoutine(RoutineInput(title: "X", days: [0]), author: .me) }
+        #expect(throws: ForgeError.self) { try f.putRoutine(RoutineInput(title: "X", place: "moon"), author: .me) }
+
+        try f.putRoutine(RoutineInput(id: r.id, title: "Running (Indoor)", place: "indoor"), author: .me)
+        let w = try f.putWorkout(WorkoutInput(title: "Run", startedAt: "2026-01-05T17:00:00Z", routineID: r.id), author: .me)
+        #expect(w.kind == .cardio && w.place == .indoor)
+    }
 }
