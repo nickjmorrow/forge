@@ -9,6 +9,9 @@ import Testing
         #expect(RoutineKind.suggested(title: "Saturday", tracking: [.distanceDuration]) == .cardio)
         #expect(RoutineKind.suggested(title: "Daily Bodyweight (4 min)", tracking: [.repsOnly]) == .bodyweight)
         #expect(RoutineKind.suggested(title: "Mixed", tracking: [.distance, .weightReps]) == .strength)
+        #expect(RoutineKind.suggested(title: "Barbell Rows", tracking: [.weightReps]) == .strength)
+        #expect(RoutineKind.suggested(title: "Walking Lunges", tracking: [.weightReps]) == .strength)
+        #expect(RoutineKind.suggested(title: "Morning run", tracking: []) == .cardio)
     }
 
     @Test func kindAndPlaceAreSavedAndKeptWhenLeftOut() throws {

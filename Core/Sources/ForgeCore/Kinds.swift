@@ -7,10 +7,13 @@ public extension RoutineKind {
     /// The kind a routine with no kind of its own is shown as: cardio when its title says so or every exercise in it is
     /// measured by distance, bodyweight when its title says so, otherwise strength.
     static func suggested(title: String, tracking: [TrackingType]) -> RoutineKind {
-        let words = title.lowercased()
-        if words.contains("bodyweight") || words.contains("body weight") { return .bodyweight }
-        let cardioWords = ["cardio", "run", "jog", "walk", "bike", "ride", "cycl", "row", "swim", "hike", "elliptical"]
-        if cardioWords.contains(where: words.contains) { return .cardio }
+        let lower = title.lowercased()
+        if lower.contains("bodyweight") || lower.contains("body weight") { return .bodyweight }
+        // Whole words only, so "Barbell Rows" or "Walking Lunges" stay strength.
+        let words = Set(lower.split { !$0.isLetter }.map(String.init))
+        let cardioWords: Set = ["cardio", "run", "running", "jog", "jogging", "walk", "bike", "biking", "ride", "cycling", "swim", "swimming",
+                                "hike", "hiking", "elliptical", "rowing"]
+        if !words.isDisjoint(with: cardioWords) { return .cardio }
         if !tracking.isEmpty, tracking.allSatisfy(\.isDistance) { return .cardio }
         return .strength
     }
