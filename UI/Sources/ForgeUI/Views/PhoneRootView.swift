@@ -14,7 +14,11 @@ public struct PhoneRootView: View {
                 if let session = model.session {
                     ActiveWorkoutView(session: session)
                 } else if let cardio = model.cardio {
+                    // Full screen like a workout app, so the lock also covers the tabs.
                     CardioSessionView(session: cardio)
+                    #if os(iOS)
+                        .toolbarVisibility(.hidden, for: .tabBar)
+                    #endif
                 } else {
                     StartWorkoutView()
                 }

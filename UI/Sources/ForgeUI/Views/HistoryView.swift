@@ -7,8 +7,21 @@ enum WorkoutMath {
         w.exercises.flatMap(\.sets).filter { $0.completed && $0.type != .warmup }.reduce(0) { $0 + ($1.weightKg ?? 0) * Double($1.reps ?? 0) }
     }
 
+    /// What a session moved: the distance for cardio (a load lifted means nothing for a run), else the volume.
+    static func load(_ w: Workout, unit: WeightUnit) -> String? {
+        guard w.kind == .cardio else { return Format.volume(kg: volumeKg(w), unit: unit) }
+        let meters = w.exercises.flatMap(\.sets).filter(\.completed).reduce(0) { $0 + ($1.distanceMeters ?? 0) }
+        return meters > 0 ? Units.distanceText(meters: meters, unit: unit) + (unit == .lb ? " mi" : " km") : nil
+    }
+
     /// A bodyweight log is a day of sets, not a timed session, so it has no duration to show.
-    static func seconds(_ w: Workout) -> Int? { w.kind == .bodyweight ? nil : w.endedAt.map { Int(($0 - w.startedAt) / 1000) } }
+    /// Cardio counts its moving time (pauses left out), matching its summary.
+    static func seconds(_ w: Workout) -> Int? {
+        if w.kind == .bodyweight { return nil }
+        let moving = w.exercises.flatMap(\.sets).compactMap(\.durationSeconds).reduce(0, +)
+        if w.kind == .cardio, moving > 0 { return moving }
+        return w.endedAt.map { Int(($0 - w.startedAt) / 1000) }
+    }
 }
 
 public struct HistoryView: View {
@@ -242,7 +255,7 @@ struct WorkoutRow: View {
             ? [Format.date(workout.startedAt).formatted(date: .abbreviated, time: .omitted), "\(sets) set\(sets == 1 ? "" : "s")"].joined(separator: " · ")
             : [Format.date(workout.startedAt).formatted(date: .abbreviated, time: .shortened),
                     WorkoutMath.seconds(workout).map(DisplayFormat.duration(seconds:)),
-                    Format.volume(kg: WorkoutMath.volumeKg(workout), unit: model.unit),
+                    WorkoutMath.load(workout, unit: model.unit),
                 workout.isOffDay ? "Off day" : nil].compactMap { $0 }.joined(separator: " · ")
         let exercises = workout.exercises.map { model.name(for: $0.exerciseID) }.joined(separator: ", ")
         // The subtitle is two lines at most: the facts, then the exercises (cut short when long).
@@ -262,7 +275,7 @@ struct WorkoutDetailView: View {
         List {
             Section {
                 StatLine(parts: [WorkoutMath.seconds(workout).map(DisplayFormat.duration(seconds:)),
-                                 Format.volume(kg: WorkoutMath.volumeKg(workout), unit: model.unit),
+                                 WorkoutMath.load(workout, unit: model.unit),
                                  "\(workout.exercises.flatMap(\.sets).count) sets", workout.isOffDay ? "Off day" : nil].compactMap { $0 })
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))

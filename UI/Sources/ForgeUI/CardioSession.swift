@@ -81,8 +81,11 @@ public final class PhoneLocationFeed: NSObject, LocationFeed, CLLocationManagerD
     public func start(_ onPoint: @escaping @MainActor (TrackPoint) -> Void) {
         self.onPoint = onPoint
         manager.requestWhenInUseAuthorization()
-        manager.allowsBackgroundLocationUpdates = true
-        manager.showsBackgroundLocationIndicator = true
+        // Allowed only when the app declares the location background mode; setting it otherwise stops the app.
+        if (Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String])?.contains("location") == true {
+            manager.allowsBackgroundLocationUpdates = true
+            manager.showsBackgroundLocationIndicator = true
+        }
         manager.startUpdatingLocation()
     }
 

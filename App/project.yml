@@ -89,7 +89,7 @@ targets:
     info:
       path: iOS/Info.plist
       properties:
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, location]
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
     dependencies:

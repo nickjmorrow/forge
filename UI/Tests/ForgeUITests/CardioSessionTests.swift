@@ -29,6 +29,7 @@ private final class FakeFeed: LocationFeed {
         #expect(w.exercises[0].sets[0].durationSeconds == 340)
         #expect(abs((w.exercises[0].sets[0].distanceMeters ?? 0) - 300) < 1)
         #expect(w.exercises[0].sets[0].completed)
+        #expect(WorkoutMath.seconds(w) == 340)
     }
 
     @Test func anIndoorSessionUsesNoGPSAndSavesTimeOnly() {
@@ -38,6 +39,17 @@ private final class FakeFeed: LocationFeed {
         #expect(feed.send == nil)
         let w = s.end(now: start.addingTimeInterval(600))
         #expect(w.place == .indoor && w.exercises[0].sets[0].durationSeconds == 600 && w.exercises[0].sets[0].distanceMeters == nil)
+    }
+
+    @Test func historyShowsARunsDistanceNotAWeightTotal() {
+        let feed = FakeFeed()
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let s = CardioSession(routine: routine, place: .outdoor, feed: feed, now: start)
+        feed.send?(TrackPoint(latitude: 0, longitude: 0, at: 1_000_000_000))
+        feed.send?(TrackPoint(latitude: 1609.344 / 111_195, longitude: 0, at: 1_000_400_000))
+        #expect(WorkoutMath.load(s.end(now: start.addingTimeInterval(400)), unit: .lb) == "1 mi")
+        let indoor = CardioSession(routine: routine, place: .indoor, feed: FakeFeed(), now: start)
+        #expect(WorkoutMath.load(indoor.end(now: start.addingTimeInterval(600)), unit: .kg) == nil)
     }
 
     @Test func todaysRoutineComesFirstOnlyOnItsDay() {
