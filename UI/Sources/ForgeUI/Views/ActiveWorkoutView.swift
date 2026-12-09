@@ -120,7 +120,7 @@ public struct ActiveWorkoutView: View {
         let inPart = items.filter { $0.block.phase == phase }
         let prep = routine?.prep(phase)
         if prep != nil || !inPart.isEmpty {
-            PrepSectionView(phase: phase, prep: prep)
+            PrepSectionView(phase: phase, prep: prep, embedsGuides: phase == .before && routine.map(model.kind(of:)) == .strength)
                 .padding(.top, phase == .after ? Space.l : 0)
             ForEach(inPart) { card($0) }
         }
@@ -185,7 +185,7 @@ struct SetRowItem: Identifiable {
         return zip(ids, sets).enumerated().map { j, pair in
             let label: String
             switch pair.1.type {
-            case .warmup: label = "W"
+            case .warmup: label = pair.1.isRamp ? "R" : "W"
             case .failure: label = "F"
             case .drop: label = "D"
             case .normal: normalCount += 1; label = "\(normalCount)"
@@ -437,12 +437,19 @@ private struct SetRow: View, Equatable {
                 Button("Delete Set", systemImage: "trash", role: .destructive) { edit { s, b, j in s.removeSet(exercise: b, set: j) } }
             } label: {
                 Text(label).font(.headline.monospacedDigit())
-                    .foregroundStyle(entry.type == .normal ? ThemeColor.text : ThemeColor.accent)
+                    .foregroundStyle(entry.isRamp ? ThemeColor.dim : entry.type == .normal ? ThemeColor.text : ThemeColor.accent)
                     .frame(width: 32, height: Target.minimum)
             }
-            .accessibilityLabel("Set \(label) options")
-            Text(previous.map { SetFormat.describe($0, tracking: tracking, unit: unit) } ?? "–")
-                .textRole(.figureFootnote).foregroundStyle(ThemeColor.dim).frame(maxWidth: .infinity)
+            .accessibilityLabel(entry.isRamp ? "Ramp set options" : "Set \(label) options")
+            // A ramp-up set says what it is instead of last time's numbers: lighter sets ahead of the work.
+            Group {
+                if let share = entry.rampPercent {
+                    Text("Ramp · \(Int((share * 100).rounded()))%")
+                } else {
+                    Text(previous.map { SetFormat.describe($0, tracking: tracking, unit: unit) } ?? "–")
+                }
+            }
+            .textRole(.figureFootnote).foregroundStyle(ThemeColor.dim).frame(maxWidth: .infinity)
             ForEach(tracking.columns, id: \.self) { column in
                 ValueField(placeholder: previous.map { column.text(of: $0, unit: unit) } ?? "", initial: column.text(of: entry, unit: unit)) { text in
                     edit { s, b, j in s.update(exercise: b, set: j) { column.apply(text, to: &$0, unit: unit) } }

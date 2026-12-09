@@ -231,6 +231,13 @@ enum Schema {
             // An outdoor run's route: a JSON array of location fixes. Nothing already stored changes.
             try db.execute(sql: "ALTER TABLE workouts ADD COLUMN route TEXT")
         }
+        m.registerMigration("v15") { db in
+            // A ramp-up set's share of the first working weight. Nothing already stored changes.
+            try db.execute(sql: """
+            ALTER TABLE routine_sets ADD COLUMN ramp_percent REAL;
+            ALTER TABLE workout_sets ADD COLUMN ramp_percent REAL;
+            """)
+        }
         return m
     }
 }

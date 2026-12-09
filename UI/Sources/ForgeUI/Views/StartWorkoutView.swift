@@ -89,13 +89,10 @@ public struct StartWorkoutView: View {
             Button(action: start) {
                 HStack(spacing: Space.m) {
                     IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        HStack(spacing: Space.xs) {
-                            Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
-                            if suggested { Chip("Suggested", tone: .accent) }
-                        }
-                        Text(r.exercises.map { model.name(for: $0.exerciseID) }.prefix(4).joined(separator: ", ") + (r.exercises.count > 4 ? "…" : ""))
-                            .textRole(.caption).foregroundStyle(ThemeColor.dim).lineLimit(2)
+                    // The name alone: a list of the exercises under it was more to read than help.
+                    HStack(spacing: Space.xs) {
+                        Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
+                        if suggested { Chip("Suggested", tone: .accent) }
                     }
                     Spacer(minLength: 0)
                 }

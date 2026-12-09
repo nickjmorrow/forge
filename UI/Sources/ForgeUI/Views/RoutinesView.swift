@@ -74,10 +74,7 @@ struct RoutinesView: View {
                 Button { leave(.select(r.id)) } label: {
                     HStack(spacing: Space.s) {
                         IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: Space.xxs) {
-                            Text(r.title.isEmpty ? "Untitled" : r.title).font(.body.weight(.medium)).foregroundStyle(ThemeColor.text).lineLimit(1)
-                            Text(RoutineMath.summary(r)).textRole(.caption).foregroundStyle(ThemeColor.dim)
-                        }
+                        Text(r.title.isEmpty ? "Untitled" : r.title).font(.body.weight(.medium)).foregroundStyle(ThemeColor.text).lineLimit(1)
                     }
                     .padding(.horizontal, Space.m).padding(.vertical, Space.s)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -423,7 +420,7 @@ private struct ExerciseRow: View {
 
     private func label(_ j: Int) -> String {
         switch block.sets[j].type {
-        case .warmup: return "W"
+        case .warmup: return block.sets[j].isRamp ? "R" : "W"
         case .failure: return "F"
         case .drop: return "D"
         case .normal: return "\(block.sets[..<j].filter { $0.type == .normal }.count + 1)"

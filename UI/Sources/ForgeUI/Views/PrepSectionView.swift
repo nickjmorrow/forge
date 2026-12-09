@@ -25,6 +25,8 @@ extension BlockPhase {
 struct PrepSectionView: View {
     let phase: BlockPhase
     let prep: RoutinePrep?
+    /// During a workout a step that names a guide shows the guide itself (each move with its drawing) and one check for it.
+    var embedsGuides = false
     @Environment(AppModel.self) private var model
     @State private var openGuide: GuideTarget?
 
@@ -62,7 +64,9 @@ struct PrepSectionView: View {
     }
 
     @ViewBuilder private func stepRow(_ step: PrepStep) -> some View {
-        if let guideID = step.guideID, model.guides.contains(where: { $0.id == guideID }) {
+        if embedsGuides, let guideID = step.guideID, let guide = model.guides.first(where: { $0.id == guideID }) {
+            GuideBlock(guide: guide) { openGuide = GuideTarget(id: guideID) }
+        } else if let guideID = step.guideID, model.guides.contains(where: { $0.id == guideID }) {
             Button { openGuide = GuideTarget(id: guideID) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                     Text(step.text).textRole(.callout).foregroundStyle(ThemeColor.accent).multilineTextAlignment(.leading)
@@ -75,6 +79,50 @@ struct PrepSectionView: View {
         } else {
             Text(step.text).textRole(.callout).foregroundStyle(ThemeColor.text)
         }
+    }
+}
+
+/// A short guide inside a workout's before part: its moves at a glance, each with its looping drawing, and one check that
+/// marks the whole guide done today (the same mark as on the Routines screen). The title opens the guide for the cues.
+struct GuideBlock: View {
+    let guide: Guide
+    let open: () -> Void
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let done = model.isGuideDone(guide.id)
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.s) {
+                Button(action: open) {
+                    HStack(spacing: Space.xs) {
+                        Text(guide.title).textRole(.headline).foregroundStyle(ThemeColor.text)
+                        Image(systemName: "chevron.right").textRole(.caption).foregroundStyle(ThemeColor.dim).accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityHint("Opens the routine with how to do each move")
+                Spacer(minLength: 0)
+                Button { model.toggleGuideDone(guide.id) } label: {
+                    CheckCircle(isDone: done).frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(done ? "\(guide.title) done" : "Mark \(guide.title) done")
+                #if os(iOS)
+                    .sensoryFeedback(.success, trigger: done) { _, now in now }
+                #endif
+            }
+            ForEach(Array(guide.sections.flatMap(\.steps).enumerated()), id: \.offset) { _, step in
+                HStack(spacing: Space.s) {
+                    if let figure = step.figure {
+                        FigureView(figure: figure).frame(width: Target.minimum, height: Target.minimum)
+                    }
+                    Text(step.name).textRole(.callout).foregroundStyle(done ? ThemeColor.dim : ThemeColor.text)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(.top, Space.xs)
     }
 }
 

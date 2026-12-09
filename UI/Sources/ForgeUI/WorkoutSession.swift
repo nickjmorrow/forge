@@ -116,6 +116,7 @@ public final class WorkoutSession {
         var blocks = routine.exercises
         for i in blocks.indices {
             for j in blocks[i].sets.indices { blocks[i].sets[j].completed = false }
+            defer { blocks[i].sets = Progression.ramped(blocks[i].sets, stepKg: weightStepKg) }
             guard let range = blocks[i].repRange,
                   Progression.applies(to: (try? forge.exercise(id: blocks[i].exerciseID))?.tracking ?? .weightReps),
                   let last = try? forge.lastPerformance(exerciseID: blocks[i].exerciseID, before: before),
@@ -208,6 +209,7 @@ public final class WorkoutSession {
         var set = workout.exercises[index].sets.last ?? SetEntry()
         set.completed = false
         if set.type == .warmup { set.type = .normal }
+        set.rampPercent = nil
         workout.exercises[index].sets.append(set)
         setIDs[index].append(UUID())
         persist()
@@ -224,6 +226,7 @@ public final class WorkoutSession {
     public func update(exercise: Int, set: Int, _ edit: (inout SetEntry) -> Void) {
         guard workout.exercises.indices.contains(exercise), workout.exercises[exercise].sets.indices.contains(set) else { return }
         edit(&workout.exercises[exercise].sets[set])
+        rampUp(exercise)
         persistTyping()
     }
 
@@ -304,8 +307,14 @@ public final class WorkoutSession {
                 workout.exercises[index].sets[j].weightKg = workout.exercises[index].sets[j].weightKg.map { lighter($0, exercise: index) }
             }
         }
+        rampUp(index)
         revision += 1
         persist()
+    }
+
+    /// Ramp-up sets follow the first working weight: typed, swapped or lightened.
+    private func rampUp(_ index: Int) {
+        workout.exercises[index].sets = Progression.ramped(workout.exercises[index].sets, stepKg: weightStepKg)
     }
 
     // MARK: off day
@@ -332,6 +341,7 @@ public final class WorkoutSession {
                     workout.exercises[i].sets[j].weightKg = usual
                 }
             }
+            rampUp(i)
         }
         revision += 1
         persist()

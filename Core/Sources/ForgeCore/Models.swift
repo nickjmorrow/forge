@@ -16,12 +16,18 @@ public struct SetEntry: Codable, Sendable, Equatable {
     public var distanceMeters: Double?
     public var rpe: Double?
     public var completed: Bool
+    /// A ramp-up set: this share (0.5 for 50%) of the exercise's first working weight, worked out when the workout starts
+    /// and again when that weight changes. Always a warm-up, so it never counts toward volume, records or weekly sets.
+    public var rampPercent: Double?
 
     public init(type: SetType = .normal, weightKg: Double? = nil, reps: Int? = nil, durationSeconds: Int? = nil,
-                distanceMeters: Double? = nil, rpe: Double? = nil, completed: Bool = false) {
+                distanceMeters: Double? = nil, rpe: Double? = nil, completed: Bool = false, rampPercent: Double? = nil) {
         self.type = type; self.weightKg = weightKg; self.reps = reps; self.durationSeconds = durationSeconds
-        self.distanceMeters = distanceMeters; self.rpe = rpe; self.completed = completed
+        self.distanceMeters = distanceMeters; self.rpe = rpe; self.completed = completed; self.rampPercent = rampPercent
     }
+
+    /// A ramp-up set as a warm-up.
+    public var isRamp: Bool { rampPercent != nil }
 }
 
 /// One exercise inside a routine or a workout, with its sets.

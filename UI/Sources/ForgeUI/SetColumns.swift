@@ -50,8 +50,11 @@ extension TrackingType {
 }
 
 public enum SetFormat {
-    /// "200 × 5", "130 × 0:42", "12 reps", "1:15", or "–" for an empty set.
+    /// "200 × 5", "130 × 0:42", "12 reps", "1:15", "50% × 8" for a ramp-up set not yet weighed, or "–" for an empty set.
     public static func describe(_ set: SetEntry, tracking: TrackingType, unit: WeightUnit) -> String {
+        if let share = set.rampPercent, set.weightKg == nil {
+            return "\(Int((share * 100).rounded()))%" + (set.reps.map { " × \($0)" } ?? "")
+        }
         let parts = tracking.columns.map { $0.text(of: set, unit: unit) }.filter { !$0.isEmpty }
         guard !parts.isEmpty else { return "–" }
         if tracking.columns.first == .weight { return parts.count == 2 ? "\(parts[0]) × \(parts[1])" : parts[0] }

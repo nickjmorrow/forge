@@ -11,6 +11,8 @@ public struct SetInput: Codable, Sendable {
     public var distanceMeters: Double?
     public var rpe: Double?
     public var completed: Bool?
+    /// A ramp-up set: this share (0.5 for 50%) of the first working weight. Makes the set a warm-up.
+    public var rampPercent: Double?
 }
 
 public struct BlockInput: Codable, Sendable {
@@ -116,8 +118,10 @@ extension Forge {
                 supersetID: b.supersetID, repsMin: b.repsMin, repsMax: b.repsMax,
                 alternatives: try b.alternatives?.map { try exercise(id: $0) != nil ? $0 : try resolveExercise(id: nil, name: $0) },
                 sets: (b.sets ?? []).map { s in
-                    SetEntry(type: s.type ?? .normal, weightKg: s.weightKg ?? s.weightLb.map { $0 / WeightConversion.poundsPerKg }, reps: s.reps,
-                             durationSeconds: s.durationSeconds, distanceMeters: s.distanceMeters, rpe: s.rpe, completed: s.completed ?? setsCompleted)
+                    SetEntry(type: s.rampPercent != nil ? .warmup : s.type ?? .normal,
+                             weightKg: s.weightKg ?? s.weightLb.map { $0 / WeightConversion.poundsPerKg }, reps: s.reps,
+                             durationSeconds: s.durationSeconds, distanceMeters: s.distanceMeters, rpe: s.rpe, completed: s.completed ?? setsCompleted,
+                             rampPercent: s.rampPercent)
                 },
                 phase: phase)
         }

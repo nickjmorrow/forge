@@ -136,3 +136,30 @@ private func done(_ w: Double?, _ r: Int?, _ type: SetType = .normal) -> SetEntr
         #expect(throws: ForgeError.self) { try f.putRoutine(bad, author: .claude) }
     }
 }
+
+@Suite struct RampSetTests {
+    @Test func rampSetsFollowTheFirstWorkingWeightAndSkipDoneOnes() {
+        let sets = [SetEntry(type: .warmup, reps: 8, rampPercent: 0.5), SetEntry(type: .warmup, reps: 3, rampPercent: 0.7),
+                    SetEntry(weightKg: 60, reps: 8), SetEntry(weightKg: 62.5, reps: 8)]
+        let r = Progression.ramped(sets, stepKg: 2.5)
+        #expect(r[0].weightKg == 30 && r[1].weightKg == 42.5)        // 50% and 70% of 60, to the nearest 2.5
+        #expect(r[2] == sets[2] && r[3] == sets[3])
+        var done = r
+        done[0].completed = true
+        done[2].weightKg = 80
+        let again = Progression.ramped(done, stepKg: 2.5)
+        #expect(again[0].weightKg == 30 && again[1].weightKg == 55)    // a ticked ramp set keeps what was lifted
+        #expect(Progression.ramped([SetEntry(type: .warmup, reps: 8, rampPercent: 0.5)], stepKg: 2.5)[0].weightKg == nil)
+    }
+
+    @Test func rampSetsAreStoredAsWarmUps() throws {
+        let f = try Forge.inMemory()
+        try f.perform([.putExercise(Exercise(id: "bench", name: "Bench Press"))], author: .me)
+        let r = try f.putRoutine(RoutineInput(title: "Push", exercises: [BlockInput(exercise: "Bench Press", sets: [
+            SetInput(reps: 8, rampPercent: 0.5), SetInput(weightKg: 60, reps: 8),
+        ])]), author: .me)
+        let saved = try #require(try f.routine(id: r.id))
+        #expect(saved.exercises[0].sets[0].rampPercent == 0.5 && saved.exercises[0].sets[0].type == .warmup)
+        #expect(saved.exercises[0].sets[1].rampPercent == nil)
+    }
+}

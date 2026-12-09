@@ -146,7 +146,8 @@ enum Store {
             let position: Int = r["exercise_position"]
             setsByPosition[position, default: []].append(SetEntry(
                 type: SetType(rawValue: r["type"]) ?? .normal, weightKg: r["weight_kg"], reps: r["reps"],
-                durationSeconds: r["duration_seconds"], distanceMeters: r["distance_meters"], rpe: r["rpe"], completed: r["completed"]))
+                durationSeconds: r["duration_seconds"], distanceMeters: r["distance_meters"], rpe: r["rpe"], completed: r["completed"],
+                rampPercent: r["ramp_percent"]))
         }
         return exerciseRows.map { r in
             let position: Int = r["position"]
@@ -175,7 +176,8 @@ enum Store {
         for r in setRows {
             let type: String = r[2]
             setsByPosition[r[1] as Int, default: []].append(SetEntry(
-                type: SetType(rawValue: type) ?? .normal, weightKg: r[3], reps: r[4], durationSeconds: r[5], distanceMeters: r[6], rpe: r[7], completed: r[8]))
+                type: SetType(rawValue: type) ?? .normal, weightKg: r[3], reps: r[4], durationSeconds: r[5], distanceMeters: r[6], rpe: r[7], completed: r[8],
+                rampPercent: r[9]))
         }
         return exerciseRows.map { r in
             ExerciseBlock(exerciseID: r[2], notes: r[3], restSeconds: r[4], supersetID: r[5], repsMin: r[6], repsMax: r[7],
@@ -194,7 +196,7 @@ enum Store {
             for r in try Row.fetchAll(db, sql: "SELECT workout_id, position, exercise_id, notes, rest_seconds, superset_id, reps_min, reps_max, alternatives, phase FROM workout_exercises WHERE workout_id IN (\(marks)) ORDER BY workout_id, position", arguments: StatementArguments(chunk)) {
                 exercisesByWorkout[r[0], default: []].append(r)
             }
-            for r in try Row.fetchAll(db, sql: "SELECT workout_id, exercise_position, type, weight_kg, reps, duration_seconds, distance_meters, rpe, completed FROM workout_sets WHERE workout_id IN (\(marks)) ORDER BY workout_id, exercise_position, position", arguments: StatementArguments(chunk)) {
+            for r in try Row.fetchAll(db, sql: "SELECT workout_id, exercise_position, type, weight_kg, reps, duration_seconds, distance_meters, rpe, completed, ramp_percent FROM workout_sets WHERE workout_id IN (\(marks)) ORDER BY workout_id, exercise_position, position", arguments: StatementArguments(chunk)) {
                 setsByWorkout[r[0], default: []].append(r)
             }
         }
@@ -202,7 +204,7 @@ enum Store {
             let id: String = r["id"]
             return Workout(id: id, title: r["title"], startedAt: r["started_at"], endedAt: r["ended_at"], routineID: r["routine_id"], notes: r["notes"],
                            exercises: makeBlocksByIndex(exerciseRows: exercisesByWorkout[id] ?? [], setRows: setsByWorkout[id] ?? []), hevyID: r["hevy_id"],
-                           offDay: offDay(r), kind: kind(r), place: place(r))
+                           offDay: offDay(r), kind: kind(r), place: place(r), route: try? route(r))
         }
     }
 
@@ -213,9 +215,9 @@ enum Store {
                                        try b.alternatives.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }, b.phase?.rawValue])
             for (j, s) in b.sets.enumerated() {
                 try db.execute(sql: """
-                    INSERT INTO \(setTable) (\(keyColumn), exercise_position, position, type, weight_kg, reps, duration_seconds, distance_meters, rpe, completed)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, arguments: [key, i, j, s.type.rawValue, s.weightKg, s.reps, s.durationSeconds, s.distanceMeters, s.rpe, s.completed])
+                    INSERT INTO \(setTable) (\(keyColumn), exercise_position, position, type, weight_kg, reps, duration_seconds, distance_meters, rpe, completed, ramp_percent)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, arguments: [key, i, j, s.type.rawValue, s.weightKg, s.reps, s.durationSeconds, s.distanceMeters, s.rpe, s.completed, s.rampPercent])
             }
         }
     }
