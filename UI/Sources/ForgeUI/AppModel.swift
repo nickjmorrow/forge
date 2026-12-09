@@ -134,10 +134,24 @@ public final class AppModel {
         return routines.filter { $0.days?.contains(today) == true } + routines.filter { $0.days?.contains(today) != true }
     }
 
-    /// The guides listed under Routines: all but the ones a bodyweight routine's steps open, which are read from inside
-    /// that routine instead of being listed twice.
+    /// What a Strength row says about today: Suggested on one of its usual days, or Done once strength is done today.
+    enum DayMark: Equatable { case suggested, done }
+
+    /// Done when this routine was done today; once any strength workout is done today nothing is suggested.
+    nonisolated static func dayMark(_ routine: Routine, weekday: Int, doneRoutineIDs: Set<String>, strengthDone: Bool) -> DayMark? {
+        if doneRoutineIDs.contains(routine.id) { return .done }
+        return routine.days?.contains(weekday) == true && !strengthDone ? .suggested : nil
+    }
+
+    /// The strength workouts finished today.
+    public func strengthDoneToday(now: Date = Date(), calendar: Calendar = .current) -> [Workout] {
+        workouts.filter { $0.endedAt != nil && calendar.isDate(Format.date($0.startedAt), inSameDayAs: now) && kind(of: $0) == .strength }
+    }
+
+    /// The guides listed under Routines: all but the ones a routine's steps open (a workout's warm-up, the bodyweight
+    /// how-to), which are read from inside that routine instead of being listed twice.
     public var listedGuides: [Guide] {
-        let linked = Set(routines(.bodyweight).flatMap { r in [r.before, r.after].compactMap(\.self).flatMap(\.steps).compactMap(\.guideID) })
+        let linked = Set(routines.flatMap { r in [r.before, r.after].compactMap(\.self).flatMap(\.steps).compactMap(\.guideID) })
         return guides.filter { !linked.contains($0.id) }
     }
 
@@ -190,6 +204,20 @@ public final class AppModel {
     public func saveWatchRun(_ workout: Workout) {
         act { try forge.perform([.putWorkout(workout)], author: .me) }
         if syncConfigured { syncTask = Task { [weak self] in await self?.syncNow() } }
+    }
+
+    /// Changes a saved session's time and distance (from its summary) and saves it; nil when it has no set to hold them.
+    @discardableResult
+    public func updateCardio(_ workout: Workout, seconds: Int?, meters: Double?) -> Workout? {
+        guard var set = workout.exercises.first?.sets.first else { return nil }
+        set.durationSeconds = seconds
+        set.distanceMeters = meters.flatMap { $0 > 0 ? $0.rounded() : nil }
+        guard set != workout.exercises[0].sets[0] else { return workout }
+        var updated = workout
+        updated.exercises[0].sets[0] = set
+        saveWorkout(updated)
+        if lastCardio?.id == workout.id { lastCardio = updated }
+        return updated
     }
 
     /// Stops the session without saving anything.
@@ -383,15 +411,6 @@ public final class AppModel {
     public func isGuideDone(_ id: String, on date: Date = Date()) -> Bool {
         let day = Forge.dayString(date)
         return guideDays.contains { $0.guideID == id && $0.date == day }
-    }
-
-    /// Days this guide was done in the current week (Monday on).
-    public func guideDaysThisWeek(_ id: String, now: Date = Date()) -> Int {
-        var calendar = Calendar.current
-        calendar.firstWeekday = 2
-        let start = Forge.dayString(calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now)
-        let today = Forge.dayString(now)
-        return guideDays.filter { $0.guideID == id && $0.date >= start && $0.date <= today }.count
     }
 
     /// One tap marks the guide done today; another takes the mark away.

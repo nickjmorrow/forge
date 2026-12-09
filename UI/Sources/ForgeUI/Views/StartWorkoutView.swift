@@ -38,14 +38,28 @@ public struct StartWorkoutView: View {
                         .padding(.vertical, Space.xs)
                     }.listRowBackground(ThemeColor.card.view)
                 }
-                // A routine usually done today comes first with a small Suggested tag; other days nothing is said.
+                // A routine usually done today comes first with a small Suggested tag; other days nothing is said. Once a
+                // strength workout is done today the suggestion gives way to a quiet Done mark and the saved order.
                 // While reordering the saved order shows, so a drag never saves today's pinned order.
-                let strength = isReordering ? model.routines(.strength) : AppModel.suggestedFirst(model.routines(.strength), on: Date())
+                let doneToday = model.strengthDoneToday()
+                let doneIDs = Set(doneToday.compactMap(\.routineID))
+                let strength = isReordering || !doneToday.isEmpty ? model.routines(.strength) : AppModel.suggestedFirst(model.routines(.strength), on: Date())
                 let today = AppModel.weekday(of: Date())
-                Section("Strength") {
-                    ForEach(strength) { r in routineRow(r, suggested: r.days?.contains(today) == true) { model.startWorkout(routine: r) } }
+                Section {
+                    ForEach(strength) { r in
+                        routineRow(r, mark: AppModel.dayMark(r, weekday: today, doneRoutineIDs: doneIDs, strengthDone: !doneToday.isEmpty)) { model.startWorkout(routine: r) }
+                    }
                         .onMove { model.moveRoutines(in: strength.map(\.id), from: $0, to: $1) }
                     Button { editing = EditTarget(routine: nil) } label: { Label("New Workout", systemImage: "plus") }
+                } header: {
+                    // A workout done today that isn't one of these rows (an empty one) still shows strength is done.
+                    HStack {
+                        Text("Strength")
+                        Spacer()
+                        if !doneToday.isEmpty, !strength.contains(where: { doneIDs.contains($0.id) }) {
+                            Label("Done today", systemImage: "checkmark").textCase(nil)
+                        }
+                    }
                 }.listRowBackground(ThemeColor.card.view)
                 GuidesHomeSection()
                 let cardio = model.routines(.cardio)
@@ -84,7 +98,7 @@ public struct StartWorkoutView: View {
         }
     }
 
-    private func routineRow(_ r: Routine, suggested: Bool = false, start: @escaping () -> Void) -> some View {
+    private func routineRow(_ r: Routine, mark: AppModel.DayMark? = nil, start: @escaping () -> Void) -> some View {
         HStack(spacing: Space.m) {
             Button(action: start) {
                 HStack(spacing: Space.m) {
@@ -92,7 +106,11 @@ public struct StartWorkoutView: View {
                     // The name alone: a list of the exercises under it was more to read than help.
                     HStack(spacing: Space.xs) {
                         Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
-                        if suggested { Chip("Suggested", tone: .accent) }
+                        switch mark {
+                        case .suggested: Chip("Suggested", tone: .accent)
+                        case .done: Chip("Done today", systemImage: "checkmark", tone: .neutral)
+                        case nil: EmptyView()
+                        }
                     }
                     Spacer(minLength: 0)
                 }

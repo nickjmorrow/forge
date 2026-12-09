@@ -28,7 +28,7 @@ import Testing
         let t = try #require(Self.target([Self.session(3, [(60, 12), (60, 12), (60, 12)])]))
         #expect(t.change == .stepUp)
         #expect(t.sets.allSatisfy { $0 == SetTarget(weightKg: 62.5, reps: 8) })
-        #expect(t.reason == "Every set reached 12 reps last time: a step up in weight.")
+        #expect(t.reason == "Step up in weight today: every set reached 12 reps last time.")
     }
 
     @Test func aTougherDayHoldsTheSameNumbers() throws {
@@ -54,7 +54,7 @@ import Testing
     @Test func aBreakRepeatsThenEasesBack() throws {
         let three = try #require(Self.target([Self.session(25, [(60, 10), (60, 10)])]))
         #expect(three.change == .same)
-        #expect(three.reason == "First time in 3 weeks: the same as last time.")
+        #expect(three.reason == "Same as last time: it's your first time in 3 weeks.")
         let seven = try #require(Self.target([Self.session(50, [(60, 10), (60, 10)])]))
         #expect(seven.change == .easeBack)
         #expect(seven.sets.map(\.weightKg) == [55, 55])

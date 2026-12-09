@@ -28,6 +28,36 @@ import Testing
         #expect(t.movingSeconds(at: 140_000) == 80)
     }
 
+    @Test func aTypedTimeIsWhereTheStopwatchCarriesOnFrom() {
+        var t = CardioTrack(startedAt: 0)
+        t.setMovingSeconds(1200, at: 10_000)          // 20 minutes typed ten seconds in
+        #expect(t.movingSeconds(at: 10_000) == 1200)
+        #expect(t.movingSeconds(at: 70_000) == 1260)  // still running
+        t.pause(at: 70_000)
+        t.setMovingSeconds(1500, at: 80_000)          // typed again while paused: it stays there
+        #expect(t.movingSeconds(at: 200_000) == 1500)
+        t.resume(at: 200_000)
+        #expect(t.movingSeconds(at: 230_000) == 1530)
+    }
+
+    @Test func aTypedDistanceIsKeptAndFixesAddToIt() {
+        var t = CardioTrack(startedAt: 0)
+        t.setDistance(meters: 3000)
+        t.add(north(0, 0)); t.add(north(100, 30))
+        #expect(abs(t.distanceMeters - 3100) < 1)
+    }
+
+    @Test func timeAndDistanceTypedIndoorsAreSaved() {
+        var t = CardioTrack(startedAt: 0)
+        t.pause(at: 0)
+        t.setMovingSeconds(1800, at: 5000)
+        t.setDistance(meters: 5000)
+        let routine = Routine(title: "Treadmill", exercises: [ExerciseBlock(exerciseID: "run")])
+        let set = t.workout(routine: routine, place: .indoor, endedAt: 9000).exercises.first?.sets.first
+        #expect(set?.durationSeconds == 1800)
+        #expect(set?.distanceMeters == 5000)
+    }
+
     @Test func poorFixesAndJumpsAreLeftOut() {
         var t = CardioTrack(startedAt: 0)
         t.add(north(0, 0))

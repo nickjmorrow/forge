@@ -65,7 +65,7 @@ struct PrepSectionView: View {
 
     @ViewBuilder private func stepRow(_ step: PrepStep) -> some View {
         if embedsGuides, let guideID = step.guideID, let guide = model.guides.first(where: { $0.id == guideID }) {
-            GuideBlock(guide: guide) { openGuide = GuideTarget(id: guideID) }
+            GuideBlock(guide: guide)
         } else if let guideID = step.guideID, model.guides.contains(where: { $0.id == guideID }) {
             Button { openGuide = GuideTarget(id: guideID) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
@@ -84,13 +84,15 @@ struct PrepSectionView: View {
 
 /// A short guide inside a workout's before part, folded to one row by default so the first lift stays on screen: the
 /// check (tickable while folded), the title, how many moves and a rough time, a chevron, and a line that fills once it's
-/// done. Unfolded, each move shows with its looping drawing; a move opens the guide for the cues. Folding isn't kept
-/// between workouts. Ticking it folds it again and it reads as done; leaving it unticked shows nothing.
+/// done. Unfolded, each move shows with its looping drawing; tapping a move shows how to do it right under it (the
+/// list is already on screen, so nothing opens). Folding isn't kept between workouts. Ticking it folds it again and it
+/// reads as done; leaving it unticked shows nothing.
 struct GuideBlock: View {
     let guide: Guide
-    let open: () -> Void
     @Environment(AppModel.self) private var model
     @State private var isExpanded: Bool
+    /// The move whose how-to is showing.
+    @State private var shownMove: Int?
     @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 32
 
     var body: some View {
@@ -136,7 +138,7 @@ struct GuideBlock: View {
                 VStack(spacing: 0) {
                     ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                         if index > 0 { Rectangle().fill(ThemeColor.line).frame(height: 1).accessibilityHidden(true) }
-                        moveRow(step)
+                        moveRow(step, index: index)
                     }
                 }
                 .background(ThemeColor.field, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
@@ -148,32 +150,50 @@ struct GuideBlock: View {
         .animate(value: isExpanded)
     }
 
-    init(guide: Guide, isExpanded: Bool = false, open: @escaping () -> Void) {
+    init(guide: Guide, isExpanded: Bool = false, shownMove: Int? = nil) {
         self.guide = guide
-        self.open = open
         _isExpanded = State(initialValue: isExpanded)
+        _shownMove = State(initialValue: shownMove)
     }
 
-    private func moveRow(_ step: GuideStep) -> some View {
-        Button(action: open) {
-            HStack(spacing: Space.m) {
-                Group {
-                    if let figure = step.figure { FigureView(figure: figure).padding(Space.xs) } else { Color.clear }
-                }
-                .frame(width: tileSize, height: tileSize)
-                .background(ThemeColor.raised, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
-                .accessibilityHidden(true)
-                Text(step.name).textRole(.secondary).foregroundStyle(ThemeColor.text).multilineTextAlignment(.leading)
-                Spacer(minLength: Space.s)
-                Text("How-to").textRole(.caption).foregroundStyle(ThemeColor.dim).accessibilityHidden(true)
+    @ViewBuilder private func moveRow(_ step: GuideStep, index: Int) -> some View {
+        let shows = shownMove == index
+        let row = HStack(spacing: Space.m) {
+            Group {
+                if let figure = step.figure { FigureView(figure: figure).padding(Space.xs) } else { Color.clear }
             }
-            .padding(.horizontal, Space.m).padding(.vertical, Space.xs)
-            .frame(minHeight: Target.minimum)
-            .contentShape(Rectangle())
+            .frame(width: tileSize, height: tileSize)
+            .background(ThemeColor.raised, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+            .accessibilityHidden(true)
+            Text(step.name).textRole(.secondary).foregroundStyle(ThemeColor.text).multilineTextAlignment(.leading)
+            Spacer(minLength: Space.s)
+            if step.cue != nil {
+                Image(systemName: "chevron.down").textRole(.caption, weight: .semibold).foregroundStyle(ThemeColor.dim)
+                    .rotationEffect(.degrees(shows ? 180 : 0))
+                    .accessibilityHidden(true)
+            }
         }
-        .buttonStyle(.pressable)
-        .accessibilityLabel(step.name)
-        .accessibilityHint("Opens the routine with how to do each move")
+        .padding(.horizontal, Space.m).padding(.vertical, Space.xs)
+        .frame(minHeight: Target.minimum)
+        .contentShape(Rectangle())
+        if let cue = step.cue {
+            VStack(alignment: .leading, spacing: 0) {
+                Button { shownMove = shows ? nil : index } label: { row }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(step.name)
+                    .accessibilityValue(shows ? cue : "")
+                    .accessibilityHint(shows ? "Hides how to do it" : "Shows how to do it")
+                if shows {
+                    Text(GuideEdits.linked(cue)).textRole(.footnote).foregroundStyle(ThemeColor.dim).fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, Space.m + tileSize + Space.m).padding(.trailing, Space.m).padding(.bottom, Space.s)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                }
+            }
+            .animate(value: shows)
+        } else {
+            row.accessibilityElement(children: .combine)
+        }
     }
 }
 

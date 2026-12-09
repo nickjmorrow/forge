@@ -30,6 +30,10 @@ public struct CardioTrack: Codable, Sendable, Equatable {
     public private(set) var pausedAt: Int64?
     /// Milliseconds spent paused before the current pause.
     public private(set) var pausedMillis: Int64 = 0
+    /// Time typed in, as the difference from the stopwatch: the stopwatch carries on from the typed time.
+    public private(set) var typedOffsetMillis: Int64?
+    /// Outdoors the fixes add to this; it can also be typed (a treadmill's reading, a run done without the phone), and
+    /// fixes then carry on from the typed distance.
     public private(set) var distanceMeters: Double = 0
     /// The fixes that counted, in order.
     public private(set) var points: [TrackPoint] = []
@@ -41,10 +45,24 @@ public struct CardioTrack: Codable, Sendable, Equatable {
 
     public var isPaused: Bool { pausedAt != nil }
 
-    /// Time spent moving up to `now`, in seconds.
+    /// Time spent moving up to `now`, in seconds, from the typed time when there is one.
     public func movingSeconds(at now: Int64) -> Int {
+        Int(max(0, stopwatchMillis(at: now) + (typedOffsetMillis ?? 0)) / 1000)
+    }
+
+    private func stopwatchMillis(at now: Int64) -> Int64 {
         let paused = pausedMillis + (pausedAt.map { max(0, now - $0) } ?? 0)
-        return Int(max(0, now - startedAt - paused) / 1000)
+        return max(0, now - startedAt - paused)
+    }
+
+    /// Sets the time to `seconds` at `now`; a running stopwatch carries on from it, a paused one stays there.
+    public mutating func setMovingSeconds(_ seconds: Int, at now: Int64) {
+        typedOffsetMillis = Int64(max(0, seconds)) * 1000 - stopwatchMillis(at: now)
+    }
+
+    /// Sets the distance; fixes still to come add to it.
+    public mutating func setDistance(meters: Double) {
+        distanceMeters = max(0, meters)
     }
 
     /// Seconds per kilometer over the whole session, or nil before there is distance to measure.
@@ -84,10 +102,10 @@ public struct CardioTrack: Codable, Sendable, Equatable {
     }
 
     /// The session as a workout ended at `endedAt`: titled after its routine, one completed set of the routine's first
-    /// exercise with the moving time (and, outdoors, the distance), and outdoors the route. The phone and the Watch both save this.
+    /// exercise with the moving time and the distance (tracked or typed), and outdoors the route. The phone and the Watch both save this.
     public func workout(routine: Routine, place: CardioPlace, endedAt: Int64, id: String = UUID().uuidString) -> Workout {
         let outdoors = place == .outdoor && distanceMeters > 0
-        let set = SetEntry(durationSeconds: movingSeconds(at: endedAt), distanceMeters: outdoors ? distanceMeters.rounded() : nil, completed: true)
+        let set = SetEntry(durationSeconds: movingSeconds(at: endedAt), distanceMeters: distanceMeters > 0 ? distanceMeters.rounded() : nil, completed: true)
         let blocks = routine.exercises.first.map { [ExerciseBlock(exerciseID: $0.exerciseID, sets: [set])] } ?? []
         return Workout(id: id, title: routine.title, startedAt: startedAt, endedAt: endedAt, routineID: routine.id, exercises: blocks,
                        kind: .cardio, place: place, route: outdoors && points.count > 1 ? points : nil)

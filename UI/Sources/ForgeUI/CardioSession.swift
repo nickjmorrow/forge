@@ -13,9 +13,10 @@ public protocol LocationFeed: AnyObject {
 }
 
 /// A cardio session in progress, started from a cardio routine (Running (Outdoor), say): time, and outdoors distance and
-/// pace from location fixes, with pause and resume. The sums live in `CardioTrack`, so the Watch app keeps a session the
-/// same way. Ending it gives the workout to save: the routine's title, its first exercise with one set of the time (and
-/// distance) done.
+/// pace from location fixes, with pause and resume. Time and distance can be typed at any moment: the stopwatch carries on
+/// from a typed time and fixes add to a typed distance. The sums live in `CardioTrack`, so the Watch app keeps a session
+/// the same way. Ending it gives the workout to save: the routine's title, its first exercise with one set of the time
+/// (and distance) done.
 @Observable @MainActor
 public final class CardioSession {
     public let routine: Routine
@@ -41,6 +42,12 @@ public final class CardioSession {
     public func resume(now: Date = Date()) { track.resume(at: Self.millis(now)) }
 
     public func movingSeconds(now: Date = Date()) -> Int { track.movingSeconds(at: Self.millis(now)) }
+
+    /// Sets the time; a running stopwatch carries on from it.
+    public func setMovingSeconds(_ seconds: Int, now: Date = Date()) { track.setMovingSeconds(seconds, at: Self.millis(now)) }
+
+    /// Sets the distance; outdoors the fixes still to come add to it.
+    public func setDistance(meters: Double) { track.setDistance(meters: meters) }
 
     /// Stops the location feed and gives the finished session as a workout.
     public func end(now: Date = Date()) -> Workout {

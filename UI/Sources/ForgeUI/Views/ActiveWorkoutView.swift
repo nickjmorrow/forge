@@ -133,7 +133,7 @@ public struct ActiveWorkoutView: View {
         ExerciseCard(session: session, blockID: row.id, block: block,
                      setIDs: row.setIDs, previous: session.previous[block.exerciseID] ?? [],
                      alternatives: (block.alternatives ?? []).compactMap { id in model.exercise(for: id).map { Alternative(id: id, name: $0.name) } },
-                     aim: target.flatMap { Aim.text(range: block.repRange, change: $0.change) }, reason: target?.reason,
+                     aim: target.flatMap { Aim.text(range: block.repRange, reason: $0.reason) },
                      stepsUp: target?.change == .stepUp,
                      stopwatch: session.stopwatch?.blockID == row.id ? session.stopwatch : nil,
                      name: model.name(for: block.exerciseID),
@@ -203,17 +203,12 @@ struct Alternative: Equatable, Identifiable {
     let name: String
 }
 
-/// The line under an exercise's name: its rep range and today's kind of target. The numbers are in the set rows.
+/// The line under an exercise's name: the rep range, then today's kind of target and why, as plain sentences
+/// ("Aim for 5–8 reps. Slightly lighter today: it's your first time in 7 weeks."). The numbers are in the set rows.
 enum Aim {
-    static func text(range: ClosedRange<Int>?, change: Overload.Change) -> String? {
+    static func text(range: ClosedRange<Int>?, reason: String) -> String? {
         guard let range else { return nil }
-        let today = switch change {
-        case .stepUp: "step up today"
-        case .addReps: "one more rep"
-        case .same: "same as last time"
-        case .easeBack: "a little lighter"
-        }
-        return "\(range.lowerBound)–\(range.upperBound) reps · \(today)"
+        return "Aim for \(range.lowerBound)–\(range.upperBound) reps. \(reason)"
     }
 }
 
@@ -263,10 +258,8 @@ struct ExerciseCard: View, Equatable {
     let previous: [SetEntry]
     /// The exercises that can be done instead of this one.
     let alternatives: [Alternative]
-    /// What the exercise's rep range asks for today; nil when it has none.
+    /// What the exercise's rep range asks for today and why; nil when it has none.
     let aim: String?
-    /// Why today's target is what it is, one line; shown when the aim is tapped.
-    let reason: String?
     let stepsUp: Bool
     /// This exercise's stopwatch, running or paused; nil when it has none going.
     let stopwatch: ExerciseStopwatch?
@@ -278,14 +271,13 @@ struct ExerciseCard: View, Equatable {
     let onSwap: () -> Void
     /// Switches the screen to the one-line-per-exercise list for dragging; nil when there is nothing to reorder.
     let onReorder: (() -> Void)?
-    // Not private, so tests can build a card (the memberwise init) and render it with the reason open.
+    // Not private, so tests can build a card (the memberwise init).
     @State var customRest = false
-    @State var showsReason = false
 
     /// Everything the card shows; the session and the closure are how it acts, not what it displays.
     static func == (a: ExerciseCard, b: ExerciseCard) -> Bool {
         a.blockID == b.blockID && (a.onReorder == nil) == (b.onReorder == nil) && a.block == b.block && a.setIDs == b.setIDs && a.previous == b.previous
-            && a.alternatives == b.alternatives && a.aim == b.aim && a.reason == b.reason && a.stepsUp == b.stepsUp && a.stopwatch == b.stopwatch && a.name == b.name && a.caption == b.caption && a.tracking == b.tracking && a.unit == b.unit && a.defaultRest == b.defaultRest
+            && a.alternatives == b.alternatives && a.aim == b.aim && a.stepsUp == b.stepsUp && a.stopwatch == b.stopwatch && a.name == b.name && a.caption == b.caption && a.tracking == b.tracking && a.unit == b.unit && a.defaultRest == b.defaultRest
     }
 
     var body: some View {
@@ -380,22 +372,16 @@ struct ExerciseCard: View, Equatable {
     }
 
     /// The range and today's kind of target, as a quiet chip (accent only on a step up); a tap shows why, full width below.
+    /// Read without a tap: the range and today's target as plain sentences, the arrow only on a step up.
     private func aimRow(_ aim: String) -> some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Button { showsReason.toggle() } label: {
-                Chip(aim, systemImage: stepsUp ? "arrow.up" : "arrow.up.right", tone: stepsUp ? .accent : .neutral)
-                    .frame(minHeight: Target.minimum)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.pressable)
-            .accessibilityLabel("Target: \(aim)")
-            .accessibilityHint(showsReason ? "Hides why" : "Shows why")
-            if showsReason, let reason {
-                Text(reason).textRole(.footnote).foregroundStyle(ThemeColor.dim).fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, Space.xs)
-                    .transition(.opacity)
-            }
+        HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+            if stepsUp { Image(systemName: "arrow.up").foregroundStyle(ThemeColor.accent).accessibilityHidden(true) }
+            Text(aim).foregroundStyle(ThemeColor.dim).fixedSize(horizontal: false, vertical: true)
         }
+        .textRole(.footnote)
+        .padding(.bottom, Space.xs)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Target: \(aim)")
     }
 
     /// The rest after this exercise's sets, adjustable per exercise: Off, the app default, or a fixed time.

@@ -31,7 +31,7 @@ public enum Overload {
         /// One per working set of the last session, in order.
         public var sets: [SetTarget]
         public var change: Change
-        /// One line, never a judgment: what the target is and why.
+        /// One sentence, never a judgment: today's kind of target, then why ("Slightly lighter today: …").
         public var reason: String
     }
 
@@ -59,15 +59,15 @@ public enum Overload {
             let weeks = days / 7
             if weighted, days >= longGapDays {
                 return Target(sets: eased(last.sets, stepKg: stepKg), change: .easeBack,
-                              reason: "First time in \(weeks) weeks: a little lighter to ease back in.")
+                              reason: "Slightly lighter today: it's your first time in \(weeks) weeks.")
             }
-            return Target(sets: same, change: .same, reason: "First time in \(weeks) weeks: the same as last time.")
+            return Target(sets: same, change: .same, reason: "Same as last time: it's your first time in \(weeks) weeks.")
         }
 
         guard weighted else {
             if last.sets.allSatisfy({ $0.reps! >= range.upperBound }) {
                 return Target(sets: same, change: .same,
-                              reason: "At the top of \(range.lowerBound)–\(range.upperBound) reps: the same again, or a harder version.")
+                              reason: "Same as last time: you're at the top of the range, so a harder version works too.")
             }
             let sets = last.sets.map { SetTarget(reps: min($0.reps! + 1, max(range.upperBound, $0.reps!))) }
             return Target(sets: sets, change: .addReps, reason: "One more rep on each set than last time.")
@@ -75,20 +75,20 @@ public enum Overload {
 
         if sessions.count >= stallSessions, isStall(Array(sessions.prefix(stallSessions)).map(\.sets)) {
             return Target(sets: eased(last.sets, stepKg: stepKg), change: .easeBack,
-                          reason: "The same weight \(stallSessions) times running: a small step back to build up again.")
+                          reason: "Slightly lighter today: \(stallSessions) sessions at this weight, so build back up from a step below.")
         }
         if sessions.count >= 2, best(last.sets) < dipShare * best(sessions[sessions.startIndex + 1].sets) {
-            return Target(sets: same, change: .same, reason: "Last time was a tougher day: the same numbers again.")
+            return Target(sets: same, change: .same, reason: "Same as last time: last session was a tougher day.")
         }
         guard let next = Progression.next(after: last.sets, range: range, stepKg: stepKg) else { return nil }
         let sets = next.sets.map { SetTarget(weightKg: $0.weightKg, reps: $0.reps ?? range.lowerBound) }
         switch next.step {
         case .addWeight:
             let top = Progression.repsBeforeAddingWeight(range: range, weightKg: last.sets.compactMap(\.weightKg).max() ?? 0, stepKg: stepKg)
-            return Target(sets: sets, change: .stepUp, reason: "Every set reached \(top) reps last time: a step up in weight.")
+            return Target(sets: sets, change: .stepUp, reason: "Step up in weight today: every set reached \(top) reps last time.")
         case .addReps:
             return Target(sets: sets, change: .addReps,
-                          reason: "One more rep on sets under \(range.upperBound); the weight goes up once they all get there.")
+                          reason: "One more rep on sets under \(range.upperBound): the weight goes up once every set gets there.")
         }
     }
 

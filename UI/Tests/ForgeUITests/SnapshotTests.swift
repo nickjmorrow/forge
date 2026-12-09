@@ -132,16 +132,16 @@ import Testing
         try forge.perform([.putGuide(sampleGuide)], author: .me)
         let model = AppModel(forge: forge, draftStore: nil, defaults: UserDefaults(suiteName: "snap-\(UUID().uuidString)")!)
         #expect(sampleGuide.summary == "4 moves · ~2 min")
-        let folded = GuideBlock(guide: sampleGuide) {}
-        let unfolded = GuideBlock(guide: sampleGuide, isExpanded: true) {}
+        let folded = GuideBlock(guide: sampleGuide)
+        let unfolded = GuideBlock(guide: sampleGuide, isExpanded: true, shownMove: 1)
         try png(VStack(spacing: 24) { folded; unfolded }.padding(16).frame(maxHeight: .infinity, alignment: .top).environment(model),
                 width: 402, height: 460, name: "warmup.png")
         model.toggleGuideDone(sampleGuide.id)
-        try png(GuideBlock(guide: sampleGuide) {}.padding(16).frame(maxHeight: .infinity, alignment: .top).environment(model),
+        try png(GuideBlock(guide: sampleGuide).padding(16).frame(maxHeight: .infinity, alignment: .top).environment(model),
                 width: 402, height: 110, name: "warmup-done.png")
     }
 
-    /// A card with targets: ramp sets above the working sets, ghost numbers, one set ticked on its target, the reason open.
+    /// A card with targets: ramp sets above the working sets, ghost numbers, one set ticked on its target, the target line in plain sentences.
     @Test func anExerciseCardWithTargetsRenders() throws {
         let forge = try Forge.inMemory()
         let day: Int64 = 86_400_000, now = Date(timeIntervalSince1970: 1_800_000_000), ms = Int64(1_800_000_000) * 1000
@@ -158,9 +158,9 @@ import Testing
         let target = try #require(session.target(exercise: 0))
         #expect(target.change == .stepUp)
         let card = ExerciseCard(session: session, blockID: session.blockIDs[0], block: block, setIDs: session.setIDs[0],
-                                previous: session.previous["bench"] ?? [], alternatives: [], aim: Aim.text(range: block.repRange, change: target.change),
-                                reason: target.reason, stepsUp: true, stopwatch: nil, name: "Bench Press (Barbell)", caption: "Chest · Barbell",
-                                tracking: .weightReps, unit: .kg, defaultRest: 90, onSwap: {}, onReorder: nil, showsReason: true)
+                                previous: session.previous["bench"] ?? [], alternatives: [], aim: Aim.text(range: block.repRange, reason: target.reason),
+                                stepsUp: true, stopwatch: nil, name: "Bench Press (Barbell)", caption: "Chest · Barbell",
+                                tracking: .weightReps, unit: .kg, defaultRest: 90, onSwap: {}, onReorder: nil)
         try png(card.padding(16).frame(maxHeight: .infinity, alignment: .top), width: 402, height: 560, name: "targets.png")
     }
 

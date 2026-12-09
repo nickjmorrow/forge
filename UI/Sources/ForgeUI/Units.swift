@@ -46,6 +46,13 @@ extension Units {
         return parts.reduce(0) { $0 * 60 + $1! }
     }
 
+    /// A run's time from "30" (minutes), "25:30" (minutes and seconds) or "1:05:00"; nil when empty or malformed.
+    public static func parseRunTime(_ text: String) -> Int? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if let minutes = Int(trimmed) { return minutes >= 0 ? minutes * 60 : nil }
+        return parseSeconds(trimmed)
+    }
+
     static let metersPerMile = 1609.344
 
     /// Distance shown in miles with pounds, kilometres with kilograms.

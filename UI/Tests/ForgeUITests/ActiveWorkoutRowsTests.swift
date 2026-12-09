@@ -36,9 +36,9 @@ import Testing
         #expect(rows.first?.block.exerciseID == "a" && rows.first?.index == 0)
     }
 
-    @Test func theAimLineSaysTheRangeAndTodaysKindOfTarget() {
-        #expect(Aim.text(range: 8...12, change: .stepUp) == "8–12 reps · step up today")
-        #expect(Aim.text(range: 8...12, change: .addReps) == "8–12 reps · one more rep")
-        #expect(Aim.text(range: nil, change: .same) == nil)
+    @Test func theAimLineSaysTheRangeThenTodaysTargetAndWhy() {
+        #expect(Aim.text(range: 5...8, reason: "Slightly lighter today: it's your first time in 7 weeks.")
+            == "Aim for 5–8 reps. Slightly lighter today: it's your first time in 7 weeks.")
+        #expect(Aim.text(range: nil, reason: "Same as last time: last session was a tougher day.") == nil)
     }
 }

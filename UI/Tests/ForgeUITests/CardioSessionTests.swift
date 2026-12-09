@@ -62,4 +62,15 @@ private final class FakeFeed: LocationFeed {
         #expect(AppModel.suggestedFirst([chest, legs, back], on: monday, calendar: c).map(\.title) == ["Legs", "Chest", "Back"])
         #expect(AppModel.suggestedFirst([chest, legs, back], on: sunday, calendar: c).map(\.title) == ["Chest", "Legs", "Back"])
     }
+
+    @Test func onceStrengthIsDoneTodayTheSuggestionBecomesDone() {
+        let legs = Routine(id: "legs", title: "Legs", days: [1]), back = Routine(id: "back", title: "Back", days: [3])
+        #expect(AppModel.dayMark(legs, weekday: 1, doneRoutineIDs: [], strengthDone: false) == .suggested)
+        #expect(AppModel.dayMark(back, weekday: 1, doneRoutineIDs: [], strengthDone: false) == nil)
+        // Legs done: it reads Done.
+        #expect(AppModel.dayMark(legs, weekday: 1, doneRoutineIDs: ["legs"], strengthDone: true) == .done)
+        // Back done on a Legs day: Back reads Done, and Legs is no longer suggested.
+        #expect(AppModel.dayMark(back, weekday: 1, doneRoutineIDs: ["back"], strengthDone: true) == .done)
+        #expect(AppModel.dayMark(legs, weekday: 1, doneRoutineIDs: ["back"], strengthDone: true) == nil)
+    }
 }

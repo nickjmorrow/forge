@@ -123,19 +123,14 @@ struct DailySetsView: View {
     }
 }
 
-/// A bodyweight list as a row: its icon, its name, and how many sets are in today.
+/// A bodyweight list as a row: its icon and its name, with nothing under it.
 struct DailySetsRow: View {
-    @Environment(AppModel.self) private var model
     let routine: Routine
 
     var body: some View {
-        let count = model.bodyweightToday(routine)?.exercises.reduce(0) { $0 + $1.sets.count } ?? 0
         HStack(spacing: Space.m) {
             IconTile(systemImage: routine.shownIcon).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(routine.title).textRole(.headline).foregroundStyle(ThemeColor.text)
-                Text(count == 0 ? "Log sets any time today" : "\(count) set\(count == 1 ? "" : "s") today").textRole(.caption).foregroundStyle(ThemeColor.dim)
-            }
+            Text(routine.title).textRole(.headline).foregroundStyle(ThemeColor.text)
             Spacer(minLength: Space.s)
         }
     }

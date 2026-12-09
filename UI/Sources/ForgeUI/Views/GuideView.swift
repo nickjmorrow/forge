@@ -75,27 +75,17 @@ private struct StepFigure: View {
     }
 }
 
-/// One line in a list of guides: its name and how long it is.
+/// One line in a list of guides: its name and how long it is, with nothing under the name.
 struct GuideRow: View {
     let guide: Guide
-    /// Days done this week, shown under the title when given.
-    var doneThisWeek: Int?
 
     var body: some View {
         HStack(spacing: Space.m) {
             IconTile(systemImage: guide.shownIcon).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(guide.title).textRole(.headline).foregroundStyle(ThemeColor.text)
-                if let doneThisWeek, let label = GuideRow.weekLabel(doneThisWeek) { Text(label).textRole(.caption).foregroundStyle(ThemeColor.dim) }
-            }
+            Text(guide.title).textRole(.headline).foregroundStyle(ThemeColor.text)
             Spacer(minLength: 8)
             Text(GuideEdits.stepsLabel(guide.stepCount)).textRole(.secondary).foregroundStyle(ThemeColor.dim)
         }
-    }
-
-    /// "Done 1 day this week", "Done 3 days this week", or nothing before the first one (no "not done yet").
-    static func weekLabel(_ days: Int) -> String? {
-        days == 0 ? nil : "Done \(days) day\(days == 1 ? "" : "s") this week"
     }
 }
 
@@ -146,8 +136,7 @@ struct GuideView: View {
                     VStack(alignment: .leading, spacing: Space.l) {
                         HStack(spacing: Space.m) {
                             IconTile(systemImage: guide.shownIcon).accessibilityHidden(true)
-                            Text(([GuideEdits.stepsLabel(guide.stepCount)] + [GuideRow.weekLabel(model.guideDaysThisWeek(guide.id))].compactMap(\.self))
-                                .joined(separator: " · "))
+                            Text(GuideEdits.stepsLabel(guide.stepCount))
                                 .textRole(.secondary).foregroundStyle(ThemeColor.dim)
                         }
                         GuideContent(guide: guide)
@@ -217,7 +206,7 @@ struct GuidesHomeSection: View {
         Section("Routines") {
             ForEach(model.listedGuides) { guide in
                 HStack(spacing: Space.s) {
-                    NavigationLink(value: GuideRoute(id: guide.id, editable: true)) { GuideRow(guide: guide, doneThisWeek: model.guideDaysThisWeek(guide.id)) }
+                    NavigationLink(value: GuideRoute(id: guide.id, editable: true)) { GuideRow(guide: guide) }
                     GuideDoneButton(guide: guide)
                 }
                     .contextMenu {
