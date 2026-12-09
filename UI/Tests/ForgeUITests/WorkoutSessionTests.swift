@@ -769,6 +769,39 @@ private final class RecordingStore: DraftStore, @unchecked Sendable {
         #expect(perExercise.workout.exercises[0].sets.allSatisfy { $0.target == nil })
     }
 
+    @Test func aWeightTypedOnAnOffDayStaysWhenItEnds() throws {
+        let f = try lib()
+        try f.perform([.putRoutine(rangedRoutine())], author: .me)
+        try log(f, at: ago(3), bench: [done(80, 10), done(80, 9)])
+        let s = try WorkoutSession.start(routine: rangedRoutine(), forge: f, store: nil, now: t0, weightStepKg: 2.5)
+        s.setOffDay(true)
+        s.update(exercise: 0, set: 1) { $0.weightKg = 50; $0.reps = 12 }
+        s.setOffDay(false)
+        #expect(s.workout.exercises[0].sets[1].weightKg == 50 && s.workout.exercises[0].sets[1].reps == 12)
+        #expect(s.workout.exercises[0].sets[2].weightKg == nil && s.workout.exercises[0].sets[2].target?.reps == 10)
+    }
+
+    @Test func swappingFromAnExerciseWithoutHistoryStillGivesTheOtherItsTargets() throws {
+        let f = try lib()
+        try log(f, at: ago(3), bench: [], fly: [done(20, 15), done(20, 15)])
+        let s = try WorkoutSession.start(routine: rangedRoutine(), forge: f, store: nil, now: t0, weightStepKg: 2.5)
+        #expect(s.workout.exercises[0].sets.allSatisfy { $0.target == nil })
+        s.chooseAlternative(exercise: 0, "fly")
+        #expect(s.workout.exercises[0].sets[1].target == SetTarget(weightKg: 22.5, reps: 8))
+    }
+
+    @Test func finishingKeepsTargetsInHistoryButNotInTheRoutine() throws {
+        let f = try lib()
+        try f.perform([.putRoutine(rangedRoutine())], author: .me)
+        try log(f, at: ago(3), bench: [done(80, 10), done(80, 9)])
+        let s = try WorkoutSession.start(routine: rangedRoutine(), forge: f, store: nil, now: t0, weightStepKg: 2.5)
+        s.toggleComplete(exercise: 0, set: 1, now: t0)
+        let summary = try s.finish(now: t0.addingTimeInterval(600))
+        #expect(summary.targets == (1, 1))                                         // the unticked set doesn't count against it
+        #expect(try f.workout(id: summary.workoutID)?.exercises[0].sets[0].target == SetTarget(weightKg: 80, reps: 11))
+        #expect(try f.routine(id: "r1")?.exercises[0].sets.allSatisfy { $0.target == nil } == true)
+    }
+
     @Test func aRangedExerciseWithNoHistoryKeepsItsPlan() throws {
         let f = try lib()
         let s = try WorkoutSession.start(routine: rangedRoutine(), forge: f, store: nil, now: t0, weightStepKg: 2.5)

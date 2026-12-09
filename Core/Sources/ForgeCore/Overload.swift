@@ -116,10 +116,11 @@ public enum Overload {
         return (done.weightKg ?? 0) >= weight - 0.01
     }
 
-    /// Of the exercises done with targets (an exercise left undone isn't counted), how many met all of theirs.
+    /// Of the exercises done with targets, how many met the targets of every set done. Sets left undone don't count either
+    /// way (they aren't saved), and neither does an exercise left undone.
     public static func tally(_ blocks: [ExerciseBlock]) -> (hit: Int, total: Int) {
-        let targeted = blocks.filter { $0.sets.contains { $0.target != nil } && $0.sets.contains(where: \.completed) }
-        let hits = targeted.filter { $0.sets.allSatisfy { set in set.target.map { hit($0, set) } ?? true } }
+        let targeted = blocks.filter { $0.sets.contains { $0.target != nil && $0.completed } }
+        let hits = targeted.filter { $0.sets.allSatisfy { set in !set.completed || (set.target.map { hit($0, set) } ?? true) } }
         return (hits.count, targeted.count)
     }
 

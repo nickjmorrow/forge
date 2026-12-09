@@ -65,7 +65,7 @@ public final class AppModel {
         let savedRest = defaults.integer(forKey: "defaultRestSeconds")
         defaultRestSeconds = savedRest > 0 ? savedRest : 90
         targetsOn = !defaults.bool(forKey: "targetsOff")
-        if let draftStore { session = WorkoutSession.restore(forge: forge, store: draftStore, defaultRestSeconds: defaultRestSeconds, restAlerts: restAlerts, weightStepKg: weightStepKg) }
+        if let draftStore { session = WorkoutSession.restore(forge: forge, store: draftStore, defaultRestSeconds: defaultRestSeconds, restAlerts: restAlerts, weightStepKg: weightStepKg, targetsOn: targetsOn) }
         if self.syncTransport != nil { syncStatus = "Ready" }
         reload()
     }
