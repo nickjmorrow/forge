@@ -42,7 +42,12 @@ final class DraftSaver: @unchecked Sendable {
     }
 
     /// Waits until everything asked for so far is on disk (used when the app is leaving the foreground, and by tests).
-    func flush() { queue.sync { writePending() } }
+    /// The write runs on the queue: `queue.sync` would usually run it on the calling (main) thread.
+    func flush() {
+        let written = DispatchSemaphore(value: 0)
+        queue.async { [self] in writePending(); written.signal() }
+        written.wait()
+    }
 
     private func writePending() {
         lock.lock()
