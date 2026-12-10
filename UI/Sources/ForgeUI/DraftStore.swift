@@ -30,9 +30,15 @@ public struct FileDraftStore: DraftStore {
 
     public init(url: URL) { self.url = url }
 
+    /// The draft only guards the open workout against the app being closed; a failed write leaves the workout itself
+    /// untouched on screen, so it is logged rather than interrupting the set being logged.
     public func save(_ draft: WorkoutDraft) {
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if let data = try? JSONEncoder().encode(draft) { try? data.write(to: url, options: .atomic) }
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(draft).write(to: url, options: .atomic)
+        } catch {
+            ForgeLog.store.error("saving the draft of workout \(draft.workout.id, privacy: .public) failed: \(ForgeLog.kind(error), privacy: .public)")
+        }
     }
 
     public func load() -> WorkoutDraft? {
@@ -42,5 +48,11 @@ public struct FileDraftStore: DraftStore {
         return (try? JSONDecoder().decode(Workout.self, from: data)).map { WorkoutDraft(workout: $0) }
     }
 
-    public func clear() { try? FileManager.default.removeItem(at: url) }
+    public func clear() {
+        do { try FileManager.default.removeItem(at: url) } catch CocoaError.fileNoSuchFile {
+            // No workout was open.
+        } catch {
+            ForgeLog.store.error("clearing the draft failed: \(ForgeLog.kind(error), privacy: .public)")
+        }
+    }
 }

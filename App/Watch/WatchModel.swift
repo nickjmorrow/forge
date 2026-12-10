@@ -46,14 +46,19 @@ final class WatchModel: NSObject {
         let workout = run.end()
         self.run = nil
         finished = workout
-        if let message = try? WatchLink.message(workout) { WCSession.default.transferUserInfo(message) }
+        do { try WCSession.default.transferUserInfo(WatchLink.message(workout)) } catch {
+            ForgeLog.sync.error("sending run \(workout.id, privacy: .public) to the phone failed: \(ForgeLog.kind(error), privacy: .public)")
+        }
     }
 
     func closeSummary() { finished = nil }
 
     fileprivate func take(_ received: WatchLink.Context) {
         context = received
-        try? JSONEncoder().encode(received).write(to: file, options: .atomic)
+        do { try JSONEncoder().encode(received).write(to: file, options: .atomic) } catch {
+            // The routines stay on screen; only the copy for the next launch is missing.
+            ForgeLog.store.error("saving the routines from the phone failed: \(ForgeLog.kind(error), privacy: .public)")
+        }
     }
 }
 

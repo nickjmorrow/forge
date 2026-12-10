@@ -20,7 +20,9 @@ final class PhoneWatchLink: NSObject, WCSessionDelegate {
     func sendRoutines() {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isWatchAppInstalled else { return }
         let context = WatchLink.Context(routines: model.routines(.cardio), usesMiles: model.unit == .lb)
-        if let message = try? WatchLink.message(context) { try? WCSession.default.updateApplicationContext(message) }
+        do { try WCSession.default.updateApplicationContext(WatchLink.message(context)) } catch {
+            ForgeLog.sync.error("sending routines to the Watch failed: \(ForgeLog.kind(error), privacy: .public)")
+        }
     }
 
     nonisolated func session(_: WCSession, activationDidCompleteWith _: WCSessionActivationState, error _: Error?) {

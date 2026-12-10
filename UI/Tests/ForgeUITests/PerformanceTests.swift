@@ -22,7 +22,8 @@ import Testing
     private func time(_ label: String, _ body: () throws -> Void) rethrows -> Double {
         let start = ContinuousClock.now
         try body()
-        let ms = Double((ContinuousClock.now - start).components.attoseconds) / 1e15 + Double((ContinuousClock.now - start).components.seconds) * 1000
+        let elapsed = ContinuousClock.now - start
+        let ms = Double(elapsed.components.attoseconds) / 1e15 + Double(elapsed.components.seconds) * 1000
         print("PERF \(label): \(String(format: "%.0f", ms)) ms")
         return ms
     }
@@ -38,6 +39,17 @@ import Testing
         let m = AppModel(forge: f, draftStore: nil, defaults: UserDefaults(suiteName: "perf-\(UUID().uuidString)")!)
         let ms = time("AppModel.reload()") { m.reload() }
         #expect(ms < 2000)
+    }
+
+    /// A measurement, not a check: how long a full reload holds the main thread as history grows (a frame is ~16 ms).
+    /// Run on purpose with FORGE_PERF=1 (TEST_RUNNER_FORGE_PERF=1 through xcodebuild); best of five each.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["FORGE_PERF"] != nil))
+    func reloadTimingsAsHistoryGrows() throws {
+        for count in [1000, 5000] {
+            let m = AppModel(forge: try Self.bigDatabase(workouts: count), draftStore: nil, defaults: UserDefaults(suiteName: "perf-\(UUID().uuidString)")!)
+            let runs = (0..<5).map { _ in time("AppModel.reload() with \(count) workouts") { m.reload() } }
+            print("PERF reload best with \(count) workouts: \(String(format: "%.1f", runs.min()!)) ms")
+        }
     }
 
     @Test func typingIntoAWorkoutWritesTheDraftEveryTime() throws {

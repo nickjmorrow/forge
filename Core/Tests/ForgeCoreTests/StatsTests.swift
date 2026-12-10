@@ -119,13 +119,24 @@ private func exercisesFixture(_ f: Forge) throws {
         #expect(try f.workouts(limit: 0).isEmpty)
     }
 
-    @Test func aThousandWorkoutsLoadQuickly() throws {
+    @Test func aThousandWorkoutsLoadInBatchesNotOneQueryEach() throws {
         let f = try seeded(1000)
-        let start = ContinuousClock.now
-        let loaded = try f.workouts(limit: 1000)
-        let elapsed = ContinuousClock.now - start
-        #expect(loaded.count == 1000)
-        // Debug build: ~40 ms on an M-series Mac, ~130 ms on a shared CI runner; the one-query-per-workout version took ~270 ms here.
-        #expect(elapsed < .milliseconds(200))
+        let ids = try f.workouts(limit: 1000).map(\.id)
+        #expect(ids.count == 1000)
+        // Timed against this machine's own one-query-per-workout load, so a slow or busy CI runner slows both sides and
+        // can't fail it. The batched load ran ~6x faster than the per-workout one when this was written; the best of three
+        // runs each keeps a one-off stall from deciding it.
+        func best(_ body: () throws -> Void) rethrows -> Duration {
+            var times: [Duration] = []
+            for _ in 0..<3 {
+                let start = ContinuousClock.now
+                try body()
+                times.append(ContinuousClock.now - start)
+            }
+            return times.min()!
+        }
+        let batched = try best { _ = try f.workouts(limit: 1000) }
+        let oneByOne = try best { for id in ids { _ = try f.workout(id: id) } }
+        #expect(batched * 2 < oneByOne, "batched \(batched), one by one \(oneByOne)")
     }
 }

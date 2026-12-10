@@ -129,6 +129,7 @@ enum Schema {
             let decoder = JSONDecoder()
             var lastTs: [String: Int64] = [:]
             for row in try Row.fetchAll(db, sql: "SELECT local_id, payload, created_at, device FROM ops ORDER BY local_id") {
+                // An op this build can't read touched no entity it knows of: it keeps its time but sets no clock.
                 let keys = (try? decoder.decode(Op.self, from: Data((row["payload"] as String).utf8)))?.entityKeys ?? []
                 let ts = max(row["created_at"] as Int64, (keys.compactMap { lastTs[$0] }.max() ?? 0) + 1)
                 try db.execute(sql: "UPDATE ops SET ts = ? WHERE local_id = ?", arguments: [ts, row["local_id"] as Int64])
