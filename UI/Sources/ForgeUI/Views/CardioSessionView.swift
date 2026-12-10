@@ -160,6 +160,7 @@ struct CardioSummaryView: View {
     @State private var savedSeconds = 0
     @State private var savedMeters: Double?
     @State private var confirmDiscard = false
+    @State private var saving = false
 
     private enum Field { case time, distance }
 
@@ -198,7 +199,7 @@ struct CardioSummaryView: View {
             .navigationTitle(workout.title)
             .inlineTitle()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { commit(); model.saveCardio(current ?? workout) }.bold() }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { saving = true; commit(); let toSave = current ?? workout; Task { await model.saveCardio(toSave) } }.bold().disabled(saving) }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Done") { focus = nil }

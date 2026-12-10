@@ -43,7 +43,7 @@ struct RoutinesView: View {
             }
             .confirmationDialog("Delete \(deleting?.title ?? "workout")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                 titleVisibility: .visible) {
-                Button("Delete Workout", role: .destructive) { if let r = deleting { model.deleteRoutine(id: r.id) } }
+                Button("Delete Workout", role: .destructive) { if let r = deleting { Task { await model.deleteRoutine(id: r.id) } } }
                 Button("Cancel", role: .cancel) {}
             } message: { Text("Past workouts from it are kept.") }
             .confirmationDialog("Discard your changes?", isPresented: Binding(get: { pendingLeave != nil }, set: { if !$0 { pendingLeave = nil } }),
@@ -87,12 +87,12 @@ struct RoutinesView: View {
                 .listRowBackground(Color.clear)
                 .accessibilityAddTraits(selection == r.id ? .isSelected : [])
                 .contextMenu {
-                    Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateRoutine(id: r.id) }
+                    Button("Duplicate", systemImage: "plus.square.on.square") { Task { await model.duplicateRoutine(id: r.id) } }
                     Divider()
                     Button("Delete", systemImage: "trash", role: .destructive) { deleting = r }
                 }
             }
-            .onMove { source, destination in model.moveRoutines(in: listed.map(\.id), from: source, to: destination) }
+            .onMove { source, destination in Task { await model.moveRoutines(in: listed.map(\.id), from: source, to: destination) } }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -107,7 +107,7 @@ struct RoutinesView: View {
             EmptyState(kind == .cardio ? "No cardio sessions yet" : "No workouts yet", systemImage: kind == .cardio ? "figure.run" : "list.bullet.rectangle",
                        message: kind == .cardio ? "A cardio session is a run, ride or row your phone or Watch starts, indoors or outdoors."
                            : model.exercises.isEmpty ? "Add the starter exercises, then build a workout from them." : "A workout is the lifting plan your phone starts a session from.") {
-                if model.exercises.isEmpty { Button("Add Starter Exercises") { model.addStarterLibrary() } }
+                if model.exercises.isEmpty { Button("Add Starter Exercises") { Task { await model.addStarterLibrary() } } }
                 Button("New \(noun)") { leave(.new) }.buttonStyle(.primary(compact: true))
             }
         } else {
@@ -117,9 +117,11 @@ struct RoutinesView: View {
 
     private func newRoutine() {
         let routine = Routine(title: "New \(noun)", position: model.routines.count, kind: kind)
-        model.saveRoutine(routine)
-        created = routine.id
-        selection = routine.id
+        Task {
+            await model.saveRoutine(routine)
+            created = routine.id
+            selection = routine.id
+        }
     }
 }
 
@@ -252,7 +254,7 @@ private struct RoutineDetail: View {
                 } else {
                     Button("Edit", systemImage: "pencil", action: startEditing).buttonStyle(.secondary(fills: false)).keyboardShortcut("e")
                     Menu {
-                        Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateRoutine(id: routine.id) }
+                        Button("Duplicate", systemImage: "plus.square.on.square") { Task { await model.duplicateRoutine(id: routine.id) } }
                         Divider()
                         Button("Delete Workout", systemImage: "trash", role: .destructive, action: onDelete)
                     } label: { Image(systemName: "ellipsis.circle") }
@@ -286,9 +288,13 @@ private struct RoutineDetail: View {
     private func save() {
         var toSave = draft
         if toSave.title.trimmingCharacters(in: .whitespaces).isEmpty { toSave.title = routine.title }
-        reordering = false
-        editing = false
-        if toSave != routine { model.saveRoutine(toSave) }
+        guard toSave != routine else { reordering = false; editing = false; return }
+        // Edit mode closes once the save is on screen, so the old version never shows in between.
+        Task {
+            await model.saveRoutine(toSave)
+            reordering = false
+            editing = false
+        }
     }
 }
 

@@ -13,6 +13,7 @@ struct ExerciseEditorView: View {
     @State private var muscle: String
     @State private var tracking: TrackingType
     @State private var isMainLift: Bool
+    @State private var saving = false
 
     static let trackingChoices: [TrackingType] = [.weightReps, .repsOnly, .weightedBodyweight, .assistedBodyweight, .duration, .weightDuration, .distance, .distanceDuration]
 
@@ -60,7 +61,7 @@ struct ExerciseEditorView: View {
             .listSurface()
             .navigationTitle(original == nil ? "New Exercise" : "Edit Exercise")
             .inlineTitle()
-            .sheetActions(doneTitle: "Save", doneDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty,
+            .sheetActions(doneTitle: "Save", doneDisabled: saving || name.trimmingCharacters(in: .whitespaces).isEmpty,
                           onCancel: { dismiss() }, onDone: save)
         }
         #if os(macOS)
@@ -71,19 +72,23 @@ struct ExerciseEditorView: View {
 
     private func save() {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
-        if var e = original {
-            e.name = trimmed; e.equipment = equipment; e.primaryMuscle = muscle; e.tracking = tracking
-            e.isMainLift = isMainLift ? true : nil
-            model.saveExercise(e)
-            onSaved(e.id)
-        } else {
-            var e = model.addExercise(name: trimmed, equipment: equipment, primaryMuscle: muscle, tracking: tracking)
-            if isMainLift {
-                e.isMainLift = true
-                model.saveExercise(e)
+        guard !saving else { return }
+        saving = true   // a second tap mustn't add the exercise twice
+        Task {
+            if var e = original {
+                e.name = trimmed; e.equipment = equipment; e.primaryMuscle = muscle; e.tracking = tracking
+                e.isMainLift = isMainLift ? true : nil
+                await model.saveExercise(e)
+                onSaved(e.id)
+            } else {
+                var e = await model.addExercise(name: trimmed, equipment: equipment, primaryMuscle: muscle, tracking: tracking)
+                if isMainLift {
+                    e.isMainLift = true
+                    await model.saveExercise(e)
+                }
+                onSaved(e.id)
             }
-            onSaved(e.id)
+            dismiss()
         }
-        dismiss()
     }
 }

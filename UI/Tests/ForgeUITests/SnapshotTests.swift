@@ -135,7 +135,7 @@ import Testing
         }
     }
 
-    @Test func aWarmUpBlockRendersFoldedUnfoldedAndDone() throws {
+    @Test func aWarmUpBlockRendersFoldedUnfoldedAndDone() async throws {
         let forge = try Forge.inMemory()
         try forge.perform([.putGuide(sampleGuide)], author: .me)
         let model = AppModel(forge: forge, draftStore: nil, defaults: UserDefaults(suiteName: "snap-\(UUID().uuidString)")!)
@@ -144,7 +144,7 @@ import Testing
         let unfolded = GuideBlock(guide: sampleGuide, isExpanded: true, shownMove: 1)
         try png(VStack(spacing: 24) { folded; unfolded }.padding(16).frame(maxHeight: .infinity, alignment: .top).environment(model),
                 width: 402, height: 460, name: "warmup.png")
-        model.toggleGuideDone(sampleGuide.id)
+        await model.toggleGuideDone(sampleGuide.id)
         try png(GuideBlock(guide: sampleGuide).padding(16).frame(maxHeight: .infinity, alignment: .top).environment(model),
                 width: 402, height: 110, name: "warmup-done.png")
     }

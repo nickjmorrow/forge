@@ -42,8 +42,8 @@ struct BodyweightView: View {
                         Spacer()
                         Text(Units.format(kg: e.kg, unit: model.unit) + " " + model.unit.rawValue).monospacedDigit().foregroundStyle(ThemeColor.dim)
                     }
-                    .swipeActions { Button("Delete", role: .destructive) { model.deleteBodyweight(date: e.date) }.tint(ThemeColor.danger) }
-                    .contextMenu { Button("Delete", systemImage: "trash", role: .destructive) { model.deleteBodyweight(date: e.date) } }
+                    .swipeActions { Button("Delete", role: .destructive) { Task { await model.deleteBodyweight(date: e.date) } }.tint(ThemeColor.danger) }
+                    .contextMenu { Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.deleteBodyweight(date: e.date) } } }
                 }
                 if model.bodyweights.isEmpty { Text("No entries yet. Add one with +.").foregroundStyle(ThemeColor.dim) }
             }.listRowBackground(ThemeColor.card.view)
@@ -80,7 +80,7 @@ private struct AddBodyweightSheet: View {
             .navigationTitle("Add Bodyweight")
             .inlineTitle()
             .sheetActions(doneTitle: "Save", doneDisabled: value == nil, onCancel: { dismiss() }, onDone: {
-                if let value { model.addBodyweight(on: day, value: value); dismiss() }
+                if let value { Task { await model.addBodyweight(on: day, value: value); dismiss() } }
             })
         }
         #if os(macOS)

@@ -49,8 +49,8 @@ struct WorkoutEditorView: View {
                           onCancel: { dismiss() }, onDone: {
                 draft.startedAt = Int64(started.timeIntervalSince1970 * 1000)
                 draft.endedAt = hasEnd ? Int64(ended.timeIntervalSince1970 * 1000) : nil
-                model.saveWorkout(draft)
-                dismiss()
+                let saving = draft
+                Task { await model.saveWorkout(saving); dismiss() }
             })
         }
         #if os(macOS)

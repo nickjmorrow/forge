@@ -173,7 +173,8 @@ struct GuideView: View {
         switch action {
         case .close: stopEditing()
         case .save:
-            if model.saveGuide(GuideEdits.toSave(draft, current: current, newPosition: model.guides.count)) { stopEditing() }
+            let saving = GuideEdits.toSave(draft, current: current, newPosition: model.guides.count)
+            Task { if await model.saveGuide(saving) { stopEditing() } }
         case .changedElsewhere, .deletedElsewhere: conflict = action
         }
     }
@@ -216,7 +217,7 @@ struct GuidesHomeSection: View {
             ForEach(bodyweight) { r in
                 NavigationLink(value: DailySetsRoute(id: r.id)) { DailySetsRow(routine: r) }
             }
-            .onMove { model.moveRoutines(in: bodyweight.map(\.id), from: $0, to: $1) }
+            .onMove { source, destination in Task { await model.moveRoutines(in: bodyweight.map(\.id), from: source, to: destination) } }
             let guides = model.listedGuides
             ForEach(guides) { guide in
                 HStack(spacing: Space.s) {
@@ -225,7 +226,7 @@ struct GuidesHomeSection: View {
                 }
                     .contextMenu {
                         Button("Edit", systemImage: "pencil") { editing = EditTarget(guide: guide) }
-                        Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateGuide(id: guide.id) }
+                        Button("Duplicate", systemImage: "plus.square.on.square") { Task { await model.duplicateGuide(id: guide.id) } }
                         Button("Delete", systemImage: "trash", role: .destructive) { deleting = guide }
                     }
                     .swipeActions {
@@ -233,14 +234,14 @@ struct GuidesHomeSection: View {
                         Button("Edit") { editing = EditTarget(guide: guide) }.tint(ThemeColor.info)
                     }
             }
-            .onMove { source, destination in model.moveGuides(in: guides.map(\.id), from: source, to: destination) }
+            .onMove { source, destination in Task { await model.moveGuides(in: guides.map(\.id), from: source, to: destination) } }
             Button { editing = EditTarget(guide: nil) } label: { Label("New Routine", systemImage: "plus") }
                 .sheet(item: $editing) { target in
                     NavigationStack { GuideView(guide: target.guide, startsEditing: true) }.sharedTheme(.forge)
                 }
                 .confirmationDialog("Delete \(deleting?.title ?? "routine")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                     titleVisibility: .visible) {
-                    Button("Delete Routine", role: .destructive) { if let g = deleting { model.deleteGuide(id: g.id) } }
+                    Button("Delete Routine", role: .destructive) { if let g = deleting { Task { await model.deleteGuide(id: g.id) } } }
                     Button("Cancel", role: .cancel) {}
                 }
         }
@@ -255,7 +256,7 @@ struct GuideDoneButton: View {
 
     var body: some View {
         let done = model.isGuideDone(guide.id)
-        Button { model.toggleGuideDone(guide.id) } label: {
+        Button { Task { await model.toggleGuideDone(guide.id) } } label: {
             CheckCircle(isDone: done)
                 .frame(minWidth: Target.minimum, minHeight: Target.minimum)
                 .contentShape(Rectangle())
@@ -274,7 +275,7 @@ struct GuideDoneToolbarButton: View {
 
     var body: some View {
         let done = model.isGuideDone(guide.id)
-        Button(done ? "Done Today" : "Mark Done", systemImage: done ? "checkmark.circle.fill" : "circle") { model.toggleGuideDone(guide.id) }
+        Button(done ? "Done Today" : "Mark Done", systemImage: done ? "checkmark.circle.fill" : "circle") { Task { await model.toggleGuideDone(guide.id) } }
             .labelStyle(.titleAndIcon)
             .help(done ? "Take away today's done mark" : "Mark this routine done today")
             .accessibilityHint(done ? "Takes the mark away" : "")

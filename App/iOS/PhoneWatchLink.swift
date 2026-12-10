@@ -31,7 +31,7 @@ final class PhoneWatchLink: NSObject, WCSessionDelegate {
 
     nonisolated func session(_: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
         guard let run = WatchLink.workout(from: userInfo) else { return }
-        Task { @MainActor in self.model.saveWatchRun(run) }
+        Task { @MainActor in await self.model.saveWatchRun(run) }
     }
 
     /// The Watch app was just installed (or the Watch changed): it has no entries yet.

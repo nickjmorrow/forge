@@ -66,14 +66,14 @@ private final class SpyHealth: HealthService, @unchecked Sendable {
         AppModel(forge: try Forge.inMemory(), draftStore: nil, defaults: UserDefaults(suiteName: "health-\(UUID().uuidString)")!, health: spy)
     }
 
-    private func finishOneSet(_ m: AppModel) throws {
+    private func finishOneSet(_ m: AppModel) async throws {
         try m.forge.perform([.putExercise(Exercise(id: "e", name: "Squat"))], author: .me)
-        m.reload()
+        await m.reload()
         m.startWorkout(routine: nil)
         m.session?.addExercise("e")
         m.session?.update(exercise: 0, set: 0) { $0.weightKg = 100; $0.reps = 5 }
         m.session?.toggleComplete(exercise: 0, set: 0)
-        try m.finishWorkout()
+        try await m.finishWorkout()
     }
 
     @Test func enablingHealthAsksForPermissionAndSyncsRecovery() async throws {
@@ -89,13 +89,13 @@ private final class SpyHealth: HealthService, @unchecked Sendable {
     @Test func finishedWorkoutsAreExportedOnlyWhenHealthIsOn() async throws {
         let spy = SpyHealth()
         let off = try model(spy)
-        try finishOneSet(off)
+        try await finishOneSet(off)
         await off.waitForHealthExport()
         #expect(spy.exported.isEmpty)
 
         let on = try model(spy)
         await on.setHealthEnabled(true)
-        try finishOneSet(on)
+        try await finishOneSet(on)
         await on.waitForHealthExport()
         #expect(spy.exported.count == 1 && spy.exported[0].exercises[0].sets[0].reps == 5)
     }
@@ -105,7 +105,7 @@ private final class SpyHealth: HealthService, @unchecked Sendable {
         spy.failExport = true
         let m = try model(spy)
         await m.setHealthEnabled(true)
-        try finishOneSet(m)
+        try await finishOneSet(m)
         await m.waitForHealthExport()
         #expect(m.lastError?.contains("health said no") == true)
         #expect(m.workouts.count == 1)                        // the workout itself is safe
@@ -139,7 +139,7 @@ private struct BrokenTransport: SyncTransport {
         let hub = SyncHub(forge: try Forge.inMemory(device: "hub"))
         let a = try model("A", transport: HubTransport(hub: hub))
         let b = try model("B", transport: HubTransport(hub: hub))
-        a.saveRoutine(Routine(id: "r", title: "From the phone"))
+        await a.saveRoutine(Routine(id: "r", title: "From the phone"))
         await a.syncNow()
         await b.syncNow()
         #expect(b.routines.map(\.title) == ["From the phone"])     // b reloaded its screens after pulling
@@ -149,7 +149,7 @@ private struct BrokenTransport: SyncTransport {
     @Test func aSyncThatBringsNothingNewSkipsTheReload() async throws {
         let hub = SyncHub(forge: try Forge.inMemory(device: "hub"))
         let a = try model("A", transport: HubTransport(hub: hub))
-        a.saveRoutine(Routine(id: "r", title: "Mine"))
+        await a.saveRoutine(Routine(id: "r", title: "Mine"))
         try a.forge.perform([.putExercise(Exercise(id: "e", name: "Squat"))], author: .claude)   // not yet picked up
         await a.syncNow()
         #expect(try hub.forge.routines().count == 1)                // it still pushed
@@ -166,22 +166,30 @@ private struct BrokenTransport: SyncTransport {
 
     @Test func aFailedSyncIsReportedAndKeepsLocalData() async throws {
         let m = try model("A", transport: BrokenTransport())
-        m.saveRoutine(Routine(id: "r", title: "Mine"))
+        await m.saveRoutine(Routine(id: "r", title: "Mine"))
         await m.syncNow()
-        #expect(m.syncStatus.contains("failed") && m.syncStatus.contains("401"))
+        #expect(m.syncStatus == "Sync failed: the hub didn't accept this device's token (401).")
+        #expect(m.syncErrorDetail?.contains("unauthorized") == true)   // the server's own words, one tap away
         #expect(m.routines.count == 1)
+    }
+
+    @Test func aFailedSyncNamesTheKindNotTheHubsAddress() {
+        let unreachable = URLError(.cannotConnectToHost, userInfo: [NSURLErrorFailingURLStringErrorKey: "http://hub.example.test/forge"])
+        #expect(AppModel.syncFailureReason(unreachable) == "couldn't reach the hub")
+        #expect(AppModel.syncFailureReason(URLError(.notConnectedToInternet)) == "no network connection")
+        #expect(AppModel.syncFailureReason(SyncHTTPError.status(500, "boom")) == "the hub answered with an error (500)")
     }
 
     @Test func finishingAWorkoutTriggersASyncInTheBackground() async throws {
         let hub = SyncHub(forge: try Forge.inMemory(device: "hub"))
         let a = try model("A", transport: HubTransport(hub: hub))
         try a.forge.perform([.putExercise(Exercise(id: "e", name: "Squat"))], author: .me)
-        a.reload()
+        await a.reload()
         a.startWorkout(routine: nil)
         a.session?.addExercise("e")
         a.session?.update(exercise: 0, set: 0) { $0.weightKg = 100; $0.reps = 5 }
         a.session?.toggleComplete(exercise: 0, set: 0)
-        try a.finishWorkout()
+        try await a.finishWorkout()
         await a.waitForSync()
         #expect(try hub.forge.workouts().count == 1)
     }

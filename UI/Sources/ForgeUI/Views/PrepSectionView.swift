@@ -102,7 +102,7 @@ struct GuideBlock: View {
             HStack(spacing: Space.xs) {
                 Button {
                     let ticking = !done
-                    model.toggleGuideDone(guide.id)
+                    Task { await model.toggleGuideDone(guide.id) }
                     if ticking { isExpanded = false }
                 } label: {
                     CheckCircle(isDone: done).frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle())

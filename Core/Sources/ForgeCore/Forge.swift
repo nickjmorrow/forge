@@ -3,12 +3,14 @@ import GRDB
 
 /// A Forge database: exercises, routines, workouts and the op log.
 public final class Forge: Sendable {
-    public let db: DatabaseQueue
+    /// A pool for a file (reads run alongside a write, so the app's background reload never holds up a tap's save),
+    /// a queue in memory.
+    public let db: any DatabaseWriter
     public let device: String
     /// Wall-clock milliseconds; replaceable so tests can give each device its own (possibly skewed) clock.
     let clock: @Sendable () -> Int64
 
-    init(db: DatabaseQueue, device: String, clock: @escaping @Sendable () -> Int64 = Forge.nowMillis) throws {
+    init(db: any DatabaseWriter, device: String, clock: @escaping @Sendable () -> Int64 = Forge.nowMillis) throws {
         try Schema.migrator().migrate(db)
         // A database is one device for sync purposes, however many processes open it (the Mac app and the CLI share a file).
         if let stored = try db.read({ try String.fetchOne($0, sql: "SELECT value FROM meta WHERE key = 'device'") }) {
@@ -39,8 +41,8 @@ public final class Forge: Sendable {
         guard lockFile >= 0 else { throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: lockPath]) }
         defer { close(lockFile) }   // closing releases the lock
         flock(lockFile, LOCK_EX)
-        let queue = try DatabaseQueue(path: path, configuration: config)
-        return try Forge(db: queue, device: device, clock: clock)
+        let pool = try DatabasePool(path: path, configuration: config)
+        return try Forge(db: pool, device: device, clock: clock)
     }
 
     public static func inMemory(device: String = "test", clock: @escaping @Sendable () -> Int64 = Forge.nowMillis) throws -> Forge {
@@ -55,6 +57,7 @@ public final class Forge: Sendable {
 extension Forge {
     /// Changes whenever a different connection (another process, such as the `forge` CLI) commits to the file; own writes don't change it.
     public func dataVersion() throws -> Int {
-        try db.read { try Int.fetchOne($0, sql: "PRAGMA data_version") ?? 0 }
+        // data_version is per connection; asked on the one that writes, so a pool's changing readers can't make it jump.
+        try db.writeWithoutTransaction { try Int.fetchOne($0, sql: "PRAGMA data_version") ?? 0 }
     }
 }

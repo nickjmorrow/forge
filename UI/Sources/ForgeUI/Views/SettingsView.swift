@@ -52,6 +52,11 @@ public struct SettingsView: View {
                         Text("Status").textRole(.caption).foregroundStyle(ThemeColor.dim)
                         Text(model.syncStatus)
                     }
+                    if let detail = model.syncErrorDetail {
+                        DisclosureGroup("Details") {
+                            Text(detail).textRole(.footnote).foregroundStyle(ThemeColor.dim).textSelection(.enabled)
+                        }
+                    }
                     if model.syncConfigured {
                         Button { Task { await model.syncNow() } } label: { if model.syncing { ProgressView() } else { Text("Sync now") } }
                             .disabled(model.syncing)
@@ -92,7 +97,7 @@ public struct SettingsView: View {
                     Text("Create a key at hevy.com → Settings → Developer. It's only used for this import and isn't stored. Running the import again only adds what's new.")
                 }.listRowBackground(ThemeColor.card.view)
                 Section("Library") {
-                    Button("Add starter exercises") { model.addStarterLibrary() }
+                    Button("Add starter exercises") { Task { await model.addStarterLibrary() } }
                     Button("Export all data…") {
                         do { exportDocument = ForgeExportDocument(data: try model.exportData()); exporting = true } catch { model.lastError = "Export failed: \(error)" }
                     }

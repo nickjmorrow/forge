@@ -15,6 +15,7 @@ public struct ActiveWorkoutView: View {
     @State private var showPicker = false
     @State private var swapIndex: Int?
     @State private var confirmLeave = false
+    @State private var finishing = false
     @State private var message: String?
     /// Reordering shows each exercise as one draggable line; the cards come back when it ends.
     @State private var reordering = false
@@ -151,9 +152,14 @@ public struct ActiveWorkoutView: View {
     }
 
     private func finish() {
-        do { try model.finishWorkout() } catch WorkoutSessionError.nothingToSave {
-            message = "Complete at least one set before finishing, or leave the workout."
-        } catch { message = "\(error)" }
+        guard !finishing else { return }
+        finishing = true
+        Task {
+            defer { finishing = false }
+            do { try await model.finishWorkout() } catch WorkoutSessionError.nothingToSave {
+                message = "Complete at least one set before finishing, or leave the workout."
+            } catch { message = "\(error)" }
+        }
     }
 
     private struct SwapTarget: Identifiable { let index: Int; var id: Int { index } }

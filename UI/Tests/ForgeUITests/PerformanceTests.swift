@@ -5,8 +5,8 @@ import Testing
 
 /// Timings with a few years of data. The bounds are generous guards against regressions, not targets.
 @MainActor @Suite(.serialized) struct PerformanceTests {
-    static func bigDatabase(workouts: Int = 1500) throws -> Forge {
-        let f = try Forge.inMemory()
+    static func bigDatabase(workouts: Int = 1500, into forge: Forge? = nil) throws -> Forge {
+        let f = try forge ?? Forge.inMemory()
         var ops: [Op] = (0..<60).map { .putExercise(Exercise(id: "e\($0)", name: "Exercise \($0)", primaryMuscle: ["chest", "lats", "quadriceps"][$0 % 3])) }
         for w in 0..<workouts {
             let blocks = (0..<5).map { b in
@@ -34,22 +34,47 @@ import Testing
         #expect(ms < 2000)
     }
 
-    @Test func reloadingTheWholeAppModel() throws {
+    @Test func reloadingTheWholeAppModel() async throws {
         let f = try Self.bigDatabase()
         let m = AppModel(forge: f, draftStore: nil, defaults: UserDefaults(suiteName: "perf-\(UUID().uuidString)")!)
-        let ms = time("AppModel.reload()") { m.reload() }
+        let start = ContinuousClock.now
+        await m.reload()
+        let ms = Double(AppModel.milliseconds(since: start))
         #expect(ms < 2000)
     }
 
-    /// A measurement, not a check: how long a full reload holds the main thread as history grows (a frame is ~16 ms).
-    /// Run on purpose with FORGE_PERF=1 (TEST_RUNNER_FORGE_PERF=1 through xcodebuild); best of five each.
+    /// A measurement, not a check: how long a full reload takes as history grows, now read off the main thread, and how
+    /// much main-thread time one ordinary action (checking off a routine) costs: its write plus showing the result.
+    /// Run on purpose with FORGE_PERF=1; best of five each.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["FORGE_PERF"] != nil))
-    func reloadTimingsAsHistoryGrows() throws {
+    func reloadAndActionTimings() async throws {
         for count in [1000, 5000] {
-            let m = AppModel(forge: try Self.bigDatabase(workouts: count), draftStore: nil, defaults: UserDefaults(suiteName: "perf-\(UUID().uuidString)")!)
-            let runs = (0..<5).map { _ in time("AppModel.reload() with \(count) workouts") { m.reload() } }
-            print("PERF reload best with \(count) workouts: \(String(format: "%.1f", runs.min()!)) ms")
+            let f = try Self.bigDatabase(workouts: count)
+            try f.perform([.putGuide(Guide(id: "g", title: "Mobility", sections: [GuideSection(steps: [GuideStep(name: "step")])]))], author: .me)
+            let m = AppModel(forge: f, draftStore: nil, defaults: UserDefaults(suiteName: "perf-\(UUID().uuidString)")!)
+            var whole: [Int64] = [], main: [Int64] = []
+            for _ in 0..<5 {
+                let start = ContinuousClock.now
+                await m.toggleGuideDone("g")
+                whole.append(AppModel.milliseconds(since: start))
+                main.append(m.lastWriteMilliseconds + m.lastShowMilliseconds)
+            }
+            print("PERF \(count) workouts: action until its change shows \(whole.min()!) ms, of which on the main thread \(main.min()!) ms")
         }
+        // On a file, as in the app: a tap's write while a reload (the watcher's, sync's, an earlier tap's) is still reading.
+        let path = NSTemporaryDirectory() + "forge-perf-\(UUID().uuidString)/forge.sqlite"
+        let f = try Self.bigDatabase(workouts: 1000, into: Forge.open(path: path, device: "perf"))
+        try f.perform([.putGuide(Guide(id: "g", title: "Mobility", sections: [GuideSection(steps: [GuideStep(name: "step")])]))], author: .me)
+        let m = AppModel(forge: f, draftStore: nil, defaults: UserDefaults(suiteName: "perf-\(UUID().uuidString)")!)
+        var writes: [Int64] = []
+        for _ in 0..<5 {
+            let reading = Task { await m.reload() }
+            try await Task.sleep(for: .milliseconds(5))   // the reload is reading now
+            await m.toggleGuideDone("g")
+            writes.append(m.lastWriteMilliseconds)
+            await reading.value
+        }
+        print("PERF file, 1000 workouts: a tap's write on the main thread while a reload reads \(writes.min()!)–\(writes.max()!) ms")
     }
 
     @Test func typingIntoAWorkoutWritesTheDraftEveryTime() throws {

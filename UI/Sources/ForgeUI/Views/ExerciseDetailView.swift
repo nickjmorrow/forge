@@ -105,12 +105,14 @@ struct ExerciseDetailView: View {
 
     private func merge(into target: Exercise?) {
         guard let target else { return }
-        do { try model.deleteExercise(id: exerciseID, mergeInto: target.id, force: false); dismiss() } catch { self.error = "\(error)" }
+        Task { do { try await model.deleteExercise(id: exerciseID, mergeInto: target.id, force: false); dismiss() } catch { self.error = "\(error)" } }
     }
 
     private func delete(force: Bool) {
-        do { try model.deleteExercise(id: exerciseID, mergeInto: nil, force: force); dismiss() } catch {
-            self.error = ((error as? ForgeError)?.message ?? "\(error)") + "\n\nDeleting anyway removes it from those routines and workouts."
+        Task {
+            do { try await model.deleteExercise(id: exerciseID, mergeInto: nil, force: force); dismiss() } catch {
+                self.error = ((error as? ForgeError)?.message ?? "\(error)") + "\n\nDeleting anyway removes it from those routines and workouts."
+            }
         }
     }
 }

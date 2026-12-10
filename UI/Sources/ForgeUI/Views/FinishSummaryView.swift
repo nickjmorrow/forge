@@ -29,7 +29,7 @@ struct FinishSummaryView: View {
 
     private func endBinding(_ workout: Workout) -> Binding<Date> {
         Binding(get: { Format.date(workout.endedAt ?? workout.startedAt) },
-                set: { model.setWorkoutEnd(id: workout.id, to: $0) })
+                set: { end in Task { await model.setWorkoutEnd(id: workout.id, to: end) } })
     }
 
     var body: some View {

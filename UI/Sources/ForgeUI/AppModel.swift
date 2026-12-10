@@ -26,6 +26,8 @@ public final class AppModel {
     public var lastError: String?
     public private(set) var healthEnabled: Bool
     public private(set) var syncStatus = "Not set up"
+    /// The whole error behind a failed sync (it can name the hub's address), shown only when asked for.
+    public private(set) var syncErrorDetail: String?
     public private(set) var syncing = false
     public var unit: WeightUnit { didSet { defaults.set(unit.rawValue, forKey: "weightUnit") } }
     /// Rest between sets when an exercise has no rest time of its own.
@@ -67,7 +69,7 @@ public final class AppModel {
         targetsOn = !defaults.bool(forKey: "targetsOff")
         if let draftStore { session = WorkoutSession.restore(forge: forge, store: draftStore, defaultRestSeconds: defaultRestSeconds, restAlerts: restAlerts, weightStepKg: weightStepKg, targetsOn: targetsOn) }
         if self.syncTransport != nil { syncStatus = "Ready" }
-        reload()
+        loadNow()
     }
 
     /// The default database and draft locations (the Mac app shares the file with the `forge` CLI).
@@ -86,26 +88,71 @@ public final class AppModel {
         return AppModel(forge: forge, draftStore: FileDraftStore(url: draft), restAlerts: restAlerts, health: health, databasePath: path)
     }
 
-    public func reload() {
-        let start = ContinuousClock.now
-        defer {
-            // How long a full reload holds the main thread (a frame is ~16 ms); read with `log stream --level debug`.
-            let elapsed = ContinuousClock.now - start
-            ForgeLog.store.debug("reload: \(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000, privacy: .public) ms, \(self.workouts.count, privacy: .public) workouts")
+    /// Everything `reload` reads, taken off the main thread in one go and handed back to be shown.
+    struct Snapshot: Sendable {
+        var exercises: [Exercise], routines: [Routine], guides: [Guide], guideDays: [GuideDone], workouts: [Workout], bodyweights: [BodyweightEntry]
+
+        nonisolated static func read(_ forge: Forge) throws -> Snapshot {
+            try Snapshot(exercises: forge.exercises(), routines: forge.routines(), guides: forge.guides(),
+                         guideDays: forge.guideDays(),   // every day, so History can colour any month (one short row per marked day)
+                         workouts: forge.workouts(limit: 1000), bodyweights: forge.bodyweights())
         }
-        do {
-            exercises = try forge.exercises()
-            routines = try forge.routines()
-            guides = try forge.guides()
-            guideDays = try forge.guideDays()   // every day, so History can colour any month (one short row per marked day)
-            workouts = try forge.workouts(limit: 1000)
-            bodyweights = try forge.bodyweights()
+    }
+
+    /// Reloads started so far, the newest whose result is on screen, and the first that started after the latest write.
+    /// A reload is shown only if it is newer than what's on screen and read after the latest write, so an older read
+    /// never puts back what a newer action changed.
+    @ObservationIgnored private var reloadsStarted = 0
+    @ObservationIgnored private var reloadShown = 0
+    @ObservationIgnored private var firstFreshReload = 0
+    /// How a reload reads; tests swap in a slow one to race two reloads.
+    @ObservationIgnored var readSnapshot: @Sendable (Forge) async throws -> Snapshot = { try Snapshot.read($0) }
+
+    /// Reads everything again off the main thread, then shows it. An action awaits this, so its own change is on screen
+    /// by the time it returns.
+    public func reload() async {
+        reloadsStarted += 1
+        let number = reloadsStarted
+        let forge = forge, read = readSnapshot
+        let start = ContinuousClock.now
+        let result: Result<Snapshot, Error> = await Task.detached(priority: .userInitiated) {
+            do { return .success(try await read(forge)) } catch { return .failure(error) }
+        }.value
+        // How long the read took off the main thread; read with `log stream --level debug`.
+        ForgeLog.store.debug("reload \(number, privacy: .public): read in \(Self.milliseconds(since: start), privacy: .public) ms")
+        guard number > reloadShown, number >= firstFreshReload else { return }
+        show(result, number: number)
+    }
+
+    /// The first load, before the first screen draws, so it never opens empty.
+    private func loadNow() {
+        reloadsStarted += 1
+        show(Result { try Snapshot.read(forge) }, number: reloadsStarted)
+    }
+
+    private func show(_ result: Result<Snapshot, Error>, number: Int) {
+        let start = ContinuousClock.now
+        defer { lastShowMilliseconds = Self.milliseconds(since: start) }
+        switch result {
+        case let .success(snapshot):
+            reloadShown = number
+            exercises = snapshot.exercises
+            routines = snapshot.routines
+            guides = snapshot.guides
+            guideDays = snapshot.guideDays
+            workouts = snapshot.workouts
+            bodyweights = snapshot.bodyweights
             nameByID = Dictionary(exercises.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
             exerciseByID = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        } catch {
+        case let .failure(error):
             ForgeLog.store.error("reload failed: \(ForgeLog.kind(error), privacy: .public)")
             lastError = "\(error)"
         }
+    }
+
+    nonisolated static func milliseconds(since start: ContinuousClock.Instant) -> Int64 {
+        let elapsed = ContinuousClock.now - start
+        return elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000
     }
 
     /// The exercise with this id (a dictionary lookup, cheap enough to call from every row).
@@ -116,13 +163,26 @@ public final class AppModel {
     /// Whether the exercise is marked a main lift, which stands out in routines and workouts.
     public func isMainLift(_ exerciseID: String) -> Bool { exerciseByID[exerciseID]?.isMainLift == true }
 
-    private func act(_ body: () throws -> Void) {
-        do { try body() } catch {
+    /// Writes on the main thread (a single short transaction, kept in tap order), then reloads off it.
+    /// `showNow`, when given, puts a saved change on screen at once, before the reload confirms it (a check circle
+    /// fills on the tap, and a second quick tap reads the first one's result).
+    private func act(_ body: () throws -> Void, showNow: (() -> Void)? = nil) async {
+        let start = ContinuousClock.now
+        do {
+            try body()
+            showNow?()
+        } catch {
             ForgeLog.store.error("save failed: \(ForgeLog.kind(error), privacy: .public)")
             lastError = (error as? ForgeError)?.message ?? "\(error)"
         }
-        reload()
+        firstFreshReload = reloadsStarted + 1   // anything already reading started before this write
+        lastWriteMilliseconds = Self.milliseconds(since: start)
+        await reload()
     }
+
+    /// Main-thread time of the latest action's write and of showing the latest reload, for the FORGE_PERF measurement.
+    @ObservationIgnored var lastWriteMilliseconds: Int64 = 0
+    @ObservationIgnored var lastShowMilliseconds: Int64 = 0
 
     // MARK: kinds
 
@@ -184,13 +244,13 @@ public final class AppModel {
         Forge.bodyweightDay(routineID: routine.id, in: workouts, on: now)
     }
 
-    public func logBodyweightSet(routine: Routine, exerciseID: String, set: SetEntry) {
-        act { try forge.logBodyweightSet(routine: routine, exerciseID: exerciseID, set: set, author: .me) }
+    public func logBodyweightSet(routine: Routine, exerciseID: String, set: SetEntry) async {
+        await act { try forge.logBodyweightSet(routine: routine, exerciseID: exerciseID, set: set, author: .me) }
         if syncConfigured { syncTask = Task { [weak self] in await self?.syncNow() } }
     }
 
-    public func removeBodyweightSet(workoutID: String, exerciseID: String, at index: Int) {
-        act { try forge.removeBodyweightSet(workoutID: workoutID, exerciseID: exerciseID, at: index, author: .me) }
+    public func removeBodyweightSet(workoutID: String, exerciseID: String, at index: Int) async {
+        await act { try forge.removeBodyweightSet(workoutID: workoutID, exerciseID: exerciseID, at: index, author: .me) }
     }
 
     /// The best single set of each of the routine's exercises across everything logged: most reps, or longest hold.
@@ -215,9 +275,9 @@ public final class AppModel {
     }
 
     /// Saves a finished session from the finish screen (and to Apple Health when that is on).
-    public func saveCardio(_ workout: Workout) {
+    public func saveCardio(_ workout: Workout) async {
         lastCardio = nil
-        act { try forge.perform([.putWorkout(workout)], author: .me) }
+        await act { try forge.perform([.putWorkout(workout)], author: .me) }
         if syncConfigured { syncTask = Task { [weak self] in await self?.syncNow() } }
         if healthEnabled, let health {
             healthExport = Task { [weak self] in
@@ -227,8 +287,8 @@ public final class AppModel {
     }
 
     /// Saves a run recorded on the Watch and syncs it. The Watch already saved it to Apple Health, so it isn't exported again.
-    public func saveWatchRun(_ workout: Workout) {
-        act { try forge.perform([.putWorkout(workout)], author: .me) }
+    public func saveWatchRun(_ workout: Workout) async {
+        await act { try forge.perform([.putWorkout(workout)], author: .me) }
         if syncConfigured { syncTask = Task { [weak self] in await self?.syncNow() } }
     }
 
@@ -258,7 +318,7 @@ public final class AppModel {
     }
 
     @discardableResult
-    public func finishWorkout() throws -> FinishSummary {
+    public func finishWorkout() async throws -> FinishSummary {
         guard let session else { throw WorkoutSessionError.nothingToSave }
         let summary: FinishSummary
         do { summary = try session.finish() } catch WorkoutSessionError.nothingToSave {
@@ -268,8 +328,8 @@ public final class AppModel {
             throw error
         }
         self.session = nil
-        lastSummary = summary
-        reload()
+        await reload()
+        lastSummary = summary   // after the reload, so the summary opens on the saved workout
         if syncConfigured { syncTask = Task { [weak self] in await self?.syncNow() } }
         if healthEnabled, let health {
             let found: Workout?
@@ -293,32 +353,39 @@ public final class AppModel {
     /// Make sure an in-progress workout is safely on disk (the app is going to the background).
     public func flushWorkoutDraft() { session?.flushDraft() }
 
-    public func deleteWorkout(id: String) { act { try forge.perform([.deleteWorkout(id: id)], author: .me) } }
-    public func saveWorkout(_ w: Workout) { act { try forge.perform([.putWorkout(w)], author: .me) } }
+    public func deleteWorkout(id: String) async { await act { try forge.perform([.deleteWorkout(id: id)], author: .me) } }
+    public func saveWorkout(_ w: Workout) async {
+        // Shown at once, so an end-time picker reads back what it just set.
+        await act {
+        try forge.perform([.putWorkout(w)], author: .me)
+        } showNow: { [self] in
+            if let i = workouts.firstIndex(where: { $0.id == w.id }) { workouts[i] = w }
+        }
+    }
 
     /// Moves a saved workout's end time, for one left running after the last set. Clamped so it never ends before it starts.
-    public func setWorkoutEnd(id: String, to end: Date) {
+    public func setWorkoutEnd(id: String, to end: Date) async {
         guard var w = workouts.first(where: { $0.id == id }) else { return }
         w.endedAt = max(w.startedAt, Int64(end.timeIntervalSince1970 * 1000))
-        saveWorkout(w)
+        await saveWorkout(w)
     }
 
     // MARK: library and routines
 
     /// A copy at the end of the list, named "<title> copy".
-    public func duplicateRoutine(id: String) {
+    public func duplicateRoutine(id: String) async {
         guard let r = routines.first(where: { $0.id == id }) else { return }
-        saveRoutine(Routine(title: r.title + " copy", folder: r.folder, position: routines.count, exercises: r.exercises))
+        await saveRoutine(Routine(title: r.title + " copy", folder: r.folder, position: routines.count, exercises: r.exercises))
     }
 
     /// A new routine from what a workout contained: its exercises, rest times and the sets' weights and reps as the plan.
     @discardableResult
-    public func saveWorkoutAsRoutine(id: String) -> Routine? {
+    public func saveWorkoutAsRoutine(id: String) async -> Routine? {
         guard let w = workouts.first(where: { $0.id == id }) else { return nil }
         var blocks = w.exercises
         for i in blocks.indices { for j in blocks[i].sets.indices { blocks[i].sets[j].completed = false } }
         let routine = Routine(title: w.title, position: routines.count, exercises: blocks)
-        saveRoutine(routine)
+        await saveRoutine(routine)
         return routine
     }
 
@@ -332,12 +399,12 @@ public final class AppModel {
     }()
 
     /// Records bodyweight for a day; `value` is in the display unit.
-    public func addBodyweight(on date: Date, value: Double) {
+    public func addBodyweight(on date: Date, value: Double) async {
         let day = Self.dayFormat.string(from: date)
-        act { try forge.setBodyweight(date: day, pounds: unit == .lb ? value : nil, kg: unit == .kg ? value : nil, author: .me) }
+        await act { try forge.setBodyweight(date: day, pounds: unit == .lb ? value : nil, kg: unit == .kg ? value : nil, author: .me) }
     }
 
-    public func deleteBodyweight(date: String) { act { try forge.deleteBodyweight(date: date, author: .me) } }
+    public func deleteBodyweight(date: String) async { await act { try forge.deleteBodyweight(date: date, author: .me) } }
 
     /// The change log, newest first: what was changed, by whom (you, Claude or an import), and whether it was undone.
     public func recentChanges(days: Int = 14) -> [Change] {
@@ -347,63 +414,70 @@ public final class AppModel {
 
     /// Undoes Claude's most recent change. A change you edited afterwards is skipped rather than overwritten.
     @discardableResult
-    public func undoClaudeLastChange() -> UndoResult {
+    public func undoClaudeLastChange() async -> UndoResult {
         var result = UndoResult(undone: 0, skipped: [])
-        act { result = try forge.undo(author: .claude) }
+        await act { result = try forge.undo(author: .claude) }
         return result
     }
 
     public func exportData() throws -> Data { try forge.exportAll() }
 
     @discardableResult
-    public func addExercise(name: String, equipment: String?, primaryMuscle: String?, tracking: TrackingType = .weightReps) -> Exercise {
+    public func addExercise(name: String, equipment: String?, primaryMuscle: String?, tracking: TrackingType = .weightReps) async -> Exercise {
         let e = Exercise(name: name, equipment: equipment, primaryMuscle: primaryMuscle, tracking: tracking)
-        act { try forge.perform([.putExercise(e)], author: .me) }
+        await act { try forge.perform([.putExercise(e)], author: .me) }
         return e
     }
 
-    public func saveExercise(_ e: Exercise) {
+    public func saveExercise(_ e: Exercise) async {
         var edited = e
         edited.updatedAt = Forge.nowMillis()
-        act { try forge.perform([.putExercise(edited)], author: .me) }
+        await act { try forge.perform([.putExercise(edited)], author: .me) }
     }
 
-    public func deleteExercise(id: String, mergeInto: String?, force: Bool) throws {
+    public func deleteExercise(id: String, mergeInto: String?, force: Bool) async throws {
         try forge.deleteExercise(id: id, mergeInto: mergeInto, force: force, author: .me)
-        reload()
+        await reload()
     }
 
-    public func addStarterLibrary() {
+    public func addStarterLibrary() async {
         let existing = Set(exercises.map { $0.name.lowercased() })
         let ops: [Op] = StarterLibrary.exercises.filter { !existing.contains($0.name.lowercased()) }.map {
             .putExercise(Exercise(id: StableIDs.starterExercise($0.name), name: $0.name, equipment: $0.equipment, primaryMuscle: $0.primaryMuscle, secondaryMuscles: $0.secondary,
                                   tracking: $0.tracking, isCustom: false))
         }
         guard !ops.isEmpty else { return }
-        act { try forge.perform(ops, author: .me) }
+        await act { try forge.perform(ops, author: .me) }
     }
 
-    public func saveRoutine(_ r: Routine) {
+    public func saveRoutine(_ r: Routine) async {
         var edited = r
         edited.updatedAt = Forge.nowMillis()
-        act { try forge.perform([.putRoutine(edited)], author: .me) }
+        await act { try forge.perform([.putRoutine(edited)], author: .me) }
     }
 
-    public func deleteRoutine(id: String) { act { try forge.perform([.deleteRoutine(id: id)], author: .me) } }
-    public func reorderRoutines(_ ids: [String]) { act { try forge.reorderRoutines(ids, author: .me) } }
+    public func deleteRoutine(id: String) async { await act { try forge.perform([.deleteRoutine(id: id)], author: .me) } }
+    public func reorderRoutines(_ ids: [String]) async {
+        // Shown at once, so a dragged row stays where it was dropped and a second drag starts from the new order.
+        await act {
+        try forge.reorderRoutines(ids, author: .me)
+        } showNow: { [self] in
+            routines = Self.ordered(routines, by: ids, id: \.id) { $0.position = $1 }
+        }
+    }
 
     /// Moves routines within one group (Strength, say): the group keeps the slots it had among all routines.
-    public func moveRoutines(in group: [String], from source: IndexSet, to destination: Int) {
+    public func moveRoutines(in group: [String], from source: IndexSet, to destination: Int) async {
         var moved = group
         moved.move(fromOffsets: source, toOffset: destination)
-        reorderRoutines(Self.merging(moved, into: routines.map(\.id)))
+        await reorderRoutines(Self.merging(moved, into: routines.map(\.id)))
     }
 
     /// Moves guides within the listed ones; any not listed keep their places.
-    public func moveGuides(in group: [String], from source: IndexSet, to destination: Int) {
+    public func moveGuides(in group: [String], from source: IndexSet, to destination: Int) async {
         var moved = group
         moved.move(fromOffsets: source, toOffset: destination)
-        reorderGuides(Self.merging(moved, into: guides.map(\.id)))
+        await reorderGuides(Self.merging(moved, into: guides.map(\.id)))
     }
 
     /// `all` with the ids that are in `subset` rewritten, slot by slot, in `subset`'s order.
@@ -417,9 +491,9 @@ public final class AppModel {
 
     /// Saves the guide tidied up (see `Guide.normalized`). Returns false, with `lastError` set, when it has no title or a step has no name.
     @discardableResult
-    public func saveGuide(_ g: Guide) -> Bool {
+    public func saveGuide(_ g: Guide) async -> Bool {
         var saved = false
-        act {
+        await act {
             var edited = try g.normalized()
             edited.updatedAt = Forge.nowMillis()
             try forge.perform([.putGuide(edited)], author: .me)
@@ -429,13 +503,29 @@ public final class AppModel {
     }
 
     /// A copy at the end of the list, named "<title> copy".
-    public func duplicateGuide(id: String) {
+    public func duplicateGuide(id: String) async {
         guard let g = guides.first(where: { $0.id == id }) else { return }
-        saveGuide(Guide(title: g.title + " copy", notes: g.notes, position: guides.count, sections: g.sections))
+        await saveGuide(Guide(title: g.title + " copy", notes: g.notes, position: guides.count, sections: g.sections))
     }
 
-    public func deleteGuide(id: String) { act { try forge.perform([.deleteGuide(id: id)], author: .me) } }
-    public func reorderGuides(_ ids: [String]) { act { try forge.reorderGuides(ids, author: .me) } }
+    public func deleteGuide(id: String) async { await act { try forge.perform([.deleteGuide(id: id)], author: .me) } }
+    public func reorderGuides(_ ids: [String]) async {
+        await act {
+        try forge.reorderGuides(ids, author: .me)
+        } showNow: { [self] in
+            guides = Self.ordered(guides, by: ids, id: \.id) { $0.position = $1 }
+        }
+    }
+
+    /// `items` in the order of `ids` (any not named keep their place at the end), positions renumbered.
+    nonisolated static func ordered<T>(_ items: [T], by ids: [String], id: KeyPath<T, String>, setPosition: (inout T, Int) -> Void) -> [T] {
+        let rank = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        var sorted = items.enumerated().sorted { a, b in
+            (rank[a.element[keyPath: id]] ?? ids.count + a.offset) < (rank[b.element[keyPath: id]] ?? ids.count + b.offset)
+        }.map(\.element)
+        for i in sorted.indices { setPosition(&sorted[i], i) }
+        return sorted
+    }
 
     // MARK: guide days
 
@@ -445,9 +535,15 @@ public final class AppModel {
     }
 
     /// One tap marks the guide done today; another takes the mark away.
-    public func toggleGuideDone(_ id: String, on date: Date = Date()) {
+    public func toggleGuideDone(_ id: String, on date: Date = Date()) async {
         let done = !isGuideDone(id, on: date)
-        act { try forge.setGuideDone(guideID: id, date: Forge.dayString(date), done: done, author: .me) }
+        let day = Forge.dayString(date)
+        await act {
+        try forge.setGuideDone(guideID: id, date: day, done: done, author: .me)
+        } showNow: { [self] in
+            guideDays.removeAll { $0.guideID == id && $0.date == day }
+            if done { guideDays.insert(GuideDone(guideID: id, date: day), at: 0) }
+        }
     }
 
     // MARK: Sync
@@ -460,6 +556,7 @@ public final class AppModel {
         guard !syncing else { return }
         syncing = true
         syncStatus = "Syncing…"
+        syncErrorDetail = nil
         do {
             let report = try await SyncClient(forge: forge, transport: transport).sync()
             if report.failed > 0 {
@@ -467,19 +564,37 @@ public final class AppModel {
             } else {
                 ForgeLog.sync.info("sync: \(report.applied, privacy: .public) applied")
             }
-            if report.applied > 0 { reload() }      // this runs every 30 seconds; a full reload on the main thread is a dropped frame or two
+            if report.applied > 0 { await reload() }   // read off the main thread, so the 30-second sync never drops a frame
             let time = Date().formatted(date: .omitted, time: .shortened)
             var status = report.applied > 0 ? "Synced at \(time): \(report.applied) updates from other devices." : "Synced at \(time)."
             if report.failed > 0 { status += " \(report.failed) change(s) from other devices couldn't be applied (they may need a newer app)." }
             syncStatus = status
         } catch {
             ForgeLog.sync.error("sync failed: \(ForgeLog.kind(error), privacy: .public)")
-            syncStatus = "Sync failed: \((error as? ForgeError)?.message ?? "\(error)")"
+            syncStatus = "Sync failed: \(Self.syncFailureReason(error))."
+            syncErrorDetail = (error as? ForgeError)?.message ?? "\(error)"
         }
         syncing = false
     }
 
     func waitForSync() async { await syncTask?.value }
+
+    /// A failed sync in a few words, without the hub's address or the server's reply.
+    nonisolated static func syncFailureReason(_ error: Error) -> String {
+        if case let SyncHTTPError.status(code, _) = error {
+            return code == 401 || code == 403 ? "the hub didn't accept this device's token (\(code))" : "the hub answered with an error (\(code))"
+        }
+        if let url = error as? URLError {
+            switch url.code {
+            case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed: return "no network connection"
+            case .cannotConnectToHost, .cannotFindHost, .timedOut, .dnsLookupFailed: return "couldn't reach the hub"
+            case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate: return "the hub's secure connection failed"
+            default: return "a network error (\(url.code.rawValue))"
+            }
+        }
+        if error is ForgeError { return "a change couldn't be saved here" }
+        return "an unexpected error"
+    }
 
     public func saveSyncConfig(url: String, token: String, hostHeader: String? = nil) throws {
         guard let parsed = URL(string: url.trimmingCharacters(in: .whitespaces)), parsed.scheme != nil, parsed.host != nil else {
@@ -504,6 +619,7 @@ public final class AppModel {
         }
         syncTransport = nil
         syncStatus = "Not set up"
+        syncErrorDetail = nil
     }
 
     /// Syncs now and then every `interval` seconds while the app is open.
@@ -570,7 +686,7 @@ public final class AppModel {
         let report = try await Task.detached {
             try HevyImporter(forge: forge).importAll(templates: templates, routines: routines, workouts: workouts)
         }.value
-        reload()
+        await reload()
         return report
     }
 
@@ -586,7 +702,7 @@ public final class AppModel {
                 let version = (try? forge.dataVersion()) ?? last
                 if version != last {
                     last = version
-                    reload()
+                    await reload()
                 }
             }
         }

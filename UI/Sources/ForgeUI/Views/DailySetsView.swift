@@ -79,7 +79,7 @@ struct DailySetsView: View {
                                     .contextMenu {
                                         if let today {
                                             Button("Remove Set", systemImage: "trash", role: .destructive) {
-                                                model.removeBodyweightSet(workoutID: today.id, exerciseID: exerciseID, at: i)
+                                                Task { await model.removeBodyweightSet(workoutID: today.id, exerciseID: exerciseID, at: i) }
                                             }
                                         }
                                     }
@@ -118,8 +118,8 @@ struct DailySetsView: View {
 
     private func log(_ exerciseID: String, timed: Bool) {
         guard let routine = model.routines.first(where: { $0.id == routineID }), let n = value(exerciseID) else { return }
-        model.logBodyweightSet(routine: routine, exerciseID: exerciseID, set: timed ? SetEntry(durationSeconds: n) : SetEntry(reps: n))
         typed[exerciseID] = nil
+        Task { await model.logBodyweightSet(routine: routine, exerciseID: exerciseID, set: timed ? SetEntry(durationSeconds: n) : SetEntry(reps: n)) }
     }
 }
 

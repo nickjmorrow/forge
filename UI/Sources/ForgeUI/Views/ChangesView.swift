@@ -20,9 +20,11 @@ struct ChangesView: View {
         List {
             Section {
                 Button("Undo Claude's last change") {
-                    let result = model.undoClaudeLastChange()
-                    message = result.undone > 0 ? "Undone." : (result.skipped.isEmpty ? "Claude has nothing left to undo." : "Skipped: you changed it afterwards, so it was left alone.")
-                    load()
+                    Task {
+                        let result = await model.undoClaudeLastChange()
+                        message = result.undone > 0 ? "Undone." : (result.skipped.isEmpty ? "Claude has nothing left to undo." : "Skipped: you changed it afterwards, so it was left alone.")
+                        load()
+                    }
                 }
             } footer: { Text("Changes Claude makes are labelled and can be undone one at a time. One you edited afterwards is never overwritten.") }
             .listRowBackground(ThemeColor.card.view)

@@ -35,7 +35,7 @@ struct GuidesView: View {
             }
             .confirmationDialog("Delete \(deleting?.title ?? "routine")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                 titleVisibility: .visible) {
-                Button("Delete Routine", role: .destructive) { if let g = deleting { model.deleteGuide(id: g.id) } }
+                Button("Delete Routine", role: .destructive) { if let g = deleting { Task { await model.deleteGuide(id: g.id) } } }
                 Button("Cancel", role: .cancel) {}
             }
             .confirmationDialog("Discard your changes?", isPresented: Binding(get: { pendingLeave != nil }, set: { if !$0 { pendingLeave = nil } }),
@@ -58,7 +58,7 @@ struct GuidesView: View {
         case .new:
             orphan = nil
             let guide = Guide(title: "New Routine", position: model.guides.count, sections: [GuideSection()])
-            if model.saveGuide(guide) { created = guide.id; selection = guide.id }
+            Task { if await model.saveGuide(guide) { created = guide.id; selection = guide.id } }
         }
     }
 
@@ -101,12 +101,12 @@ struct GuidesView: View {
                 .listRowBackground(Color.clear)
                 .accessibilityAddTraits(selection == g.id ? .isSelected : [])
                 .contextMenu {
-                    Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateGuide(id: g.id) }
+                    Button("Duplicate", systemImage: "plus.square.on.square") { Task { await model.duplicateGuide(id: g.id) } }
                     Divider()
                     Button("Delete", systemImage: "trash", role: .destructive) { deleting = g }
                 }
             }
-            .onMove { source, destination in model.moveGuides(in: model.listedGuides.map(\.id), from: source, to: destination) }
+            .onMove { source, destination in Task { await model.moveGuides(in: model.listedGuides.map(\.id), from: source, to: destination) } }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -222,7 +222,8 @@ private struct GuideDetail: View {
         switch action {
         case .close: stopEditing()
         case .save:
-            if model.saveGuide(GuideEdits.toSave(draft, current: current, newPosition: model.guides.count)) { stopEditing() }
+            let saving = GuideEdits.toSave(draft, current: current, newPosition: model.guides.count)
+            Task { if await model.saveGuide(saving) { stopEditing() } }
         case .changedElsewhere, .deletedElsewhere: conflict = action
         }
     }

@@ -91,8 +91,8 @@ struct RoutineEditorView: View {
             .sheetActions(doneTitle: "Save", doneDisabled: draft.title.trimmingCharacters(in: .whitespaces).isEmpty,
                           onCancel: { dismiss() }, onDone: {
                 if isNew { draft.position = model.routines.count }
-                model.saveRoutine(draft)
-                dismiss()
+                let saving = draft
+                Task { await model.saveRoutine(saving); dismiss() }
             })
         }
         #if os(macOS)

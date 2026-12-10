@@ -17,12 +17,38 @@ private final class Flag: @unchecked Sendable { var raised = false }
     return flag.raised
 }
 
+/// Numbers calls from any thread.
+final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func next() -> Int { lock.withLock { count += 1; return count } }
+}
+
+/// Holds a background read until the test lets it go, without blocking a thread.
+final class Gate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var read = false, isReleased = false
+    private var waiting: CheckedContinuation<Void, Never>?
+    var hasRead: Bool { lock.withLock { read } }
+    func readDone() { lock.withLock { read = true } }
+    func waitForRelease() async {
+        await withCheckedContinuation { c in
+            let now = lock.withLock { isReleased ? true : { waiting = c; return false }() }
+            if now { c.resume() }
+        }
+    }
+    func release() {
+        let c = lock.withLock { isReleased = true; defer { waiting = nil }; return waiting }
+        c?.resume()
+    }
+}
+
 @MainActor @Suite struct AppModelTests {
-    @Test func reloadPicksUpChangesMadeThroughTheDatabase() throws {
+    @Test func reloadPicksUpChangesMadeThroughTheDatabase() async throws {
         let m = try model()
         #expect(m.exercises.isEmpty)
         try m.forge.perform([.putExercise(Exercise(id: "e", name: "Squat"))], author: .claude)
-        m.reload()
+        await m.reload()
         #expect(m.exercises.map(\.name) == ["Squat"])
         #expect(m.name(for: "e") == "Squat")
         #expect(m.name(for: "gone") == "Deleted exercise")
@@ -32,54 +58,54 @@ private final class Flag: @unchecked Sendable { var raised = false }
         Guide(id: id, title: title, position: position, sections: [GuideSection(title: "Arms", steps: [GuideStep(name: "Wrist circles")])], createdAt: 1, updatedAt: 1)
     }
 
-    @Test func savingAGuideReloadsItTrimmed() throws {
+    @Test func savingAGuideReloadsItTrimmed() async throws {
         let m = try model()
-        #expect(m.saveGuide(Guide(id: "g", title: "  Warm-up ", notes: " ", sections: [GuideSection(title: "A", steps: [GuideStep(name: " One ", cue: "")])])))
+        #expect(await m.saveGuide(Guide(id: "g", title: "  Warm-up ", notes: " ", sections: [GuideSection(title: "A", steps: [GuideStep(name: " One ", cue: "")])])))
         #expect(m.guides.map(\.title) == ["Warm-up"])
         #expect(m.guides[0].notes == nil && m.guides[0].sections[0].steps == [GuideStep(name: "One")])
         #expect(m.lastError == nil)
     }
 
-    @Test func savingAGuideWithABlankTitleOrStepSetsLastErrorAndSavesNothing() throws {
+    @Test func savingAGuideWithABlankTitleOrStepSetsLastErrorAndSavesNothing() async throws {
         let m = try model()
-        #expect(m.saveGuide(Guide(id: "g", title: " ")) == false)
+        #expect(await m.saveGuide(Guide(id: "g", title: " ")) == false)
         #expect(m.lastError == "a guide needs a title")
-        #expect(m.saveGuide(Guide(id: "g", title: "Ok", sections: [GuideSection(steps: [GuideStep(name: "")])])) == false)
+        #expect(await m.saveGuide(Guide(id: "g", title: "Ok", sections: [GuideSection(steps: [GuideStep(name: "")])])) == false)
         #expect(m.guides.isEmpty)
     }
 
-    @Test func duplicateGuideAppendsACopy() throws {
+    @Test func duplicateGuideAppendsACopy() async throws {
         let m = try model()
-        m.saveGuide(guide("g", "Warm-up"))
-        m.duplicateGuide(id: "g")
+        await m.saveGuide(guide("g", "Warm-up"))
+        await m.duplicateGuide(id: "g")
         #expect(m.guides.map(\.title) == ["Warm-up", "Warm-up copy"])
         #expect(m.guides[1].id != "g" && m.guides[1].position == 1 && m.guides[1].sections == m.guides[0].sections)
     }
 
-    @Test func deleteAndReorderGuides() throws {
+    @Test func deleteAndReorderGuides() async throws {
         let m = try model()
-        m.saveGuide(guide("a", "A", position: 0)); m.saveGuide(guide("b", "B", position: 1)); m.saveGuide(guide("c", "C", position: 2))
-        m.reorderGuides(["c", "a", "b"])
+        await m.saveGuide(guide("a", "A", position: 0)); await m.saveGuide(guide("b", "B", position: 1)); await m.saveGuide(guide("c", "C", position: 2))
+        await m.reorderGuides(["c", "a", "b"])
         #expect(m.guides.map(\.id) == ["c", "a", "b"])
-        m.deleteGuide(id: "a")
+        await m.deleteGuide(id: "a")
         #expect(m.guides.map(\.id) == ["c", "b"])
     }
 
-    @Test func aGuideSavedElsewhereAppearsOnReload() throws {
+    @Test func aGuideSavedElsewhereAppearsOnReload() async throws {
         let m = try model()
         try m.forge.perform([.putGuide(guide("g", "From Claude"))], author: .claude)
-        m.reload()
+        await m.reload()
         #expect(m.guides.map(\.title) == ["From Claude"])
     }
 
-    @Test func starterLibraryHasUniqueNamesMusclesAndLoadsOnce() throws {
+    @Test func starterLibraryHasUniqueNamesMusclesAndLoadsOnce() async throws {
         let names = StarterLibrary.exercises.map(\.name)
         #expect(names.count >= 40 && Set(names).count == names.count)
         #expect(StarterLibrary.exercises.allSatisfy { $0.primaryMuscle != nil })
         let m = try model()
-        m.addStarterLibrary()
+        await m.addStarterLibrary()
         let first = m.exercises.count
-        m.addStarterLibrary()
+        await m.addStarterLibrary()
         #expect(first == names.count && m.exercises.count == first)
     }
 
@@ -91,48 +117,122 @@ private final class Flag: @unchecked Sendable { var raised = false }
         #expect(AppModel(forge: try Forge.inMemory(), draftStore: nil, defaults: defaults).unit == .kg)
     }
 
-    @Test func finishingAWorkoutSavesItAndRefreshesHistory() throws {
+    @Test func finishingAWorkoutSavesItAndRefreshesHistory() async throws {
         let m = try model()
         try m.forge.perform([.putExercise(Exercise(id: "e", name: "Squat"))], author: .me)
-        m.reload()
+        await m.reload()
         m.startWorkout(routine: nil)
         let s = try #require(m.session)
         s.addExercise("e")
         s.update(exercise: 0, set: 0) { $0.weightKg = 100; $0.reps = 5 }
         s.toggleComplete(exercise: 0, set: 0)
-        let summary = try m.finishWorkout()
+        let summary = try await m.finishWorkout()
         #expect(m.session == nil && m.lastSummary == summary)
         #expect(m.workouts.count == 1)
     }
 
-    @Test func aForgottenWorkoutsEndCanBeMovedBackButNotBeforeItStarted() throws {
+    @Test func aForgottenWorkoutsEndCanBeMovedBackButNotBeforeItStarted() async throws {
         let m = try model()
         try m.forge.perform([.putWorkout(Workout(id: "w", title: "Legs", startedAt: 1_000_000, endedAt: 90_000_000))], author: .me)
-        m.reload()
-        m.setWorkoutEnd(id: "w", to: Date(timeIntervalSince1970: 4_600))
+        await m.reload()
+        await m.setWorkoutEnd(id: "w", to: Date(timeIntervalSince1970: 4_600))
         #expect(m.workouts.first?.endedAt == 4_600_000)
-        m.setWorkoutEnd(id: "w", to: Date(timeIntervalSince1970: 0))
+        await m.setWorkoutEnd(id: "w", to: Date(timeIntervalSince1970: 0))
         #expect(m.workouts.first?.endedAt == 1_000_000)
     }
 
-    @Test func startingAWorkoutDoesNotReReadTheDatabase() throws {
+    @Test func startingAWorkoutDoesNotReReadTheDatabase() async throws {
         let m = try model()
         try m.forge.perform([.putExercise(Exercise(id: "e", name: "Squat"))], author: .me)
-        m.reload()
+        await m.reload()
         try m.forge.perform([.putExercise(Exercise(id: "f", name: "Bench"))], author: .claude)   // not yet picked up
         m.startWorkout(routine: nil)
         #expect(m.session != nil)
         #expect(m.exercises.map(\.id) == ["e"])          // the tap that starts a workout skips the full reload
     }
 
+    /// A reload that read before an action but finishes after it must not put the old lists back over the new ones.
+    @Test func anOlderReloadFinishingLateNeverOverwritesANewerOne() async throws {
+        let m = try model()
+        await m.saveRoutine(Routine(id: "r", title: "Before"))
+        let gate = Gate()
+        m.readSnapshot = { forge in
+            let snapshot = try AppModel.Snapshot.read(forge)   // reads "Before"
+            gate.readDone()
+            await gate.waitForRelease()                         // and is held until the newer reload has been shown
+            return snapshot
+        }
+        let late = Task { await m.reload() }
+        while !gate.hasRead { await Task.yield() }
+        m.readSnapshot = { try AppModel.Snapshot.read($0) }
+        await m.saveRoutine(Routine(id: "r", title: "After"))
+        #expect(m.routines.map(\.title) == ["After"])           // the action's own change shows when it returns
+        gate.release()
+        await late.value
+        #expect(m.routines.map(\.title) == ["After"])           // the late, older read was dropped
+    }
+
+    /// Two quick taps on a check circle: the second reads the first one's result, so it takes the mark away again
+    /// instead of marking it twice. The first shows before its reload, so the circle fills on the tap.
+    @Test func twoQuickTapsOnACheckCircleUndoEachOther() async throws {
+        let m = try model()
+        await m.saveGuide(Guide(id: "g", title: "Mobility", sections: [GuideSection(steps: [GuideStep(name: "One")])]))
+        let first = Task { await m.toggleGuideDone("g") }
+        let second = Task { await m.toggleGuideDone("g") }
+        await first.value
+        await second.value
+        #expect(!m.isGuideDone("g"))
+        #expect(try m.forge.guideDays().isEmpty)
+    }
+
+    /// A reload already reading when a check circle is tapped can't empty the circle again when it lands, even if it
+    /// finishes before the tap's own reload.
+    @Test func aReloadThatReadBeforeAWriteIsNeverShown() async throws {
+        let m = try model()
+        await m.saveGuide(Guide(id: "g", title: "Mobility", sections: [GuideSection(steps: [GuideStep(name: "One")])]))
+        let early = Gate(), own = Gate()
+        let calls = Counter()
+        m.readSnapshot = { forge in
+            let gate = calls.next() == 1 ? early : own
+            let snapshot = try AppModel.Snapshot.read(forge)
+            gate.readDone()
+            await gate.waitForRelease()
+            return snapshot
+        }
+        let before = Task { await m.reload() }                    // reads "not done"
+        while !early.hasRead { await Task.yield() }
+        let tap = Task { await m.toggleGuideDone("g") }           // writes, shows the mark, then reloads
+        while !own.hasRead { await Task.yield() }
+        #expect(m.isGuideDone("g"))                               // filled on the tap
+        early.release()
+        await before.value                                        // the older read lands first
+        #expect(m.isGuideDone("g"))                               // and is dropped: no flash back to empty
+        own.release()
+        await tap.value
+        #expect(m.isGuideDone("g"))
+    }
+
+    /// A dragged row stays where it was dropped as soon as the move returns, and a second drag starts from there.
+    @Test func twoQuickDragsBothLand() async throws {
+        let m = try model()
+        for (i, t) in ["A", "B", "C"].enumerated() { await m.saveRoutine(Routine(id: t, title: t, position: i)) }
+        let first = Task { await m.moveRoutines(in: ["A", "B", "C"], from: [0], to: 3) }    // A to the end
+        await Task.yield()
+        #expect(m.routines.map(\.id) == ["B", "C", "A"])
+        let second = Task { await m.moveRoutines(in: m.routines.map(\.id), from: [0], to: 2) }   // B after C
+        await first.value; await second.value
+        #expect(m.routines.map(\.id) == ["C", "B", "A"])
+        #expect(try m.forge.routines().map(\.id) == ["C", "B", "A"])
+    }
+
     /// Reloading reassigns every list; screens must only redraw for the lists whose contents changed.
     @Test func aChangeRedrawsOnlyTheScreensShowingWhatChanged() async throws {
         let m = try model()
         try m.forge.perform([.putExercise(Exercise(id: "e", name: "Squat"))], author: .me)
-        m.reload()
-        let library = await redraws({ _ = (m.workouts, m.exercises, m.bodyweights) }) { m.saveRoutine(Routine(id: "r", title: "Legs")) }
+        await m.reload()
+        let library = await redraws({ _ = (m.workouts, m.exercises, m.bodyweights) }) { await m.saveRoutine(Routine(id: "r", title: "Legs")) }
         #expect(!library)
-        let routines = await redraws({ _ = m.routines }) { m.saveRoutine(Routine(id: "r", title: "Legs and more")) }
+        let routines = await redraws({ _ = m.routines }) { await m.saveRoutine(Routine(id: "r", title: "Legs and more")) }
         #expect(routines)
         #expect(m.routines.map(\.title) == ["Legs and more"])
     }
@@ -149,33 +249,33 @@ private final class Flag: @unchecked Sendable { var raised = false }
         #expect(second.session == nil)
     }
 
-    @Test func applyingARoutineUpdateRewritesTheRoutine() throws {
+    @Test func applyingARoutineUpdateRewritesTheRoutine() async throws {
         let m = try model()
         let routine = Routine(id: "r", title: "Push", exercises: [ExerciseBlock(exerciseID: "e", sets: [SetEntry(weightKg: 50, reps: 5)])])
         try m.forge.perform([.putExercise(Exercise(id: "e", name: "Press")), .putRoutine(routine)], author: .me)
-        m.reload()
+        await m.reload()
         var updated = routine
         updated.exercises[0].sets[0].weightKg = 55
-        m.saveRoutine(updated)
+        await m.saveRoutine(updated)
         #expect(m.routines.first?.exercises[0].sets[0].weightKg == 55)
     }
 
-    @Test func deletingAnExerciseWithHistoryReportsInsteadOfDeleting() throws {
+    @Test func deletingAnExerciseWithHistoryReportsInsteadOfDeleting() async throws {
         let m = try model()
         let block = ExerciseBlock(exerciseID: "e", sets: [SetEntry(weightKg: 1, reps: 1, completed: true)])
         try m.forge.perform([.putExercise(Exercise(id: "e", name: "X")), .putWorkout(Workout(id: "w", title: "w", startedAt: 1, exercises: [block]))], author: .me)
-        m.reload()
-        #expect(throws: ForgeError.self) { try m.deleteExercise(id: "e", mergeInto: nil, force: false) }
+        await m.reload()
+        await #expect(throws: ForgeError.self) { try await m.deleteExercise(id: "e", mergeInto: nil, force: false) }
         #expect(m.exercises.count == 1)
-        try m.deleteExercise(id: "e", mergeInto: nil, force: true)
+        try await m.deleteExercise(id: "e", mergeInto: nil, force: true)
         #expect(m.exercises.isEmpty)
     }
 
-    @Test func routineOrderCanBeChanged() throws {
+    @Test func routineOrderCanBeChanged() async throws {
         let m = try model()
         try m.forge.perform([.putRoutine(Routine(id: "a", title: "A", position: 0)), .putRoutine(Routine(id: "b", title: "B", position: 1))], author: .me)
-        m.reload()
-        m.reorderRoutines(["b", "a"])
+        await m.reload()
+        await m.reorderRoutines(["b", "a"])
         #expect(m.routines.map(\.id) == ["b", "a"])
     }
 
@@ -197,69 +297,69 @@ private final class Flag: @unchecked Sendable { var raised = false }
         #expect(!one.forge.device.isEmpty)
     }
 
-    @Test func starterExercisesHaveTheSameIdsOnEveryDevice() throws {
+    @Test func starterExercisesHaveTheSameIdsOnEveryDevice() async throws {
         let a = try model(), b = try model()
-        a.addStarterLibrary(); b.addStarterLibrary()
+        await a.addStarterLibrary(); await b.addStarterLibrary()
         #expect(Set(a.exercises.map(\.id)) == Set(b.exercises.map(\.id)))
         #expect(a.exercises.count == StarterLibrary.exercises.count)
     }
 }
 
 @MainActor @Suite struct AppModelBasicsTests {
-    @Test func bodyweightIsStoredInKilogramsListedAndDeletable() throws {
+    @Test func bodyweightIsStoredInKilogramsListedAndDeletable() async throws {
         let m = try model()
         let day = Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 20, hour: 9))!
-        m.addBodyweight(on: day, value: 165)                         // pounds, the default unit
+        await m.addBodyweight(on: day, value: 165)                         // pounds, the default unit
         #expect(m.bodyweights.count == 1)
         #expect(m.bodyweights[0].date == "2026-10-20" && abs(m.bodyweights[0].kg - 74.8427) < 0.001)
-        m.deleteBodyweight(date: "2026-10-20")
+        await m.deleteBodyweight(date: "2026-10-20")
         #expect(m.bodyweights.isEmpty)
     }
 
-    @Test func aRoutineCanBeDuplicated() throws {
+    @Test func aRoutineCanBeDuplicated() async throws {
         let m = try model()
         let routine = Routine(id: "r", title: "Push", position: 0, exercises: [ExerciseBlock(exerciseID: "e", restSeconds: 90, sets: [SetEntry(weightKg: 50, reps: 8)])])
         try m.forge.perform([.putExercise(Exercise(id: "e", name: "Press")), .putRoutine(routine)], author: .me)
-        m.reload()
-        m.duplicateRoutine(id: "r")
+        await m.reload()
+        await m.duplicateRoutine(id: "r")
         #expect(m.routines.count == 2)
         let copy = try #require(m.routines.first { $0.id != "r" })
         #expect(copy.title == "Push copy" && copy.exercises == routine.exercises && copy.position == 1)
     }
 
-    @Test func aFinishedWorkoutCanBecomeARoutine() throws {
+    @Test func aFinishedWorkoutCanBecomeARoutine() async throws {
         let m = try model()
         let w = Workout(id: "w", title: "Leg day", startedAt: 1000, exercises: [
             ExerciseBlock(exerciseID: "e", notes: "slow", restSeconds: 120, sets: [SetEntry(weightKg: 100, reps: 5, completed: true), SetEntry(type: .warmup, weightKg: 40, reps: 10, completed: true)])])
         try m.forge.perform([.putWorkout(w)], author: .me)
-        m.reload()
-        let routine = try #require(m.saveWorkoutAsRoutine(id: "w"))
+        await m.reload()
+        let routine = try #require(await m.saveWorkoutAsRoutine(id: "w"))
         #expect(routine.title == "Leg day" && m.routines.contains { $0.id == routine.id })
         #expect(routine.exercises[0].sets.count == 2 && routine.exercises[0].sets.allSatisfy { !$0.completed })
         #expect(routine.exercises[0].sets[0].weightKg == 100 && routine.exercises[0].restSeconds == 120 && routine.exercises[0].notes == "slow")
     }
 
-    @Test func theDefaultRestTimeIsRememberedAndUsed() throws {
+    @Test func theDefaultRestTimeIsRememberedAndUsed() async throws {
         let defaults = UserDefaults(suiteName: "forge-test-\(UUID().uuidString)")!
         let m = AppModel(forge: try Forge.inMemory(), draftStore: nil, defaults: defaults)
         #expect(m.defaultRestSeconds == 90)
         m.defaultRestSeconds = 120
         #expect(AppModel(forge: try Forge.inMemory(), draftStore: nil, defaults: defaults).defaultRestSeconds == 120)
         try m.forge.perform([.putExercise(Exercise(id: "e", name: "Squat"))], author: .me)
-        m.reload()
+        await m.reload()
         m.startWorkout(routine: nil)
         m.session?.addExercise("e")
         #expect(m.session?.workout.exercises[0].restSeconds == 120)
     }
 
-    @Test func changesCanBeReviewedAndClaudesLastOneUndone() throws {
+    @Test func changesCanBeReviewedAndClaudesLastOneUndone() async throws {
         let m = try model()
         try m.forge.perform([.putRoutine(Routine(id: "mine", title: "Mine"))], author: .me)
         try m.forge.perform([.putRoutine(Routine(id: "theirs", title: "Claude's"))], author: .claude)
-        m.reload()
+        await m.reload()
         #expect(m.recentChanges().first?.author == .claude)
         #expect(m.recentChanges().count == 2)
-        let result = m.undoClaudeLastChange()
+        let result = await m.undoClaudeLastChange()
         #expect(result.undone == 1)
         #expect(m.routines.map(\.id) == ["mine"])
         #expect(m.recentChanges().first?.undone == true || m.recentChanges().count == 3)
@@ -274,25 +374,25 @@ private final class Flag: @unchecked Sendable { var raised = false }
 }
 
 @Suite @MainActor struct TodayTests {
-    @Test func aRoutineDoneTodayIsMarkedInPlaceAndASwapJoinsToday() throws {
+    @Test func aRoutineDoneTodayIsMarkedInPlaceAndASwapJoinsToday() async throws {
         let m = try model()
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "UTC")!
         let monday = c.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 18))!
         let legs = Routine(id: "legs", title: "Legs", position: 0, kind: .strength, days: [1])
         let back = Routine(id: "back", title: "Back", position: 1, kind: .strength, days: [3])
-        m.saveRoutine(legs)
-        m.saveRoutine(back)
+        await m.saveRoutine(legs)
+        await m.saveRoutine(back)
         let start = Int64(monday.timeIntervalSince1970 * 1000)
         #expect(m.today(now: monday, calendar: c).routines.map(\.id) == ["legs"])
         // Back done on a Legs day: Back joins Today marked done; Legs stays, unmarked. Nothing else is said.
-        m.saveWorkout(Workout(title: "Back", startedAt: start, endedAt: start + 60000, routineID: "back", kind: .strength))
+        await m.saveWorkout(Workout(title: "Back", startedAt: start, endedAt: start + 60000, routineID: "back", kind: .strength))
         let today = m.today(now: monday, calendar: c)
         #expect(today.routines.map(\.id) == ["legs", "back"])
         #expect(today.doneIDs == ["back"])
         #expect(!today.otherWorkoutDone)
         // An empty workout from no routine shows only as something done today.
-        m.saveWorkout(Workout(title: "Quick", startedAt: start, endedAt: start + 60000, kind: .strength))
+        await m.saveWorkout(Workout(title: "Quick", startedAt: start, endedAt: start + 60000, kind: .strength))
         #expect(m.today(now: monday, calendar: c).otherWorkoutDone)
     }
 }

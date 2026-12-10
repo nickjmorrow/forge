@@ -34,7 +34,7 @@ public struct StartWorkoutView: View {
                             Label("Welcome to Forge", systemImage: "flame.fill").textRole(.headline).foregroundStyle(ThemeColor.accent)
                             Text("Bring your history over from Hevy (Settings → Hevy), or start with a set of common exercises and build your own workouts.")
                                 .textRole(.secondary).foregroundStyle(ThemeColor.dim)
-                            Button("Add starter exercises") { model.addStarterLibrary() }.buttonStyle(.secondary(fills: false))
+                            Button("Add starter exercises") { Task { await model.addStarterLibrary() } }.buttonStyle(.secondary(fills: false))
                         }
                         .padding(.vertical, Space.xs)
                     }.listRowBackground(ThemeColor.card.view)
@@ -65,14 +65,14 @@ public struct StartWorkoutView: View {
                 let strength = model.routines(.strength).filter { !inToday.contains($0.id) }
                 Section("Strength") {
                     ForEach(strength) { r in routineRow(r) { model.startWorkout(routine: r) } }
-                        .onMove { model.moveRoutines(in: strength.map(\.id), from: $0, to: $1) }
+                        .onMove { source, destination in Task { await model.moveRoutines(in: strength.map(\.id), from: source, to: destination) } }
                     Button { editing = EditTarget(routine: nil) } label: { Label("New Workout", systemImage: "plus") }
                 }.listRowBackground(ThemeColor.card.view)
                 let cardio = model.routines(.cardio).filter { !inToday.contains($0.id) }
                 Section("Cardio") {
                     // A tap starts the session at once: no name to type, indoors or outdoors as the entry says.
                     ForEach(cardio) { r in routineRow(r) { model.startCardio(r) } }
-                        .onMove { model.moveRoutines(in: cardio.map(\.id), from: $0, to: $1) }
+                        .onMove { source, destination in Task { await model.moveRoutines(in: cardio.map(\.id), from: source, to: destination) } }
                     Button { editing = EditTarget(routine: nil, kind: .cardio) } label: { Label("New Session", systemImage: "plus") }
                 }.listRowBackground(ThemeColor.card.view)
                 // Every routine to check off or log through the day, Today's included, below the sessions to start.
@@ -100,7 +100,7 @@ public struct StartWorkoutView: View {
             .sheet(item: $editing) { RoutineEditorView(routine: $0.routine, kind: $0.kind) }
             .confirmationDialog("Delete \(deleting?.title ?? "workout")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                 titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { if let r = deleting { model.deleteRoutine(id: r.id) } }
+                Button("Delete", role: .destructive) { if let r = deleting { Task { await model.deleteRoutine(id: r.id) } } }
                 Button("Cancel", role: .cancel) {}
             } message: { Text("Past sessions from it are kept.") }
         }
@@ -128,7 +128,7 @@ public struct StartWorkoutView: View {
         .accessibilityHint("Starts this session")
         .contextMenu {
             Button("Edit", systemImage: "pencil") { editing = EditTarget(routine: r) }
-            Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateRoutine(id: r.id) }
+            Button("Duplicate", systemImage: "plus.square.on.square") { Task { await model.duplicateRoutine(id: r.id) } }
         }
     }
 
@@ -154,7 +154,7 @@ public struct StartWorkoutView: View {
         }
         .contextMenu {
             Button("Edit", systemImage: "pencil") { editing = EditTarget(routine: r) }
-            Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicateRoutine(id: r.id) }
+            Button("Duplicate", systemImage: "plus.square.on.square") { Task { await model.duplicateRoutine(id: r.id) } }
             Button("Delete", systemImage: "trash", role: .destructive) { deleting = r }
         }
         .swipeActions {
