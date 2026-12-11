@@ -4,93 +4,14 @@ import GRDB
 enum Schema {
     static func migrator() -> DatabaseMigrator {
         var m = DatabaseMigrator()
-        m.registerMigration("v1") { db in
-            try db.execute(sql: """
-            CREATE TABLE exercises (
-              id TEXT PRIMARY KEY,
-              name TEXT NOT NULL,
-              equipment TEXT,
-              primary_muscle TEXT,
-              secondary_muscles TEXT NOT NULL DEFAULT '[]',
-              tracking TEXT NOT NULL,
-              is_custom INTEGER NOT NULL DEFAULT 1,
-              hevy_id TEXT UNIQUE,
-              created_at INTEGER NOT NULL,
-              updated_at INTEGER NOT NULL
-            );
-            CREATE TABLE routines (
-              id TEXT PRIMARY KEY,
-              title TEXT NOT NULL,
-              folder TEXT,
-              position INTEGER NOT NULL,
-              hevy_id TEXT UNIQUE,
-              created_at INTEGER NOT NULL,
-              updated_at INTEGER NOT NULL
-            );
-            CREATE TABLE routine_exercises (
-              routine_id TEXT NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
-              position INTEGER NOT NULL,
-              exercise_id TEXT NOT NULL,
-              notes TEXT,
-              rest_seconds INTEGER NOT NULL DEFAULT 0,
-              superset_id INTEGER,
-              PRIMARY KEY (routine_id, position)
-            );
-            CREATE INDEX routine_exercises_exercise ON routine_exercises(exercise_id);
-            CREATE TABLE routine_sets (
-              routine_id TEXT NOT NULL,
-              exercise_position INTEGER NOT NULL,
-              position INTEGER NOT NULL,
-              type TEXT NOT NULL,
-              weight_kg REAL, reps INTEGER, duration_seconds INTEGER, distance_meters REAL, rpe REAL,
-              completed INTEGER NOT NULL DEFAULT 0,
-              PRIMARY KEY (routine_id, exercise_position, position),
-              FOREIGN KEY (routine_id, exercise_position) REFERENCES routine_exercises(routine_id, position) ON DELETE CASCADE
-            );
-            CREATE TABLE workouts (
-              id TEXT PRIMARY KEY,
-              title TEXT NOT NULL,
-              started_at INTEGER NOT NULL,
-              ended_at INTEGER,
-              routine_id TEXT,
-              notes TEXT,
-              hevy_id TEXT UNIQUE
-            );
-            CREATE INDEX workouts_started ON workouts(started_at);
-            CREATE TABLE workout_exercises (
-              workout_id TEXT NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
-              position INTEGER NOT NULL,
-              exercise_id TEXT NOT NULL,
-              notes TEXT,
-              rest_seconds INTEGER NOT NULL DEFAULT 0,
-              superset_id INTEGER,
-              PRIMARY KEY (workout_id, position)
-            );
-            CREATE INDEX workout_exercises_exercise ON workout_exercises(exercise_id);
-            CREATE TABLE workout_sets (
-              workout_id TEXT NOT NULL,
-              exercise_position INTEGER NOT NULL,
-              position INTEGER NOT NULL,
-              type TEXT NOT NULL,
-              weight_kg REAL, reps INTEGER, duration_seconds INTEGER, distance_meters REAL, rpe REAL,
-              completed INTEGER NOT NULL DEFAULT 0,
-              PRIMARY KEY (workout_id, exercise_position, position),
-              FOREIGN KEY (workout_id, exercise_position) REFERENCES workout_exercises(workout_id, position) ON DELETE CASCADE
-            );
-            CREATE TABLE bodyweight (date TEXT PRIMARY KEY, kg REAL NOT NULL);
-            CREATE TABLE ops (
-              local_id INTEGER PRIMARY KEY AUTOINCREMENT,
-              device TEXT NOT NULL,
-              author TEXT NOT NULL,
-              kind TEXT NOT NULL,
-              payload TEXT NOT NULL,
-              inverse TEXT,
-              created_at INTEGER NOT NULL,
-              undone_by INTEGER,
-              undoes INTEGER
-            );
-            """)
-        }
+        registerFirstYear(&m)
+        registerGuidesAndLater(&m)
+        return m
+    }
+
+    /// v1 to v8: the library, workouts, the op log, recovery and sync.
+    private static func registerFirstYear(_ m: inout DatabaseMigrator) {
+        m.registerMigration("v1") { db in try db.execute(sql: firstTables) }
         m.registerMigration("v2") { db in
             // A change whose undo was skipped stays applied (so it keeps protecting its entities) but is not offered again.
             try db.execute(sql: "ALTER TABLE ops ADD COLUMN voided INTEGER NOT NULL DEFAULT 0")
@@ -188,6 +109,10 @@ enum Schema {
             );
             """)
         }
+    }
+
+    /// v9 on: guides, the plan and later columns.
+    private static func registerGuidesAndLater(_ m: inout DatabaseMigrator) {
         m.registerMigration("v9") { db in
             // Guides done, one row per guide per day (yyyy-MM-dd).
             try db.execute(sql: """
@@ -254,6 +179,92 @@ enum Schema {
             // Main lifts, which stand out in routines and workouts. Nothing stored changes.
             try db.execute(sql: "ALTER TABLE exercises ADD COLUMN is_main_lift INTEGER NOT NULL DEFAULT 0")
         }
-        return m
     }
+
+    /// The tables of the first version (v1).
+    private static let firstTables = """
+    CREATE TABLE exercises (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      equipment TEXT,
+      primary_muscle TEXT,
+      secondary_muscles TEXT NOT NULL DEFAULT '[]',
+      tracking TEXT NOT NULL,
+      is_custom INTEGER NOT NULL DEFAULT 1,
+      hevy_id TEXT UNIQUE,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE routines (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      folder TEXT,
+      position INTEGER NOT NULL,
+      hevy_id TEXT UNIQUE,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE routine_exercises (
+      routine_id TEXT NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL,
+      exercise_id TEXT NOT NULL,
+      notes TEXT,
+      rest_seconds INTEGER NOT NULL DEFAULT 0,
+      superset_id INTEGER,
+      PRIMARY KEY (routine_id, position)
+    );
+    CREATE INDEX routine_exercises_exercise ON routine_exercises(exercise_id);
+    CREATE TABLE routine_sets (
+      routine_id TEXT NOT NULL,
+      exercise_position INTEGER NOT NULL,
+      position INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      weight_kg REAL, reps INTEGER, duration_seconds INTEGER, distance_meters REAL, rpe REAL,
+      completed INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (routine_id, exercise_position, position),
+      FOREIGN KEY (routine_id, exercise_position) REFERENCES routine_exercises(routine_id, position) ON DELETE CASCADE
+    );
+    CREATE TABLE workouts (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      started_at INTEGER NOT NULL,
+      ended_at INTEGER,
+      routine_id TEXT,
+      notes TEXT,
+      hevy_id TEXT UNIQUE
+    );
+    CREATE INDEX workouts_started ON workouts(started_at);
+    CREATE TABLE workout_exercises (
+      workout_id TEXT NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL,
+      exercise_id TEXT NOT NULL,
+      notes TEXT,
+      rest_seconds INTEGER NOT NULL DEFAULT 0,
+      superset_id INTEGER,
+      PRIMARY KEY (workout_id, position)
+    );
+    CREATE INDEX workout_exercises_exercise ON workout_exercises(exercise_id);
+    CREATE TABLE workout_sets (
+      workout_id TEXT NOT NULL,
+      exercise_position INTEGER NOT NULL,
+      position INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      weight_kg REAL, reps INTEGER, duration_seconds INTEGER, distance_meters REAL, rpe REAL,
+      completed INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (workout_id, exercise_position, position),
+      FOREIGN KEY (workout_id, exercise_position) REFERENCES workout_exercises(workout_id, position) ON DELETE CASCADE
+    );
+    CREATE TABLE bodyweight (date TEXT PRIMARY KEY, kg REAL NOT NULL);
+    CREATE TABLE ops (
+      local_id INTEGER PRIMARY KEY AUTOINCREMENT,
+      device TEXT NOT NULL,
+      author TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      inverse TEXT,
+      created_at INTEGER NOT NULL,
+      undone_by INTEGER,
+      undoes INTEGER
+    );
+    """
 }

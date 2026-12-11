@@ -31,6 +31,35 @@ enum Applier {
             guard let previous = try Store.workout(id, db) else { throw ForgeError.notFound("workout \(id)") }
             try db.execute(sql: "DELETE FROM workouts WHERE id = ?", arguments: [id])
             return .putWorkout(previous)
+        case let .putGuide(g):
+            let previous = try Store.guide(g.id, db)
+            try Store.writeGuide(g, db)
+            return previous.map(Op.putGuide) ?? .deleteGuide(id: g.id)
+        case let .deleteGuide(id):
+            guard let previous = try Store.guide(id, db) else { throw ForgeError.notFound("guide \(id)") }
+            try db.execute(sql: "DELETE FROM guides WHERE id = ?", arguments: [id])
+            return .putGuide(previous)
+        case let .putPlanItem(p):
+            let previous = try Store.planItem(p.id, db)
+            try Store.writePlanItem(p, db)
+            return previous.map(Op.putPlanItem) ?? .deletePlanItem(id: p.id)
+        case let .deletePlanItem(id):
+            guard let previous = try Store.planItem(id, db) else { throw ForgeError.notFound("plan line \(id)") }
+            try db.execute(sql: "DELETE FROM plan_items WHERE id = ?", arguments: [id])
+            return .putPlanItem(previous)
+        case .putBodyweight, .deleteBodyweight, .putRecovery, .deleteRecovery, .putGuideDone, .deleteGuideDone:
+            return try applyDaily(op, in: db)
+        case let .batch(ops):
+            var inverses: [Op] = []
+            for o in ops { inverses.append(try apply(o, in: db)) }
+            return .batch(inverses.reversed())
+        }
+    }
+
+    /// The ops on records kept one per day (bodyweight, recovery, a routine marked done), split out of `apply` to keep
+    /// each switch readable.
+    private static func applyDaily(_ op: Op, in db: Database) throws -> Op {
+        switch op {
         case let .putBodyweight(date, kg):
             let previous = try Double.fetchOne(db, sql: "SELECT kg FROM bodyweight WHERE date = ?", arguments: [date])
             try db.execute(sql: "INSERT OR REPLACE INTO bodyweight (date, kg) VALUES (?, ?)", arguments: [date, kg])
@@ -49,22 +78,6 @@ enum Applier {
             guard let previous = try Store.recovery(date: date, source: source, db) else { throw ForgeError.notFound("recovery \(date) \(source)") }
             try db.execute(sql: "DELETE FROM recovery WHERE date = ? AND source = ?", arguments: [date, source])
             return .putRecovery(previous)
-        case let .putGuide(g):
-            let previous = try Store.guide(g.id, db)
-            try Store.writeGuide(g, db)
-            return previous.map(Op.putGuide) ?? .deleteGuide(id: g.id)
-        case let .deleteGuide(id):
-            guard let previous = try Store.guide(id, db) else { throw ForgeError.notFound("guide \(id)") }
-            try db.execute(sql: "DELETE FROM guides WHERE id = ?", arguments: [id])
-            return .putGuide(previous)
-        case let .putPlanItem(p):
-            let previous = try Store.planItem(p.id, db)
-            try Store.writePlanItem(p, db)
-            return previous.map(Op.putPlanItem) ?? .deletePlanItem(id: p.id)
-        case let .deletePlanItem(id):
-            guard let previous = try Store.planItem(id, db) else { throw ForgeError.notFound("plan line \(id)") }
-            try db.execute(sql: "DELETE FROM plan_items WHERE id = ?", arguments: [id])
-            return .putPlanItem(previous)
         case let .putGuideDone(d):
             let previous = try Store.guideDone(d.guideID, d.date, db)
             try db.execute(sql: "INSERT OR REPLACE INTO guide_done (guide_id, date, logged_at) VALUES (?, ?, ?)", arguments: [d.guideID, d.date, d.loggedAt])
@@ -73,10 +86,8 @@ enum Applier {
             guard let previous = try Store.guideDone(guideID, date, db) else { throw ForgeError.notFound("routine \(guideID) done on \(date)") }
             try db.execute(sql: "DELETE FROM guide_done WHERE guide_id = ? AND date = ?", arguments: [guideID, date])
             return .putGuideDone(previous)
-        case let .batch(ops):
-            var inverses: [Op] = []
-            for o in ops { inverses.append(try apply(o, in: db)) }
-            return .batch(inverses.reversed())
+        default:
+            preconditionFailure("applyDaily only takes day records")
         }
     }
 
