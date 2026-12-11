@@ -131,6 +131,9 @@ public final class AppModel {
         show(Result { try Snapshot.read(forge) }, number: reloadsStarted)
     }
 
+    /// Runs after each reload is on screen; the iPhone app refreshes its home-screen widget here.
+    @ObservationIgnored public var afterShow: (() -> Void)?
+
     private func show(_ result: Result<Snapshot, Error>, number: Int) {
         let start = ContinuousClock.now
         defer { lastShowMilliseconds = Self.milliseconds(since: start) }
@@ -145,6 +148,7 @@ public final class AppModel {
             bodyweights = snapshot.bodyweights
             nameByID = Dictionary(exercises.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
             exerciseByID = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            afterShow?()
         case let .failure(error):
             AppLog.store.failed("reload", error)
             lastError = "\(error)"
@@ -167,7 +171,7 @@ public final class AppModel {
     /// Writes on the main thread (a single short transaction, kept in tap order), then reloads off it.
     /// `showNow`, when given, puts a saved change on screen at once, before the reload confirms it (a check circle
     /// fills on the tap, and a second quick tap reads the first one's result).
-    private func act(_ body: () throws -> Void, showNow: (() -> Void)? = nil) async {
+    func act(_ body: () throws -> Void, showNow: (() -> Void)? = nil) async {
         let start = ContinuousClock.now
         do {
             try body()

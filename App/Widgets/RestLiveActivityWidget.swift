@@ -7,7 +7,10 @@ import WidgetKit
 struct ForgeWidgets: WidgetBundle {
     init() { SharedTheme.appDefault = .forge }
 
-    var body: some Widget { RestLiveActivityWidget() }
+    var body: some Widget {
+        RoutinesHomeWidget()
+        RestLiveActivityWidget()
+    }
 }
 
 /// The app icon's plate: vermilion flame on the oxblood fire tile, cream figures, from the Forge theme's plate extras.

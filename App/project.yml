@@ -69,10 +69,17 @@ targets:
     sources: [Widgets, Shared]
     dependencies:
       - package: SharedUI
+      # The Routines widget's view and data, without the database.
+      - package: ForgeUI
+        product: ForgeWidgetUI
+    entitlements:
+      path: Widgets/ForgeWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.nicholai.forge]
     info:
       path: Widgets/Info.plist
       properties:
-        CFBundleDisplayName: Forge Rest Timer
+        CFBundleDisplayName: Forge
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
@@ -81,7 +88,7 @@ targets:
         DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}
         PRODUCT_NAME: ForgeWidgets
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Forge Rest Timer
+        INFOPLIST_KEY_CFBundleDisplayName: Forge
         CODE_SIGN_STYLE: Automatic
         SWIFT_STRICT_CONCURRENCY: minimal
         SWIFT_VERSION: "5.0"
@@ -94,6 +101,10 @@ targets:
       path: iOS/Info.plist
       properties:
         UIBackgroundModes: [audio, location]
+        # forge://start/<routine id> and forge://today, from the Routines widget.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.nicholai.forge.ios
+            CFBundleURLSchemes: [forge]
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
     dependencies:
@@ -105,6 +116,7 @@ targets:
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
+        com.apple.security.application-groups: [group.com.nicholai.forge]
     settings:
       base:
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
