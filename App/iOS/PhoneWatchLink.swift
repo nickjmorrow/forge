@@ -1,6 +1,7 @@
 import ForgeCore
 import ForgeUI
 import Foundation
+import SharedUI
 import WatchConnectivity
 
 /// The phone's end of the Watch link: sends the cardio entries and the distance unit, and saves runs the Watch finishes.
@@ -21,7 +22,7 @@ final class PhoneWatchLink: NSObject, WCSessionDelegate {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isWatchAppInstalled else { return }
         let context = WatchLink.Context(routines: model.routines(.cardio), usesMiles: model.unit == .lb)
         do { try WCSession.default.updateApplicationContext(WatchLink.message(context)) } catch {
-            ForgeLog.sync.error("sending routines to the Watch failed: \(ForgeLog.kind(error), privacy: .public)")
+            AppLog.sync.failed("sending routines to the Watch", error)
         }
     }
 

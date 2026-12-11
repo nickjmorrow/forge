@@ -1,4 +1,5 @@
 import Foundation
+import SharedLog
 
 /// The hub's HTTP API as a pure function, so it can be tested without sockets; `forge sync-serve` only does the networking.
 ///
@@ -46,6 +47,15 @@ public struct SyncHTTP: Sendable {
 }
 
 public enum SyncHTTPError: Error, Equatable { case status(Int, String) }
+
+/// The status code in the log, never the hub's reply text.
+extension SyncHTTPError: LogKind {
+    public var logKind: String {
+        switch self {
+        case let .status(code, _): "hub status \(code)"
+        }
+    }
+}
 
 /// Talks to a `forge sync-serve` hub with this device's bearer token.
 public final class HTTPSyncTransport: SyncTransport, @unchecked Sendable {

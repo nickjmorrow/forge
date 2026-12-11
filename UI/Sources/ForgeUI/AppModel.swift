@@ -2,6 +2,7 @@ import ForgeCore
 import Foundation
 import Observation
 import os
+import SharedLog
 
 /// Everything the screens show, plus the actions that change it. Reloads from the database after each action
 /// and when another process (the `forge` CLI) changes the file.
@@ -119,7 +120,7 @@ public final class AppModel {
             do { return .success(try await read(forge)) } catch { return .failure(error) }
         }.value
         // How long the read took off the main thread; read with `log stream --level debug`.
-        ForgeLog.store.debug("reload \(number, privacy: .public): read in \(Self.milliseconds(since: start), privacy: .public) ms")
+        AppLog.store.logger.debug("reload \(number, privacy: .public): read in \(Self.milliseconds(since: start), privacy: .public) ms")
         guard number > reloadShown, number >= firstFreshReload else { return }
         show(result, number: number)
     }
@@ -145,7 +146,7 @@ public final class AppModel {
             nameByID = Dictionary(exercises.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
             exerciseByID = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         case let .failure(error):
-            ForgeLog.store.error("reload failed: \(ForgeLog.kind(error), privacy: .public)")
+            AppLog.store.failed("reload", error)
             lastError = "\(error)"
         }
     }
@@ -172,7 +173,7 @@ public final class AppModel {
             try body()
             showNow?()
         } catch {
-            ForgeLog.store.error("save failed: \(ForgeLog.kind(error), privacy: .public)")
+            AppLog.store.failed("save", error)
             lastError = (error as? ForgeError)?.message ?? "\(error)"
         }
         firstFreshReload = reloadsStarted + 1   // anything already reading started before this write
@@ -312,7 +313,7 @@ public final class AppModel {
             session = try WorkoutSession.start(routine: routine, forge: forge, store: draftStore, defaultRestSeconds: defaultRestSeconds, restAlerts: restAlerts,
                                                weightStepKg: weightStepKg, kind: routine.map(kind(of:)), place: place, targetsOn: targetsOn)
         } catch {
-            ForgeLog.store.error("starting a workout failed (routine \(routine?.id ?? "none", privacy: .public)): \(ForgeLog.kind(error), privacy: .public)")
+            AppLog.store.failed("starting a workout from routine", id: routine?.id ?? "none", error)
             lastError = (error as? ForgeError)?.message ?? "\(error)"
         }
     }
@@ -324,7 +325,7 @@ public final class AppModel {
         do { summary = try session.finish() } catch WorkoutSessionError.nothingToSave {
             throw WorkoutSessionError.nothingToSave   // no set done yet: the screen says so, nothing failed
         } catch {
-            ForgeLog.store.error("finishing workout \(session.workout.id, privacy: .public) failed: \(ForgeLog.kind(error), privacy: .public)")
+            AppLog.store.failed("finishing workout", id: session.workout.id, error)
             throw error
         }
         self.session = nil
@@ -334,7 +335,7 @@ public final class AppModel {
         if healthEnabled, let health {
             let found: Workout?
             do { found = try forge.workout(id: summary.workoutID) } catch {
-                ForgeLog.store.error("reading workout \(summary.workoutID, privacy: .public) for Apple Health failed: \(ForgeLog.kind(error), privacy: .public)")
+                AppLog.store.failed("reading for Apple Health workout", id: summary.workoutID, error)
                 return summary
             }
             guard let saved = found else { return summary }
@@ -560,9 +561,9 @@ public final class AppModel {
         do {
             let report = try await SyncClient(forge: forge, transport: transport).sync()
             if report.failed > 0 {
-                ForgeLog.sync.error("sync: \(report.failed, privacy: .public) change(s) from other devices couldn't be applied, \(report.applied, privacy: .public) applied")
+                AppLog.sync.logger.error("sync: \(report.failed, privacy: .public) change(s) from other devices couldn't be applied, \(report.applied, privacy: .public) applied")
             } else {
-                ForgeLog.sync.info("sync: \(report.applied, privacy: .public) applied")
+                AppLog.sync.logger.info("sync: \(report.applied, privacy: .public) applied")
             }
             if report.applied > 0 { await reload() }   // read off the main thread, so the 30-second sync never drops a frame
             let time = Date().formatted(date: .omitted, time: .shortened)
@@ -570,7 +571,7 @@ public final class AppModel {
             if report.failed > 0 { status += " \(report.failed) change(s) from other devices couldn't be applied (they may need a newer app)." }
             syncStatus = status
         } catch {
-            ForgeLog.sync.error("sync failed: \(ForgeLog.kind(error), privacy: .public)")
+            AppLog.sync.failed("sync", error)
             syncStatus = "Sync failed: \(Self.syncFailureReason(error))."
             syncErrorDetail = (error as? ForgeError)?.message ?? "\(error)"
         }
@@ -614,7 +615,7 @@ public final class AppModel {
                 // Nothing was set up: nothing to remove.
             } catch {
                 // The hub stays forgotten for this run either way; a file left behind would set it up again next launch.
-                ForgeLog.sync.error("removing the sync setup failed: \(ForgeLog.kind(error), privacy: .public)")
+                AppLog.sync.failed("removing the sync setup", error)
             }
         }
         syncTransport = nil

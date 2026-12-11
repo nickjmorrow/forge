@@ -1,5 +1,6 @@
 import ForgeCore
 import Foundation
+import SharedLog
 
 /// An in-progress workout as it is kept on disk: the workout, and its stopwatch when one is going.
 public struct WorkoutDraft: Codable, Equatable, Sendable {
@@ -37,7 +38,7 @@ public struct FileDraftStore: DraftStore {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(draft).write(to: url, options: .atomic)
         } catch {
-            ForgeLog.store.error("saving the draft of workout \(draft.workout.id, privacy: .public) failed: \(ForgeLog.kind(error), privacy: .public)")
+            AppLog.store.failed("saving the draft of workout", id: draft.workout.id, error)
         }
     }
 
@@ -52,7 +53,7 @@ public struct FileDraftStore: DraftStore {
         do { try FileManager.default.removeItem(at: url) } catch CocoaError.fileNoSuchFile {
             // No workout was open.
         } catch {
-            ForgeLog.store.error("clearing the draft failed: \(ForgeLog.kind(error), privacy: .public)")
+            AppLog.store.failed("clearing the draft", error)
         }
     }
 }

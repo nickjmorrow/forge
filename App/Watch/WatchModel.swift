@@ -1,6 +1,7 @@
 import ForgeCore
 import Foundation
 import HealthKit
+import SharedUI
 import WatchConnectivity
 
 /// The Watch's state: the cardio routines the phone sent (kept in a file so they're there without the phone), the run
@@ -47,7 +48,7 @@ final class WatchModel: NSObject {
         self.run = nil
         finished = workout
         do { try WCSession.default.transferUserInfo(WatchLink.message(workout)) } catch {
-            ForgeLog.sync.error("sending run \(workout.id, privacy: .public) to the phone failed: \(ForgeLog.kind(error), privacy: .public)")
+            AppLog.sync.failed("sending to the phone run", id: workout.id, error)
         }
     }
 
@@ -57,7 +58,7 @@ final class WatchModel: NSObject {
         context = received
         do { try JSONEncoder().encode(received).write(to: file, options: .atomic) } catch {
             // The routines stay on screen; only the copy for the next launch is missing.
-            ForgeLog.store.error("saving the routines from the phone failed: \(ForgeLog.kind(error), privacy: .public)")
+            AppLog.store.failed("saving the routines from the phone", error)
         }
     }
 }

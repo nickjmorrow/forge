@@ -1,5 +1,6 @@
 import ForgeCore
 import Foundation
+import SharedLog
 import Testing
 @testable import ForgeUI
 
@@ -178,6 +179,12 @@ private struct BrokenTransport: SyncTransport {
         #expect(AppModel.syncFailureReason(unreachable) == "couldn't reach the hub")
         #expect(AppModel.syncFailureReason(URLError(.notConnectedToInternet)) == "no network connection")
         #expect(AppModel.syncFailureReason(SyncHTTPError.status(500, "boom")) == "the hub answered with an error (500)")
+    }
+
+    /// The log gets an error's kind, never its text, which can quote names or the hub's reply.
+    @Test func loggedErrorsCarryKindsOnly() {
+        #expect(AppLog.kind(ForgeError.notFound("exercise Secret Squat")) == "ForgeError.notFound")
+        #expect(AppLog.kind(SyncHTTPError.status(401, "unauthorized")) == "hub status 401")
     }
 
     @Test func finishingAWorkoutTriggersASyncInTheBackground() async throws {
