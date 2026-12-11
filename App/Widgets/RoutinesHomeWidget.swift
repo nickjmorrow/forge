@@ -56,7 +56,7 @@ private struct RoutinesFamilyView: View {
     let entry: RoutinesEntry
 
     var body: some View {
-        RoutinesWidgetView(state: entry.state, size: family == .systemMedium ? .medium : .small, icon: Image("Plate"))
+        RoutinesWidgetView(state: entry.state, size: family == .systemMedium ? .medium : .small)
     }
 }
 

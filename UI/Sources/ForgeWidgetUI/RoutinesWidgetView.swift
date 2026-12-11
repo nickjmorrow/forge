@@ -7,21 +7,19 @@ import SwiftUI
 public struct RoutinesWidgetView: View {
     let state: RoutinesWidgetState?
     let size: WidgetPlateSize
-    let icon: Image
 
     /// The element the widget is drawn in (Layout's choice for Forge's widget; it can differ from the icon's).
     public static let element = PlateElement.fire
     /// The most check-offs each size shows; any more are one tap away in the app.
-    static func shownChecks(_ size: WidgetPlateSize) -> Int { size == .small ? 4 : 3 }
+    static func shownChecks(_: WidgetPlateSize) -> Int { 4 }
 
-    public init(state: RoutinesWidgetState?, size: WidgetPlateSize, icon: Image) {
+    public init(state: RoutinesWidgetState?, size: WidgetPlateSize) {
         self.state = state
         self.size = size
-        self.icon = icon
     }
 
     public var body: some View {
-        WidgetFrame("Routines", element: Self.element, icon: icon, size: size) {
+        WidgetFrame("Routines", element: Self.element, size: size) {
             if let state {
                 if size == .small {
                     VStack(alignment: .leading, spacing: 8) {

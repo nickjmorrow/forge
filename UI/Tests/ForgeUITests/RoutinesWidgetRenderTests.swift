@@ -27,18 +27,12 @@ import Testing
         ("no-data", nil),
     ]
 
-    private var plate: Image {
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../../App/Widgets/Assets.xcassets/Plate.imageset/plate@3x.png")
-        return NSImage(contentsOf: file).map { Image(nsImage: $0) } ?? Image(systemName: "flame")
-    }
-
     @Test func everyStateDrawsAtBothSizes() throws {
         SharedTheme.appDefault = .forge
         var columns: [AnyView] = []
         for size in [WidgetPlateSize.small, .medium] {
             for c in Self.cases {
-                let view = WidgetPreview(size, element: RoutinesWidgetView.element) { RoutinesWidgetView(state: c.state, size: size, icon: plate) }
+                let view = WidgetPreview(size, element: RoutinesWidgetView.element) { RoutinesWidgetView(state: c.state, size: size) }
                 #expect(try image(view, size.size).width > 0, "\(c.name) \(size)")
                 columns.append(AnyView(view))
             }
@@ -54,12 +48,12 @@ import Testing
         // The tinted home screen: only the rendering mode is set here; the real tint is drawn by the home screen.
         let tinted = HStack(spacing: 16) {
             ForEach(Array(Self.cases.prefix(3).enumerated()), id: \.offset) { _, c in
-                RoutinesWidgetView(state: c.state, size: .small, icon: plate)
+                RoutinesWidgetView(state: c.state, size: .small)
                     .frame(width: 158, height: 158)
                     .background(RGB(0x3A4A5C).color.opacity(0.55), in: .rect(cornerRadius: Radius.widget, style: .continuous))
                     .environment(\.widgetRenderingMode, .accented)
             }
-            RoutinesWidgetView(state: Self.cases[0].state, size: .medium, icon: plate)
+            RoutinesWidgetView(state: Self.cases[0].state, size: .medium)
                 .frame(width: 338, height: 158)
                 .background(RGB(0x3A4A5C).color.opacity(0.55), in: .rect(cornerRadius: Radius.widget, style: .continuous))
                 .environment(\.widgetRenderingMode, .accented)

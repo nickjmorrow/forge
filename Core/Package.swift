@@ -11,7 +11,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
-        .package(url: "https://github.com/nickjmorrow/shared-ui", from: "0.11.0"),
+        .package(url: "https://github.com/nickjmorrow/shared-ui", from: "0.12.0"),
     ],
     targets: [
         .target(name: "ForgeCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift"), .product(name: "SharedLog", package: "shared-ui")]),

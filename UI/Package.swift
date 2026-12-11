@@ -9,7 +9,7 @@ let package = Package(
         // The Routines widget's view and its check-off intent, without the database, for the widget extension.
         .library(name: "ForgeWidgetUI", targets: ["ForgeWidgetUI"]),
     ],
-    dependencies: [.package(path: "../Core"), .package(url: "https://github.com/nickjmorrow/shared-ui", from: "0.11.0")],
+    dependencies: [.package(path: "../Core"), .package(url: "https://github.com/nickjmorrow/shared-ui", from: "0.12.0")],
     targets: [
         .target(name: "ForgeUI", dependencies: [.product(name: "ForgeCore", package: "Core"), .product(name: "ForgeWidgetData", package: "Core"),
                                                 .product(name: "SharedUI", package: "shared-ui")],
