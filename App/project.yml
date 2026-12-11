@@ -20,7 +20,7 @@ packages:
   # The Live Activity links SharedUI alone (ForgeUI would pull the database in); keep the version in step with UI/Package.swift.
   SharedUI:
     url: https://github.com/nickjmorrow/shared-ui
-    from: "0.8.0"
+    from: "0.9.0"
 schemes:
   # Running from Xcode installs the optimized build: a Debug build of the app, ForgeCore and GRDB is about 3x slower on the phone.
   ForgeiOS:

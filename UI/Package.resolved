@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/nickjmorrow/shared-ui",
       "state" : {
-        "revision" : "7f02e965ee6f5e4de8912d37c28f6ef43899d101",
-        "version" : "0.8.0"
+        "revision" : "6cb7ecf95e794d4a8610ccdeaa96c1662decfc68",
+        "version" : "0.9.0"
       }
     }
   ],
