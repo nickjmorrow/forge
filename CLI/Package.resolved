@@ -11,6 +11,15 @@
       }
     },
     {
+      "identity" : "shared-ui",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/nickjmorrow/shared-ui",
+      "state" : {
+        "revision" : "6cb7ecf95e794d4a8610ccdeaa96c1662decfc68",
+        "version" : "0.9.0"
+      }
+    },
+    {
       "identity" : "swift-argument-parser",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-argument-parser",
