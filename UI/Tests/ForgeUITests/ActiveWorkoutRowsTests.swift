@@ -36,9 +36,47 @@ import Testing
         #expect(rows.first?.block.exerciseID == "a" && rows.first?.index == 0)
     }
 
-    @Test func theAimLineSaysTheRangeThenTodaysTargetAndWhy() {
-        #expect(Aim.text(range: 5...8, reason: "Slightly lighter today: it's your first time in 7 weeks.")
-            == "Aim for 5–8 reps. Slightly lighter today: it's your first time in 7 weeks.")
-        #expect(Aim.text(range: nil, reason: "Same as last time: last session was a tougher day.") == nil)
+    private let last = [SetEntry(type: .warmup, weightKg: 20, reps: 10), SetEntry(weightKg: 60, reps: 8), SetEntry(weightKg: 60, reps: 8), SetEntry(weightKg: 60, reps: 7)]
+    private let ranged = ExerciseBlock(exerciseID: "a", repsMin: 6, repsMax: 8)
+
+    @Test func guidanceShowsLastTimeBesideTheSuggestionAndHowItDiffers() throws {
+        let addReps = Overload.Target(sets: [SetTarget(weightKg: 60, reps: 8), SetTarget(weightKg: 60, reps: 8), SetTarget(weightKg: 60, reps: 8)],
+                                      change: .addReps, reason: "One more rep on sets under 8: the weight goes up once every set gets there.")
+        let g = try #require(Guidance.make(block: ranged, previous: last, target: addReps, tracking: .weightReps, unit: .kg, offDay: false, targetsOn: true))
+        #expect(g.lastTime == "60 kg × 8, 8, 7")                       // the warm-up is left out
+        #expect(g.suggested == "60 kg × 8, 8, 8")
+        #expect(g.change == "+1 rep" && !g.stepsUp)
+        #expect(g.note == "Aim for 6–8 reps. One more rep on sets under 8: the weight goes up once every set gets there.")
+
+        let stepUp = Overload.Target(sets: [SetTarget(weightKg: 62.5, reps: 6)], change: .stepUp, reason: "Step up in weight today: every set reached 8 reps last time.")
+        let up = try #require(Guidance.make(block: ranged, previous: last, target: stepUp, tracking: .weightReps, unit: .kg, offDay: false, targetsOn: true))
+        #expect(up.change == "+2.5 kg" && up.stepsUp)
+        #expect(Guidance.change(from: last, to: [SetTarget(weightKg: 60, reps: 8), SetTarget(weightKg: 60, reps: 8), SetTarget(weightKg: 60, reps: 7)], unit: .kg) == "Same")
+        #expect(Guidance.change(from: last, to: [SetTarget(weightKg: 55, reps: 8)], unit: .kg) == "−5 kg")
+    }
+
+    @Test func withNoSuggestionTheCardSaysWhy() {
+        func note(_ block: ExerciseBlock, previous: [SetEntry] = [], tracking: TrackingType = .weightReps, offDay: Bool = false, targetsOn: Bool = true) -> String? {
+            let g = Guidance.make(block: block, previous: previous, target: nil, tracking: tracking, unit: .kg, offDay: offDay, targetsOn: targetsOn)
+            #expect(g?.suggested == nil)
+            return g?.note
+        }
+        #expect(note(ExerciseBlock(exerciseID: "a"), previous: last) == "No suggestion: give it a rep range in the routine to get one.")
+        #expect(note(ranged) == "No suggestion yet: it starts after your first session.")
+        #expect(note(ranged, previous: last, offDay: true) == "No suggestion on an off day: lighter numbers instead.")
+        #expect(note(ranged, previous: last, targetsOn: false) == "Suggestions are off in Settings.")
+        #expect(note(ExerciseBlock(exerciseID: "a"), tracking: .duration) == nil)           // a first-time hold: nothing to say
+        #expect(Guidance.describe([SetEntry(reps: 12), SetEntry(reps: 10)], tracking: .repsOnly, unit: .kg) == "12, 10 reps")
+        #expect(Guidance.describe([SetEntry(weightKg: 60, reps: 8), SetEntry(weightKg: 65, reps: 6)], tracking: .weightReps, unit: .kg) == "60 × 8 · 65 × 6 kg")
+    }
+
+    @Test func progressPointsFollowTheMeasure() {
+        let sessions = [ExerciseSession(workoutID: "2", startedAt: 2000, sets: [SetEntry(weightKg: 62.5, reps: 6), SetEntry(weightKg: 60, reps: 8)], offDay: false),
+                        ExerciseSession(workoutID: "off", startedAt: 1500, sets: [SetEntry(weightKg: 40, reps: 8)], offDay: true),
+                        ExerciseSession(workoutID: "1", startedAt: 1000, sets: [SetEntry(type: .warmup, weightKg: 100, reps: 1), SetEntry(weightKg: 60, reps: 8)], offDay: false)]
+        #expect(ExerciseProgress.points(sessions, metric: .topWeight).map(\.value) == [60, 62.5])   // oldest first, no warm-up, no off day
+        #expect(ExerciseProgress.points(sessions, metric: .reps).map(\.value) == [8, 14])
+        #expect(ExerciseProgress.points(sessions, metric: .longest).isEmpty)
+        #expect(ExerciseProgress.Metric.available(for: .repsOnly) == [.reps])
     }
 }

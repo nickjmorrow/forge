@@ -1,4 +1,3 @@
-import Charts
 import ForgeCore
 import SharedUI
 import SwiftUI
@@ -17,18 +16,6 @@ struct ExerciseDetailView: View {
 
     private var exercise: Exercise? { model.exercises.first { $0.id == exerciseID } }
 
-    private struct Point: Identifiable { let date: Date; let value: Double; var id: Date { date } }
-
-    private var points: [Point] {
-        sessions.reversed().compactMap { s in
-            let best = s.sets.filter { $0.type != .warmup }.compactMap { set -> Double? in
-                guard let w = set.weightKg, let r = set.reps, r > 0 else { return nil }
-                return e1RM(weightKg: w, reps: r)
-            }.max()
-            return best.map { Point(date: Format.date(s.startedAt), value: model.unit == .lb ? Units.pounds(fromKg: $0) : $0) }
-        }
-    }
-
     var body: some View {
         Group {
             if let exercise {
@@ -38,16 +25,9 @@ struct ExerciseDetailView: View {
                         LabeledContent("Estimated 1-rep max", value: Units.format(kg: records.bestE1RMKg, unit: model.unit).nonEmpty.map { "\($0) \(model.unit.rawValue)" } ?? "–")
                         LabeledContent("Best set volume", value: Units.format(kg: records.bestSetVolumeKg, unit: model.unit).nonEmpty.map { "\($0) \(model.unit.rawValue)" } ?? "–")
                     }.listRowBackground(ThemeColor.card.view)
-                    if points.count > 1 {
-                        Section("Estimated 1-rep max") {
-                            Chart(points) {
-                                LineMark(x: .value("Date", $0.date), y: .value("e1RM", $0.value)).foregroundStyle(ThemeColor.accent)
-                                PointMark(x: .value("Date", $0.date), y: .value("e1RM", $0.value)).foregroundStyle(ThemeColor.accent)
-                            }
-                            .chartYScale(domain: .automatic(includesZero: false))
-                            .frame(height: 180)
-                        }.listRowBackground(ThemeColor.card.view)
-                    }
+                    Section("Progress") {
+                        ExerciseProgressChart(sessions: sessions, tracking: exercise.tracking, unit: model.unit)
+                    }.listRowBackground(ThemeColor.card.view)
                     Section("History") {
                         if sessions.isEmpty { Text("No completed sets yet.").foregroundStyle(ThemeColor.dim) }
                         ForEach(sessions, id: \.workoutID) { s in

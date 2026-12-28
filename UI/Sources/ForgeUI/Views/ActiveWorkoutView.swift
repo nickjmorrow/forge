@@ -135,8 +135,9 @@ public struct ActiveWorkoutView: View {
         ExerciseCard(session: session, blockID: row.id, block: block,
                      setIDs: row.setIDs, previous: session.previous[block.exerciseID] ?? [],
                      alternatives: (block.alternatives ?? []).compactMap { id in model.exercise(for: id).map { Alternative(id: id, name: $0.name) } },
-                     aim: target.flatMap { Aim.text(range: block.repRange, reason: $0.reason) },
-                     stepsUp: target?.change == .stepUp,
+                     guidance: Guidance.make(block: block, previous: session.previous[block.exerciseID] ?? [], target: target,
+                                             tracking: exercise?.tracking ?? .weightReps, unit: model.unit,
+                                             offDay: session.workout.isOffDay, targetsOn: model.targetsOn),
                      stopwatch: session.stopwatch?.blockID == row.id ? session.stopwatch : nil,
                      name: model.name(for: block.exerciseID), isMainLift: model.isMainLift(block.exerciseID),
                      caption: [exercise?.primaryMuscle.map(Muscles.title), exercise?.equipment.map(Muscles.title)].compactMap { $0 }.joined(separator: " · "),
@@ -210,12 +211,15 @@ struct Alternative: Equatable, Identifiable {
     let name: String
 }
 
-/// The line under an exercise's name: the rep range, then today's kind of target and why, as plain sentences
-/// ("Aim for 5–8 reps. Slightly lighter today: it's your first time in 7 weeks."). The numbers are in the set rows.
-enum Aim {
-    static func text(range: ClosedRange<Int>?, reason: String) -> String? {
-        guard let range else { return nil }
-        return "Aim for \(range.lowerBound)–\(range.upperBound) reps. \(reason)"
+/// The change beside a suggestion: its words, with the arrow only on a step up.
+private struct ChangeLabelStyle: LabelStyle {
+    let showsIcon: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Space.xxs) {
+            if showsIcon { configuration.icon.accessibilityHidden(true) }
+            configuration.title
+        }
     }
 }
 
@@ -265,9 +269,8 @@ struct ExerciseCard: View, Equatable {
     let previous: [SetEntry]
     /// The exercises that can be done instead of this one.
     let alternatives: [Alternative]
-    /// What the exercise's rep range asks for today and why; nil when it has none.
-    let aim: String?
-    let stepsUp: Bool
+    /// Last time, today's suggestion and why; nil when there is neither.
+    let guidance: Guidance?
     /// This exercise's stopwatch, running or paused; nil when it has none going.
     let stopwatch: ExerciseStopwatch?
     let name: String
@@ -282,11 +285,12 @@ struct ExerciseCard: View, Equatable {
     let onReorder: (() -> Void)?
     // Not private, so tests can build a card (the memberwise init).
     @State var customRest = false
+    @State var showProgress = false
 
     /// Everything the card shows; the session and the closure are how it acts, not what it displays.
     static func == (a: ExerciseCard, b: ExerciseCard) -> Bool {
         a.blockID == b.blockID && (a.onReorder == nil) == (b.onReorder == nil) && a.block == b.block && a.setIDs == b.setIDs && a.previous == b.previous
-            && a.alternatives == b.alternatives && a.aim == b.aim && a.stepsUp == b.stepsUp && a.stopwatch == b.stopwatch && a.name == b.name && a.isMainLift == b.isMainLift && a.caption == b.caption && a.tracking == b.tracking && a.unit == b.unit && a.defaultRest == b.defaultRest
+            && a.alternatives == b.alternatives && a.guidance == b.guidance && a.stopwatch == b.stopwatch && a.name == b.name && a.isMainLift == b.isMainLift && a.caption == b.caption && a.tracking == b.tracking && a.unit == b.unit && a.defaultRest == b.defaultRest
     }
 
     var body: some View {
@@ -300,6 +304,7 @@ struct ExerciseCard: View, Equatable {
                 Spacer(minLength: 4)
                 restChip
                 Menu {
+                    Button("Progress", systemImage: "chart.line.uptrend.xyaxis") { showProgress = true }
                     Button("Swap Exercise", systemImage: "arrow.left.arrow.right", action: onSwap)
                     if let onReorder { Button("Reorder Exercises", systemImage: "arrow.up.arrow.down", action: onReorder) }
                     Button("Remove Exercise", systemImage: "trash", role: .destructive) { if let i = session.blockIndex(blockID) { session.removeExercise(at: i) } }
@@ -308,7 +313,7 @@ struct ExerciseCard: View, Equatable {
                 }
                 .accessibilityLabel("Exercise options")
             }
-            if let aim { aimRow(aim) }
+            if let guidance { guidanceRows(guidance) }
             if !alternatives.isEmpty, !block.sets.contains(where: \.completed) { alternativesRow }
             TextField("", text: Binding(get: { block.notes ?? "" }, set: { text in if let i = session.blockIndex(blockID) { session.setNotes(exercise: i, text) } }),
                       prompt: Text("Notes").foregroundStyle(ThemeColor.dim))
@@ -337,6 +342,14 @@ struct ExerciseCard: View, Equatable {
                 .padding(.top, Space.s)
         }
         .cardSurface()
+        .sheet(isPresented: $showProgress) {
+            NavigationStack {
+                ExerciseDetailView(exerciseID: block.exerciseID)
+                    .inlineTitle()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showProgress = false } } }
+            }
+            .sharedTheme(.forge)
+        }
     }
 
     /// "or …": tap one to do it instead. Offered until a set is ticked.
@@ -380,17 +393,46 @@ struct ExerciseCard: View, Equatable {
         }
     }
 
-    /// The range and today's kind of target, as a quiet chip (accent only on a step up); a tap shows why, full width below.
-    /// Read without a tap: the range and today's target as plain sentences, the arrow only on a step up.
-    private func aimRow(_ aim: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-            if stepsUp { Image(systemName: "arrow.up").foregroundStyle(ThemeColor.accent).accessibilityHidden(true) }
-            Text(aim).foregroundStyle(ThemeColor.dim).fixedSize(horizontal: false, vertical: true)
+    /// Two labelled lines, read without a tap: what was done last time, and what is suggested today with how it differs
+    /// (in the accent, with an arrow, on a step up). Under them, why. The chart button opens how the exercise has gone.
+    private func guidanceRows(_ guidance: Guidance) -> some View {
+        HStack(alignment: .top, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.s, verticalSpacing: Space.xxs) {
+                    if let lastTime = guidance.lastTime {
+                        GridRow {
+                            Text("Last time").textRole(.caption).foregroundStyle(ThemeColor.dim)
+                            Text(lastTime).textRole(.figureFootnote).foregroundStyle(ThemeColor.text)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    GridRow {
+                        Text("Suggested").textRole(.caption).foregroundStyle(ThemeColor.dim)
+                        HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                            Text(guidance.suggested ?? "None").textRole(.figureFootnote, weight: .semibold)
+                                .foregroundStyle(guidance.suggested == nil ? ThemeColor.dim : ThemeColor.text)
+                            if let change = guidance.change {
+                                Label(change, systemImage: guidance.stepsUp ? "arrow.up" : "equal")
+                                    .labelStyle(ChangeLabelStyle(showsIcon: guidance.stepsUp))
+                                    .textRole(.figureFootnote, weight: .semibold)
+                                    .foregroundStyle(guidance.stepsUp ? ThemeColor.accent : ThemeColor.dim)
+                            }
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                Text(guidance.note).textRole(.footnote).foregroundStyle(ThemeColor.dim).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Button { showProgress = true } label: {
+                Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(ThemeColor.dim)
+                    .frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("Progress")
+            .accessibilityHint("Shows how this exercise has gone over time")
         }
-        .textRole(.footnote)
         .padding(.bottom, Space.xs)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Target: \(aim)")
     }
 
     /// The rest after this exercise's sets, adjustable per exercise: Off, the app default, or a fixed time.

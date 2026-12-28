@@ -166,8 +166,10 @@ import Testing
         let target = try #require(session.target(exercise: 0))
         #expect(target.change == .stepUp)
         let card = ExerciseCard(session: session, blockID: session.blockIDs[0], block: block, setIDs: session.setIDs[0],
-                                previous: session.previous["bench"] ?? [], alternatives: [], aim: Aim.text(range: block.repRange, reason: target.reason),
-                                stepsUp: true, stopwatch: nil, name: "Bench Press (Barbell)", isMainLift: true, caption: "Chest · Barbell",
+                                previous: session.previous["bench"] ?? [], alternatives: [],
+                                guidance: Guidance.make(block: block, previous: session.previous["bench"] ?? [], target: target, tracking: .weightReps,
+                                                        unit: .kg, offDay: false, targetsOn: true),
+                                stopwatch: nil, name: "Bench Press (Barbell)", isMainLift: true, caption: "Chest · Barbell",
                                 tracking: .weightReps, unit: .kg, defaultRest: 90, onSwap: {}, onReorder: nil)
         try png(card.padding(16).frame(maxHeight: .infinity, alignment: .top), width: 402, height: 560, name: "targets.png")
     }

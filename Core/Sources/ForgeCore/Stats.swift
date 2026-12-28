@@ -21,6 +21,10 @@ public struct ExerciseSession: Codable, Sendable, Equatable {
     public let startedAt: Int64
     public let sets: [SetEntry]
     public let offDay: Bool
+
+    public init(workoutID: String, startedAt: Int64, sets: [SetEntry], offDay: Bool) {
+        self.workoutID = workoutID; self.startedAt = startedAt; self.sets = sets; self.offDay = offDay
+    }
 }
 
 public struct WeekMuscle: Codable, Sendable, Equatable {

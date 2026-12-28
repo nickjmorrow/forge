@@ -33,6 +33,10 @@ public enum Overload {
         public var change: Change
         /// One sentence, never a judgment: today's kind of target, then why ("Slightly lighter today: …").
         public var reason: String
+
+        public init(sets: [SetTarget], change: Change, reason: String) {
+            self.sets = sets; self.change = change; self.reason = reason
+        }
     }
 
     /// Exercises that get targets: weight and reps, weighted bodyweight (more weight is harder), and reps alone (one more rep).
