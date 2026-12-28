@@ -353,6 +353,13 @@ public final class AppModel {
         lastSummary?.routineUpdate = routine
     }
 
+    /// Closes the open workout with nothing recorded, first keeping the order its exercises were dragged into on the
+    /// routine. Nothing else of the workout is kept.
+    public func discardWorkoutKeepingOrder() async {
+        if let routine = session?.routineInDraggedOrder() { await act { try forge.perform([.putRoutine(routine)], author: .me) } }
+        discardWorkout()
+    }
+
     public func discardWorkout() {
         session?.discard()
         session = nil

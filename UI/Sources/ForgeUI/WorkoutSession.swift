@@ -619,6 +619,17 @@ public final class WorkoutSession {
                              setCount: sets.count, newRecords: records, routineUpdate: routineUpdate, targets: targets, orderBefore: orderBefore)
     }
 
+    /// The routine with its exercises in the order they were dragged into in this workout; nil when the order is the
+    /// routine's own, on an off day, or with no routine. Only the order: exercises added, removed or swapped for the day
+    /// stay out of it. Asked for by hand, so a routine that keeps its own order takes it too.
+    public func routineInDraggedOrder(now: Date = Date()) -> Routine? {
+        guard !workout.isOffDay, let id = workout.routineID, var routine = try? forge.routine(id: id),
+              let reordered = DoneOrder.reordered(routine.exercises, done: workout.exercises.map(\.exerciseID)) else { return nil }
+        routine.exercises = reordered
+        routine.updatedAt = Self.millis(now)
+        return routine
+    }
+
     public func discard() {
         stopwatch = nil
         saver?.clear()

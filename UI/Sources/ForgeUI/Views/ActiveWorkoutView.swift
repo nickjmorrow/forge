@@ -15,6 +15,7 @@ public struct ActiveWorkoutView: View {
     @State private var showPicker = false
     @State private var swapIndex: Int?
     @State private var confirmLeave = false
+    @State private var confirmKeepOrder = false
     @State private var finishing = false
     @State private var message: String?
     /// Reordering shows each exercise as one draggable line; the cards come back when it ends.
@@ -59,6 +60,15 @@ public struct ActiveWorkoutView: View {
                 Button("Leave Without Saving", role: .destructive) { model.discardWorkout() }
                 Button("Keep Working", role: .cancel) {}
             } message: { Text("The \(loggedCount) \(loggedCount == 1 ? "set" : "sets") you've logged won't be saved.") }
+            // The exercises were dragged into a new order: leaving can keep it on the routine, with no workout recorded.
+            .confirmationDialog("Keep this order for \(session.workout.title)?", isPresented: $confirmKeepOrder, titleVisibility: .visible) {
+                Button("Keep Order and Leave") { Task { await model.discardWorkoutKeepingOrder() } }
+                Button("Leave Without Keeping", role: .destructive) { model.discardWorkout() }
+                Button("Keep Working", role: .cancel) {}
+            } message: {
+                Text(loggedCount == 0 ? "No workout is recorded either way."
+                    : "No workout is recorded either way: the \(loggedCount) \(loggedCount == 1 ? "set" : "sets") you've logged won't be saved.")
+            }
             .alert("Can't finish yet", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK") {}
             } message: { Text(message ?? "") }
@@ -159,7 +169,7 @@ public struct ActiveWorkoutView: View {
 
     /// Nothing logged yet (a misclick) leaves straight away; otherwise it asks first.
     private func leave() {
-        if session.hasLoggedSets { confirmLeave = true } else { model.discardWorkout() }
+        if session.routineInDraggedOrder() != nil { confirmKeepOrder = true } else if session.hasLoggedSets { confirmLeave = true } else { model.discardWorkout() }
     }
 
     private func finish() {

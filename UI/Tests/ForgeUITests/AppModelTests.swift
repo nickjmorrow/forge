@@ -464,6 +464,34 @@ final class Gate: @unchecked Sendable {
         #expect(m.opensUnfolded(warmUp))
     }
 
+    /// Dragging the exercises of an open workout and closing it can keep the new order on the routine, with or without
+    /// a set ticked, and no workout is recorded.
+    @Test func closingAfterAReorderCanKeepTheOrderOnTheRoutineAndRecordsNoWorkout() async throws {
+        let m = try model()
+        let blocks = ["squat", "pushup", "plank"].map { ExerciseBlock(exerciseID: $0, sets: [SetEntry(reps: 5)]) }
+        await m.saveRoutine(Routine(id: "r", title: "Lower A", exercises: blocks, fixedOrder: true))
+        m.startWorkout(routine: m.routines.first { $0.id == "r" })
+        #expect(m.session?.routineInDraggedOrder() == nil)                        // nothing moved, nothing to keep
+        m.session?.moveExercise(from: 2, to: 0)
+        #expect(m.session?.routineInDraggedOrder()?.exercises.map(\.exerciseID) == ["plank", "squat", "pushup"])
+        m.discardWorkout()                                                       // left without keeping: the routine is as it was
+        #expect(m.routines.first { $0.id == "r" }?.exercises.map(\.exerciseID) == ["squat", "pushup", "plank"])
+
+        m.startWorkout(routine: m.routines.first { $0.id == "r" })
+        m.session?.moveExercise(from: 2, to: 0)
+        await m.discardWorkoutKeepingOrder()                                     // nothing ticked
+        #expect(m.session == nil && m.workouts.isEmpty)
+        #expect(m.routines.first { $0.id == "r" }?.exercises.map(\.exerciseID) == ["plank", "squat", "pushup"])
+
+        m.startWorkout(routine: m.routines.first { $0.id == "r" })
+        m.session?.moveExercise(from: 0, to: 2)
+        m.session?.toggleComplete(exercise: 0, set: 0, now: Date())               // a set ticked: still no workout, the order kept
+        m.session?.addExercise("lunge")                                          // added for the day: not part of the order kept
+        await m.discardWorkoutKeepingOrder()
+        #expect(m.session == nil && m.workouts.isEmpty)
+        #expect(m.routines.first { $0.id == "r" }?.exercises.map(\.exerciseID) == ["squat", "pushup", "plank"])
+    }
+
     @Test func aGoalListsTheRoutinesAndMovesTaggedWithIt() async throws {
         let m = try model()
         await m.saveGoal(GoalInput(id: "g", name: "Stronger Core", icon: "figure.core.training"))
