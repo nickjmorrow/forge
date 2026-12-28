@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workouts — Today</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Dark theme palette with warm orange accent, adapted from Juice-1 visual system */
+      --stage: #090909;
+      --screen: #121212;
+      --surface: #1a1a1a;
+      --surface-hover: #212121;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(255, 255, 255, 0.22);
+      --ink: #f5f5f3;
+      --ink-muted: #8e8e93;
+      --ink-dark: #141414;
+
+      /* Warm orange primary accent (from Strength coral-orange #f6864b) */
+      --accent: #f6864b;
+      --accent-soft: rgba(246, 134, 75, 0.14);
+      --accent-glow: rgba(246, 134, 75, 0.28);
+
+      /* Trophy medallion */
+      --gold: #ffdf68;
+      --gold-ring: #1a1a1a;
+
+      /* Discipline dots (from reference) */
+      --dot-mobility: #b7f04a;
+      --dot-strength: #f6864b;
+      --dot-cardio: #8875d0;
+      --dot-flexibility: #68d3cf;
+
+      /* Radii & typography */
+      --radius-phone: 48px;
+      --radius-card: 20px;
+      --radius-banner: 20px;
+      --radius-pill: 25px;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: var(--font);
+      background-color: var(--stage);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* iPhone 390 x 844 screen */
+    .phone {
+      width: 390px;
+      min-height: 844px;
+      background-color: var(--screen);
+      border-radius: var(--radius-phone);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow:
+        0 28px 64px rgba(0, 0, 0, 0.72),
+        0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Status bar */
+    .status-bar {
+      height: 54px;
+      padding: 16px 26px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .status-time {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      color: var(--ink);
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--ink);
+    }
+
+    .status-icons svg {
+      display: block;
+    }
+
+    /* Main content area */
+    .content {
+      padding: 8px 20px 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top header row */
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .page-title {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.7px;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+
+    .today-pill {
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      padding: 5px 12px;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .today-pill:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 150ms ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface);
+    }
+
+    .bell-trigger:hover svg {
+      animation: bell-swing 400ms ease-in-out;
+    }
+
+    @keyframes bell-swing {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(9deg); }
+      65% { transform: rotate(-8deg); }
+    }
+
+    /* Compact Success Banner */
+    .success-banner {
+      position: relative;
+      border-radius: var(--radius-banner);
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid rgba(246, 134, 75, 0.26);
+      padding: 20px 18px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      transition: border-color 280ms ease, background-color 280ms ease;
+      opacity: 0;
+      transform: translateY(10px);
+      animation: rise-in 500ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
+    }
+
+    .success-banner.incomplete {
+      border-color: var(--border);
+    }
+
+    .banner-photo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 65%;
+      opacity: 0.22;
+      filter: saturate(0.45) contrast(1.05);
+      transform: scale(1.04);
+      animation: photo-settle 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      pointer-events: none;
+    }
+
+    .banner-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        105deg,
+        rgba(20, 18, 16, 0.92) 0%,
+        rgba(24, 20, 18, 0.78) 58%,
+        rgba(246, 134, 75, 0.14) 100%
+      );
+      pointer-events: none;
+      transition: opacity 280ms ease;
+    }
+
+    .success-banner.incomplete .banner-scrim {
+      background: linear-gradient(
+        105deg,
+        rgba(22, 22, 22, 0.94) 0%,
+        rgba(22, 22, 22, 0.86) 100%
+      );
+    }
+
+    @keyframes photo-settle {
+      to { transform: scale(1); }
+    }
+
+    @keyframes rise-in {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .banner-copy {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .banner-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.01em;
+      transition: color 220ms ease;
+    }
+
+    .success-banner.incomplete .banner-kicker {
+      color: var(--ink-muted);
+    }
+
+    .banner-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      transition: background-color 220ms ease;
+    }
+
+    .success-banner.incomplete .banner-dot {
+      background: var(--ink-muted);
+    }
+
+    .banner-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.6px;
+      line-height: 1.15;
+      color: var(--ink);
+    }
+
+    /* Small celebratory trophy medallion */
+    .medallion {
+      position: relative;
+      z-index: 1;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 3px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 0 0 6px rgba(246, 134, 75, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transform: translateY(8px) scale(0.94);
+      opacity: 0;
+      transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease, filter 280ms ease, box-shadow 280ms ease;
+    }
+
+    .medallion.settled {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+
+    .success-banner.incomplete .medallion {
+      filter: grayscale(1) opacity(0.35);
+      box-shadow: none;
+    }
+
+    /* Today list */
+    .workout-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .workout-item {
+      opacity: 0;
+      transform: translateY(8px);
+      animation: rise-in 450ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .workout-item:nth-child(1) { animation-delay: 260ms; }
+    .workout-item:nth-child(2) { animation-delay: 340ms; }
+    .workout-item:nth-child(3) { animation-delay: 420ms; }
+    .workout-item:nth-child(4) { animation-delay: 500ms; }
+
+    .workout-btn {
+      width: 100%;
+      text-align: left;
+      font-family: var(--font);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 16px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: border-color 150ms ease, background-color 150ms ease, transform 120ms ease;
+    }
+
+    .workout-btn:hover {
+      border-color: var(--border-hover);
+      background: var(--surface-hover);
+    }
+
+    .workout-btn:active {
+      transform: scale(0.985);
+    }
+
+    .workout-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Animated check circle */
+    .check-circle {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .check-svg {
+      width: 28px;
+      height: 28px;
+      overflow: visible;
+    }
+
+    .check-fill {
+      fill: var(--accent);
+      opacity: 1;
+      transition: opacity 220ms ease, transform 220ms ease;
+      transform-origin: center;
+    }
+
+    .check-ring {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-dasharray: 76;
+      stroke-dashoffset: 0;
+      transform: rotate(-90deg);
+      transform-origin: center;
+      transition: stroke-dashoffset 320ms cubic-bezier(0.22, 1, 0.36, 1), stroke 200ms ease;
+    }
+
+    .check-tick {
+      fill: none;
+      stroke: var(--ink-dark);
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 20;
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 220ms ease 80ms, opacity 180ms ease;
+    }
+
+    /* Initial draw-in state before signature animation runs */
+    .workout-btn.ring-pending .check-ring {
+      stroke-dashoffset: 76;
+    }
+    .workout-btn.ring-pending .check-fill {
+      opacity: 0;
+      transform: scale(0.8);
+    }
+    .workout-btn.ring-pending .check-tick {
+      stroke-dashoffset: 20;
+      opacity: 0;
+    }
+
+    /* Unticked state (when user undoes a tick) */
+    .workout-btn[aria-pressed="false"] .check-fill {
+      opacity: 0;
+      transform: scale(0.75);
+    }
+
+    .workout-btn[aria-pressed="false"] .check-ring {
+      stroke: rgba(255, 255, 255, 0.24);
+      stroke-dashoffset: 0;
+    }
+
+    .workout-btn[aria-pressed="false"] .check-tick {
+      stroke-dashoffset: 20;
+      opacity: 0;
+    }
+
+    .workout-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .workout-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: var(--ink);
+      transition: color 200ms ease;
+    }
+
+    .workout-btn[aria-pressed="false"] .workout-title {
+      color: var(--ink);
+    }
+
+    .workout-time {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--ink-muted);
+    }
+
+    .workout-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .discipline-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .dot-mobility { background: var(--dot-mobility); }
+    .dot-strength { background: var(--dot-strength); }
+    .dot-cardio { background: var(--dot-cardio); }
+    .dot-flexibility { background: var(--dot-flexibility); }
+
+    .row-arrow {
+      color: var(--ink-muted);
+      transition: transform 150ms ease, color 150ms ease;
+    }
+
+    .workout-btn:hover .row-arrow {
+      transform: translateX(3px);
+      color: var(--ink);
+    }
+
+    /* Bottom bar */
+    .bottom-bar {
+      height: 88px;
+      padding: 12px 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-shrink: 0;
+      opacity: 0;
+      animation: fade-in 300ms ease 680ms forwards;
+    }
+
+    @keyframes fade-in {
+      to { opacity: 1; }
+    }
+
+    .bell-fab {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .bell-fab:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+    }
+
+    .bottom-tab {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.1px;
+    }
+
+    /* Home indicator */
+    .home-indicator {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 134px;
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.24);
+      pointer-events: none;
+    }
+
+    /* Mobile full-bleed */
+    @media (max-width: 440px) {
+      body {
+        padding: 0;
+        background-color: var(--screen);
+      }
+
+      .phone {
+        width: 100%;
+        min-height: 100vh;
+        border-radius: 0;
+        border: none;
+        box-shadow: none;
+      }
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .banner-photo,
+      .success-banner,
+      .workout-item,
+      .bottom-bar {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+      }
+
+      .medallion {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: filter 150ms ease !important;
+      }
+
+      .bell-trigger:hover svg {
+        animation: none !important;
+      }
+
+      .workout-btn:active {
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="phone" aria-label="Today's Workouts">
+    <!-- Status bar -->
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-time">9:41</span>
+      <div class="status-icons">
+        <!-- Signal -->
+        <svg width="17" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="4" y1="18" x2="4" y2="15"/>
+          <line x1="9" y1="18" x2="9" y2="12"/>
+          <line x1="14" y1="18" x2="14" y2="9"/>
+          <line x1="19" y1="18" x2="19" y2="6"/>
+        </svg>
+        <!-- Wi-Fi -->
+        <svg width="16" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+          <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+          <circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/>
+        </svg>
+        <!-- Battery -->
+        <svg width="24" height="12" viewBox="0 0 28 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1.5" y="2" width="21" height="10" rx="2.5"/>
+          <rect x="3.5" y="4" width="17" height="6" rx="1" fill="currentColor" stroke="none"/>
+          <line x1="25" y1="5" x2="25" y2="9" stroke-width="2"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- Header -->
+      <header class="header-row">
+        <div class="title-group">
+          <h1 class="page-title">Workouts</h1>
+          <button type="button" class="today-pill">Today</button>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="icon-btn" aria-label="Menu">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+              <line x1="4" y1="7" x2="20" y2="7"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="17" x2="20" y2="17"/>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn bell-trigger" aria-label="Notifications">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Compact Success Banner -->
+      <section class="success-banner" id="successBanner" aria-live="polite">
+        <img
+          class="banner-photo"
+          src="https://images.tryjuice.ai/assets/gen_FO6AdLnClR0FGtXW1SZPG3jd/0.jpg"
+          alt="Soft-focus close-up of a runner's bare feet and lower legs mid-stride on pale sand with pale green dune grass, muted low-contrast sage tone"
+          data-img="0"
+        >
+        <div class="banner-scrim" aria-hidden="true"></div>
+
+        <div class="banner-copy">
+          <span class="banner-kicker">
+            <span class="banner-dot" aria-hidden="true"></span>
+            <span id="bannerCount">4 of 4</span>
+          </span>
+          <h2 class="banner-title" id="bannerTitle">All done for today</h2>
+        </div>
+
+        <div class="medallion" id="medallion" role="img" aria-label="Golden trophy medallion">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#181818" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 4h12v4a6 6 0 0 1-12 0V4z" fill="#ffffff"/>
+            <path d="M6 6H4a2 2 0 0 0 0 4h2"/>
+            <path d="M18 6h2a2 2 0 0 1 0 4h-2"/>
+            <line x1="12" y1="14" x2="12" y2="18"/>
+            <path d="M8 20h8a1 1 0 0 0-1-2H9a1 1 0 0 0-1 2z" fill="#ffffff"/>
+          </svg>
+        </div>
+      </section>
+
+      <!-- Today's 4 Workouts (interactive so any tick can be undone) -->
+      <ul class="workout-list" aria-label="Completed workouts for today">
+        <li class="workout-item">
+          <button type="button" class="workout-btn" aria-pressed="true" data-workout="Mobility">
+            <span class="check-circle" aria-hidden="true">
+              <svg class="check-svg" viewBox="0 0 28 28">
+                <circle class="check-fill" cx="14" cy="14" r="12"/>
+                <circle class="check-ring" cx="14" cy="14" r="12"/>
+                <polyline class="check-tick" points="9.2,14.5 12.6,17.8 18.8,11"/>
+              </svg>
+            </span>
+            <span class="workout-info">
+              <span class="workout-title">Mobility</span>
+              <span class="workout-time">12:24 AM</span>
+            </span>
+            <span class="workout-meta" aria-hidden="true">
+              <span class="discipline-dot dot-mobility"></span>
+              <svg class="row-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 6 15 12 9 18"/>
+              </svg>
+            </span>
+          </button>
+        </li>
+
+        <li class="workout-item">
+          <button type="button" class="workout-btn" aria-pressed="true" data-workout="Strength: Lower A">
+            <span class="check-circle" aria-hidden="true">
+              <svg class="check-svg" viewBox="0 0 28 28">
+                <circle class="check-fill" cx="14" cy="14" r="12"/>
+                <circle class="check-ring" cx="14" cy="14" r="12"/>
+                <polyline class="check-tick" points="9.2,14.5 12.6,17.8 18.8,11"/>
+              </svg>
+            </span>
+            <span class="workout-info">
+              <span class="workout-title">Strength: Lower A</span>
+              <span class="workout-time">12:38 AM</span>
+            </span>
+            <span class="workout-meta" aria-hidden="true">
+              <span class="discipline-dot dot-strength"></span>
+              <svg class="row-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 6 15 12 9 18"/>
+              </svg>
+            </span>
+          </button>
+        </li>
+
+        <li class="workout-item">
+          <button type="button" class="workout-btn" aria-pressed="true" data-workout="Cardio: Easy Run">
+            <span class="check-circle" aria-hidden="true">
+              <svg class="check-svg" viewBox="0 0 28 28">
+                <circle class="check-fill" cx="14" cy="14" r="12"/>
+                <circle class="check-ring" cx="14" cy="14" r="12"/>
+                <polyline class="check-tick" points="9.2,14.5 12.6,17.8 18.8,11"/>
+              </svg>
+            </span>
+            <span class="workout-info">
+              <span class="workout-title">Cardio: Easy Run</span>
+              <span class="workout-time">1:39 AM</span>
+            </span>
+            <span class="workout-meta" aria-hidden="true">
+              <span class="discipline-dot dot-cardio"></span>
+              <svg class="row-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 6 15 12 9 18"/>
+              </svg>
+            </span>
+          </button>
+        </li>
+
+        <li class="workout-item">
+          <button type="button" class="workout-btn" aria-pressed="true" data-workout="Flexibility">
+            <span class="check-circle" aria-hidden="true">
+              <svg class="check-svg" viewBox="0 0 28 28">
+                <circle class="check-fill" cx="14" cy="14" r="12"/>
+                <circle class="check-ring" cx="14" cy="14" r="12"/>
+                <polyline class="check-tick" points="9.2,14.5 12.6,17.8 18.8,11"/>
+              </svg>
+            </span>
+            <span class="workout-info">
+              <span class="workout-title">Flexibility</span>
+              <span class="workout-time">2:07 AM</span>
+            </span>
+            <span class="workout-meta" aria-hidden="true">
+              <span class="discipline-dot dot-flexibility"></span>
+              <svg class="row-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 6 15 12 9 18"/>
+              </svg>
+            </span>
+          </button>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Bottom bar -->
+    <footer class="bottom-bar">
+      <button type="button" class="bell-fab bell-trigger" aria-label="Reminders">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+      </button>
+      <span class="bottom-tab">Today</span>
+    </footer>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </main>
+
+  <script>
+    (function () {
+      const buttons = Array.from(document.querySelectorAll('.workout-btn'));
+      const banner = document.getElementById('successBanner');
+      const bannerTitle = document.getElementById('bannerTitle');
+      const bannerCount = document.getElementById('bannerCount');
+      const medallion = document.getElementById('medallion');
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function updateSummary() {
+        const total = buttons.length;
+        const done = buttons.filter(b => b.getAttribute('aria-pressed') === 'true').length;
+        bannerCount.textContent = done + ' of ' + total;
+        if (done === total) {
+          banner.classList.remove('incomplete');
+          bannerTitle.textContent = 'All done for today';
+        } else {
+          banner.classList.add('incomplete');
+          bannerTitle.textContent = (total - done) + ' left for today';
+        }
+      }
+
+      // Interactive tick / untick
+      buttons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const isDone = btn.getAttribute('aria-pressed') === 'true';
+          btn.setAttribute('aria-pressed', String(!isDone));
+          updateSummary();
+        });
+      });
+
+      // Signature entrance: rings draw in chronological order, then trophy settles
+      if (prefersReduced) {
+        medallion.classList.add('settled');
+      } else {
+        buttons.forEach(btn => btn.classList.add('ring-pending'));
+        buttons.forEach((btn, index) => {
+          setTimeout(() => {
+            btn.classList.remove('ring-pending');
+          }, 560 + index * 120);
+        });
+        setTimeout(() => {
+          medallion.classList.add('settled');
+        }, 560 + buttons.length * 120 + 140);
+      }
+    })();
+  </script>
+</body>
+</html>
