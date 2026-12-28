@@ -27,8 +27,10 @@ stops below the clock; the run is a card per section, a dashed Add Section, and 
   menu buttons are narrower than Juice's so a name keeps its line, and a long name with two icons still wraps.
 - **Top bar:** the system's, so the title is centred and the count shares a capsule with Finish.
 - **The rest bar** is the app's existing one, and the Off day chip stays beside the clock (C left it out).
-- **A ramp set** shows its share ("70%") in the last-time column and is labelled R, not W; a target met shows a seal
-  beside last time.
+- **A warm-up worked out from the working weight** shows its share ("70%") in the last-time column, under the same W
+  as any warm-up; a target met shows a seal beside last time. Tapping a set's letter or number names its kind.
+- **A number to aim for that eases back** shows the drop in the corner ("−5"), dimmed.
+- **Rep range** is in the exercise's "…" menu, with the range in use shown under it.
 - **Today sheet (B):** a done row is struck through as in the rest of the app; a routine with steps keeps its fold and
   its own progress line; the list shows what is due today, so the count is of those.
 - **Treadmill (B):** a section gets a small remove button once there are two (Juice drew none); "Use a Timer Instead"

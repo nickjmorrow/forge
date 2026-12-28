@@ -87,9 +87,11 @@ struct ValueField: View {
     }
 }
 
-/// The note in the corner of a set input: how much more than last time today's number is ("+5").
+/// The note in the corner of a set input: how much more than last time today's number is ("+5"), or less ("−5").
 struct FieldMark: Equatable {
     var text: String
+    /// False for a number to aim for that eases back ("−5"), drawn quieter.
+    var rises = true
 }
 
 struct FieldMarkView: View {
@@ -99,7 +101,7 @@ struct FieldMarkView: View {
         Text(mark.text)
             .textRole(.figureSmall)
             .fontWeight(.semibold)
-            .foregroundStyle(ThemeColor.accent)
+            .foregroundStyle(mark.rises ? ThemeColor.accent : ThemeColor.dim)
             .lineLimit(1)
             .fixedSize()
             .accessibilityHidden(true)   // the field's own label says both numbers

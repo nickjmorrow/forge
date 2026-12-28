@@ -431,7 +431,7 @@ private struct ExerciseRow: View {
 
     private func label(_ j: Int) -> String {
         switch block.sets[j].type {
-        case .warmup: return block.sets[j].isRamp ? "R" : "W"
+        case .warmup: return "W"
         case .failure: return "F"
         case .drop: return "D"
         case .normal: return "\(block.sets[..<j].filter { $0.type == .normal }.count + 1)"

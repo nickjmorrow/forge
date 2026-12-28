@@ -197,7 +197,7 @@ struct SetRowItem: Identifiable {
         return zip(ids, sets).enumerated().map { j, pair in
             let label: String
             switch pair.1.type {
-            case .warmup: label = pair.1.isRamp ? "R" : "W"
+            case .warmup: label = "W"   // a ramp set is a warm-up, and reads as one
             case .failure: label = "F"
             case .drop: label = "D"
             case .normal: normalCount += 1; label = "\(normalCount)"
@@ -305,6 +305,16 @@ struct ExerciseCard: View, Equatable {
                 .help(guidance?.note ?? "Progress")
                 Menu {
                     Button("Progress", systemImage: "chart.line.uptrend.xyaxis") { showProgress = true }
+                    if Overload.applies(to: tracking) {
+                        // The range the targets climb in, changeable here as in the routine; it is kept for next time.
+                        Picker(selection: Binding(get: { block.repRange }, set: { range in if let i = session.blockIndex(blockID) { session.setRepRange(exercise: i, range) } })) {
+                            ForEach(RepRangeOptions.choices(including: block.repRange), id: \.self) { Text(RepRangeOptions.label(for: $0)).tag($0) }
+                        } label: {
+                            Label("Rep Range", systemImage: "arrow.up.right")
+                            Text(RepRangeOptions.label(for: block.repRange))
+                        }
+                        .pickerStyle(.menu)
+                    }
                     Button("Swap Exercise", systemImage: "arrow.left.arrow.right", action: onSwap)
                     if let onReorder { Button("Reorder Exercises", systemImage: "arrow.up.arrow.down", action: onReorder) }
                     Button("Remove Exercise", systemImage: "trash", role: .destructive) { if let i = session.blockIndex(blockID) { session.removeExercise(at: i) } }
@@ -326,6 +336,8 @@ struct ExerciseCard: View, Equatable {
                 Color.clear.frame(width: Target.minimum, height: 0)
             }
             .textRole(.label)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)     // at the largest text sizes a heading shrinks, it never wraps
             .foregroundStyle(ThemeColor.dim)
             .accessibilityHidden(true)   // each input says its own column
             VStack(spacing: Space.xs) {
@@ -441,20 +453,28 @@ struct SetRow: View, Equatable {
     var body: some View {
         HStack(spacing: Space.s) {
             Menu {
-                ForEach([SetType.normal, .warmup, .failure, .drop], id: \.self) { type in
-                    Button(type.rawValue.capitalized) { edit { s, b, j in s.update(exercise: b, set: j) { $0.type = type; if type != .warmup { $0.rampPercent = nil } } } }
+                // The menu's heading says what the letter stands for; the kinds below it are spelled out.
+                Section(entry.type.title) {
+                    ForEach([SetType.normal, .warmup, .failure, .drop], id: \.self) { type in
+                        Button { edit { s, b, j in s.update(exercise: b, set: j) { $0.type = type; if type != .warmup { $0.rampPercent = nil } } } } label: {
+                            if type == entry.type { Label(type.choice, systemImage: "checkmark") } else { Text(type.choice) }
+                        }
+                    }
                 }
                 Button("Delete Set", systemImage: "trash", role: .destructive) { edit { s, b, j in s.removeSet(exercise: b, set: j) } }
             } label: {
                 Text(label).font(.headline.monospacedDigit())
-                    .foregroundStyle(entry.isRamp ? ThemeColor.dim : entry.type == .normal ? ThemeColor.text : ThemeColor.accent)
+                    .foregroundStyle(entry.type == .normal ? ThemeColor.text : ThemeColor.accent)
                     .frame(width: 32, height: Target.minimum)
             }
-            .accessibilityLabel(entry.isRamp ? "Ramp set options" : "Set \(label) options")
-            // How the set went last time, in its own column. A ramp-up set says what it is instead: lighter sets ahead of the work.
+            .accessibilityLabel(entry.type == .normal ? "Set \(label)" : entry.type.title)
+            .accessibilityHint("Changes the kind of set, or deletes it")
+            .help(entry.type.title)
+            // How the set went last time, in its own column. A warm-up worked out from the working weight says its share instead.
             Group {
                 if let share = entry.rampPercent {
-                    Chip("\(Int((share * 100).rounded()))%").accessibilityLabel("Ramp, \(Int((share * 100).rounded())) percent")
+                    Chip("\(Int((share * 100).rounded()))%").accessibilityLabel("\(Int((share * 100).rounded())) percent of the working weight")
+                        .help("\(Int((share * 100).rounded()))% of the first working set's weight")
                 } else {
                     HStack(spacing: Space.xxs) {
                         // A quiet mark for a target met; a miss shows nothing different.

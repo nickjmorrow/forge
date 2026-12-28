@@ -130,11 +130,49 @@ import Testing
         set.weightKg = 65                                           // typed: the corner follows what was typed
         #expect(mark(.weight, set) == FieldMark(text: "+5"))
         set.weightKg = 55
-        #expect(mark(.weight, set) == nil)
+        #expect(mark(.weight, set) == nil)                          // typed lower: nothing said
+        var eased = SetEntry()
+        eased.target = SetTarget(weightKg: 55, reps: 5)
+        #expect(mark(.weight, eased) == FieldMark(text: "−5", rises: false))   // a target that eases back shows a minus
+        var stepped = SetEntry()
+        stepped.target = SetTarget(weightKg: 62.5, reps: 3)
+        #expect(mark(.reps, stepped) == nil)                        // fewer reps at more weight is the step up, not a minus
         #expect(mark(.weight, SetEntry(), nil) == nil)              // no last time, nothing to compare with
         var ramp = SetEntry(type: .warmup)
         ramp.rampPercent = 0.7
         ramp.target = SetTarget(weightKg: 70, reps: 5)
         #expect(mark(.weight, ramp) == nil)                         // a ramp set is not compared
+    }
+
+    @Test func aRampSetReadsAsAWarmUp() {
+        let sets = [SetEntry(type: .warmup, reps: 8, rampPercent: 0.5), SetEntry(type: .warmup, weightKg: 40, reps: 5), SetEntry(weightKg: 60, reps: 8)]
+        let rows = SetRowItem.items(sets: sets, ids: sets.map { _ in UUID() }, previous: [])
+        #expect(rows.map(\.label) == ["W", "W", "1"])
+        #expect(SetType.warmup.title == "Warm-up set")
+    }
+
+    /// The range set from the exercise card: targets follow it at once, ticked sets are left alone, and the routine keeps it.
+    @MainActor @Test func aRepRangeChangedInAWorkoutRetargetsTheOpenSetsAndIsKeptByTheRoutine() throws {
+        let forge = try Forge.inMemory()
+        let day: Int64 = 86_400_000, now = Date(timeIntervalSince1970: 1_800_000_000), ms = Int64(1_800_000_000) * 1000
+        let done = [SetEntry(weightKg: 60, reps: 10, completed: true), SetEntry(weightKg: 60, reps: 10, completed: true)]
+        let routine = Routine(id: "r", title: "Push", exercises: [ExerciseBlock(exerciseID: "bench", sets: [SetEntry(weightKg: 60, reps: 10), SetEntry(weightKg: 60, reps: 10)])],
+                              createdAt: 1, updatedAt: 1)
+        try forge.perform([.putExercise(Exercise(id: "bench", name: "Bench Press (Barbell)", equipment: "barbell", primaryMuscle: "chest")),
+                           .putWorkout(Workout(title: "Push", startedAt: ms - 3 * day, endedAt: ms - 3 * day + 3_000_000, exercises: [ExerciseBlock(exerciseID: "bench", sets: done)])),
+                           .putRoutine(routine)], author: .me)
+        let session = try WorkoutSession.start(routine: routine, forge: forge, store: nil, now: now, weightStepKg: 2.5)
+        #expect(session.workout.exercises[0].sets.allSatisfy { $0.target == nil })          // no range, no targets
+        session.toggleComplete(exercise: 0, set: 0, now: now)
+        session.setRepRange(exercise: 0, 6...10)
+        let sets = session.workout.exercises[0].sets
+        #expect(sets[0].completed && sets[0].target == nil && sets[0].weightKg == 60)       // the ticked set is as it was
+        #expect(sets[1].target == SetTarget(weightKg: 62.5, reps: 6) && sets[1].weightKg == nil)   // every set reached 10: step up
+        session.setRepRange(exercise: 0, nil)
+        #expect(session.workout.exercises[0].sets[1].target == nil)
+        #expect(session.workout.exercises[0].sets[1].weightKg == 60 && session.workout.exercises[0].sets[1].reps == 10)   // back to last time's
+        session.setRepRange(exercise: 0, 8...12)
+        _ = try session.finish(now: now.addingTimeInterval(600))
+        #expect(try forge.routine(id: "r")?.exercises[0].repRange == 8...12)
     }
 }

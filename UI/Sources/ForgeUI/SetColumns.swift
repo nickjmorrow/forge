@@ -80,18 +80,22 @@ struct SetFieldHint: Equatable {
         return SetFieldHint(placeholder: suggestedText ?? lastText ?? "", stepsUp: stepsUp, spoken: spoken, last: lastText)
     }
 
-    /// The increase to show in the input's corner: how much more than last time the set's number is (the typed one,
-    /// else the one to aim for), "+5"; an arrow where the two can't be subtracted (a time); nil when it is no increase.
+    /// The change to show in the input's corner: how much more than last time the set's number is (the typed one, else
+    /// the one to aim for), "+5"; and how much less, "−5", when the number to aim for eases back (a typed number that is
+    /// lower says nothing). An arrow where the two can't be subtracted (a time). Nil when there is no change to show.
     func mark(column: SetColumn, entry: SetEntry, previous: SetEntry?, unit: WeightUnit) -> FieldMark? {
         guard !entry.isRamp, let previous, let before = column.number(of: previous) else { return nil }
         let typed = column.number(of: entry)
         let aimed = entry.target.map { SetEntry(weightKg: $0.weightKg, reps: $0.reps) }.flatMap { column.number(of: $0) }
-        guard let now = typed ?? aimed, now > before else { return nil }
+        guard let now = typed ?? aimed, now > before || (typed == nil && now < before) else { return nil }
+        let rises = now > before
+        // Reps that start again at the bottom of the range because the weight went up are not an easing back.
+        if !rises, column != .weight, let aim = entry.target?.weightKg, let was = previous.weightKg, aim > was + 0.01 { return nil }
         let shown = { (set: SetEntry) in Double(column.text(of: set, unit: unit)) }
         var current = entry
         if typed == nil, let target = entry.target { current.weightKg = target.weightKg; current.reps = target.reps }
-        guard let a = shown(current), let b = shown(previous), a > b else { return FieldMark(text: "↑") }
-        return FieldMark(text: "+" + Units.trimmed(a - b))
+        guard let a = shown(current), let b = shown(previous), a != b else { return FieldMark(text: rises ? "↑" : "↓", rises: rises) }
+        return FieldMark(text: (rises ? "+" : "−") + Units.trimmed(abs(a - b)), rises: rises)
     }
 }
 
@@ -119,5 +123,27 @@ public enum SetFormat {
         if tracking.columns.first == .weight { return parts.count == 2 ? "\(parts[0]) × \(parts[1])" : parts[0] }
         if tracking == .repsOnly { return "\(parts[0]) reps" }
         return parts.joined(separator: " · ")
+    }
+}
+
+extension SetType {
+    /// What a set's letter stands for, said in full.
+    var title: String {
+        switch self {
+        case .normal: "Working set"
+        case .warmup: "Warm-up set"
+        case .failure: "Set to failure"
+        case .drop: "Drop set"
+        }
+    }
+
+    /// The kind as a choice in a menu.
+    var choice: String {
+        switch self {
+        case .normal: "Working"
+        case .warmup: "Warm-up"
+        case .failure: "To Failure"
+        case .drop: "Drop"
+        }
     }
 }

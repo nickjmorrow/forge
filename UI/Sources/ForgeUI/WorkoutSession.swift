@@ -346,6 +346,40 @@ public final class WorkoutSession {
     }
 
     /// The rest after this exercise's sets: seconds, 0 for the app default, or `ExerciseBlock.restOff`.
+    /// Changes the rep range an exercise progresses in (nil: no targets) and works today's targets out again for the sets
+    /// not yet ticked. A number already typed over a target stays. The routine takes the range when the workout is finished.
+    public func setRepRange(exercise index: Int, _ range: ClosedRange<Int>?) {
+        guard workout.exercises.indices.contains(index), workout.exercises[index].repRange != range else { return }
+        workout.exercises[index].repsMin = range?.lowerBound
+        workout.exercises[index].repsMax = range?.upperBound
+        var target: Overload.Target?
+        if targetsOn, !workout.isOffDay {
+            if learnedSteps == nil { learnedSteps = (try? forge.learnedSteps()) ?? [:] }
+            target = Self.target(for: workout.exercises[index], forge: forge, before: workout.startedAt, learned: learnedSteps ?? [:],
+                                 fallbackStepKg: weightStepKg)
+        }
+        let sets = workout.exercises[index].sets
+        let last = Self.matching(previous[workout.exercises[index].exerciseID] ?? [], to: sets)
+        var k = 0
+        for j in sets.indices where sets[j].type != .warmup && !sets[j].isRamp {
+            defer { k += 1 }
+            guard !sets[j].completed else { continue }
+            let new = target.map { $0.sets[min(k, $0.sets.count - 1)] }
+            let hadTarget = sets[j].target != nil
+            workout.exercises[index].sets[j].target = new
+            if new != nil, !hadTarget {                      // the plan's numbers give way to the target's ghost numbers
+                workout.exercises[index].sets[j].weightKg = nil
+                workout.exercises[index].sets[j].reps = nil
+            } else if new == nil, hadTarget, sets[j].weightKg == nil, sets[j].reps == nil {   // no target: last time's numbers
+                workout.exercises[index].sets[j].weightKg = last[j]?.weightKg
+                workout.exercises[index].sets[j].reps = last[j]?.reps
+            }
+        }
+        rampUp(index)
+        revision += 1
+        persist()
+    }
+
     public func setRest(exercise: Int, seconds: Int) {
         guard workout.exercises.indices.contains(exercise) else { return }
         workout.exercises[exercise].restSeconds = seconds
@@ -554,6 +588,11 @@ public final class WorkoutSession {
             guard let done = workout.exercises.first(where: { $0.exerciseID == routine.exercises[i].exerciseID }) else { continue }
             if done.restSeconds != routine.exercises[i].restSeconds {      // a rest time you changed becomes the plan too
                 routine.exercises[i].restSeconds = done.restSeconds
+                changed = true
+            }
+            if done.repRange != routine.exercises[i].repRange {            // and so does a rep range
+                routine.exercises[i].repsMin = done.repsMin
+                routine.exercises[i].repsMax = done.repsMax
                 changed = true
             }
             for (j, set) in done.sets.enumerated() where set.completed {
