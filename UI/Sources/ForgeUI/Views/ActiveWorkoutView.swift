@@ -321,6 +321,7 @@ struct ExerciseCard: View, Equatable {
             // Column names sit over the leading edge of their inputs, as the inputs' numbers do.
             HStack(spacing: Space.s) {
                 Text("SET").frame(width: 32)
+                Text("LAST").frame(width: SetRow.lastWidth, alignment: .leading)
                 ForEach(tracking.columns, id: \.self) { Text($0.title(unit: unit, tracking: tracking)).frame(maxWidth: .infinity, alignment: .leading) }
                 Color.clear.frame(width: Target.minimum, height: 0)
             }
@@ -338,7 +339,7 @@ struct ExerciseCard: View, Equatable {
             .animate(value: setIDs)
             if tracking.columns.contains(.duration) { stopwatchRow.padding(.top, Space.s) }
             Button { if let i = session.blockIndex(blockID) { session.addSet(toExercise: i) } } label: { Label("Add Set", systemImage: "plus") }
-                .buttonStyle(DashedAddButtonStyle())
+                .buttonStyle(.secondary)
                 .padding(.top, Space.s)
         }
         .cardSurface()
@@ -414,7 +415,7 @@ struct ExerciseCard: View, Equatable {
     }
 }
 
-private struct SetRow: View, Equatable {
+struct SetRow: View, Equatable {
     let session: WorkoutSession
     let blockID: UUID
     let setID: UUID
@@ -428,6 +429,9 @@ private struct SetRow: View, Equatable {
         a.blockID == b.blockID && a.setID == b.setID && a.entry == b.entry && a.previous == b.previous && a.label == b.label
             && a.tracking == b.tracking && a.unit == b.unit
     }
+
+    /// The last-time column: room for "135 × 5", shrinking a longer one to fit.
+    static let lastWidth: CGFloat = 68
 
     private func edit(_ change: (WorkoutSession, Int, Int) -> Void) {
         guard let b = session.blockIndex(blockID), let j = session.setIndex(block: blockID, set: setID) else { return }
@@ -447,11 +451,29 @@ private struct SetRow: View, Equatable {
                     .frame(width: 32, height: Target.minimum)
             }
             .accessibilityLabel(entry.isRamp ? "Ramp set options" : "Set \(label) options")
-            ForEach(Array(tracking.columns.enumerated()), id: \.element) { index, column in
-                // The number to aim for is the input's ghost number; what the set was last time sits small at its trailing edge.
+            // How the set went last time, in its own column. A ramp-up set says what it is instead: lighter sets ahead of the work.
+            Group {
+                if let share = entry.rampPercent {
+                    Chip("\(Int((share * 100).rounded()))%").accessibilityLabel("Ramp, \(Int((share * 100).rounded())) percent")
+                } else {
+                    HStack(spacing: Space.xxs) {
+                        // A quiet mark for a target met; a miss shows nothing different.
+                        if let target = entry.target, Overload.hit(target, entry) {
+                            Image(systemName: "checkmark.seal.fill").imageScale(.small).foregroundStyle(ThemeColor.done).accessibilityLabel("Target met")
+                        }
+                        Text(previous.map { SetFormat.describe($0, tracking: tracking, unit: unit) } ?? "–")
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .accessibilityLabel(previous.map { "Last time \(SetFormat.describe($0, tracking: tracking, unit: unit))" } ?? "No last time")
+                    }
+                    .textRole(.figureFootnote).foregroundStyle(ThemeColor.dim)
+                }
+            }
+            .frame(width: Self.lastWidth, alignment: .leading)
+            ForEach(tracking.columns, id: \.self) { column in
+                // The number to aim for is the input's ghost number; the increase on last time sits in its corner.
                 let hint = SetFieldHint.make(column: column, entry: entry, previous: previous, unit: unit)
                 ValueField(placeholder: hint.placeholder, initial: column.text(of: entry, unit: unit), alignment: .leading,
-                           mark: hint.mark(entry: entry, isFirst: index == 0)) { text in
+                           mark: hint.mark(column: column, entry: entry, previous: previous, unit: unit)) { text in
                     edit { s, b, j in s.update(exercise: b, set: j) { column.apply(text, to: &$0, unit: unit) } }
                 }
                 .accessibilityLabel(hint.spoken)

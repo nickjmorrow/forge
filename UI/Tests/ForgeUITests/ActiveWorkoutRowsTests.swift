@@ -118,22 +118,23 @@ import Testing
         #expect(ExerciseProgress.Metric.available(for: .repsOnly) == [.reps])
     }
 
-    @Test func anInputCarriesLastTimeWithAnArrowForAStepUpASealOnceMetAndARampSetsShare() {
+    @Test func anInputsCornerSaysHowMuchMoreThanLastTime() {
         let last = SetEntry(weightKg: 60, reps: 5, completed: true)
         var set = SetEntry()
-        set.target = SetTarget(weightKg: 60, reps: 6)
-        let weight = SetFieldHint.make(column: .weight, entry: set, previous: last, unit: .kg)
-        let reps = SetFieldHint.make(column: .reps, entry: set, previous: last, unit: .kg)
-        #expect(weight.mark(entry: set, isFirst: true) == FieldMark(text: "60"))                    // the same weight: no arrow
-        #expect(reps.mark(entry: set, isFirst: false) == FieldMark(text: "5", kind: .stepUp))       // one more rep: an arrow
-        set.weightKg = 60; set.reps = 6; set.completed = true
-        #expect(weight.mark(entry: set, isFirst: true) == FieldMark(text: "60", kind: .met))        // the seal, once, on the first input
-        #expect(reps.mark(entry: set, isFirst: false) == FieldMark(text: "5"))
-        #expect(SetFieldHint.make(column: .weight, entry: SetEntry(), previous: nil, unit: .kg).mark(entry: SetEntry(), isFirst: true) == nil)
+        set.target = SetTarget(weightKg: 62.5, reps: 5)
+        func mark(_ column: SetColumn, _ entry: SetEntry, _ previous: SetEntry? = last) -> FieldMark? {
+            SetFieldHint.make(column: column, entry: entry, previous: previous, unit: .kg).mark(column: column, entry: entry, previous: previous, unit: .kg)
+        }
+        #expect(mark(.weight, set) == FieldMark(text: "+2.5"))      // the number to aim for is a step up
+        #expect(mark(.reps, set) == nil)                            // the same reps: nothing
+        set.weightKg = 65                                           // typed: the corner follows what was typed
+        #expect(mark(.weight, set) == FieldMark(text: "+5"))
+        set.weightKg = 55
+        #expect(mark(.weight, set) == nil)
+        #expect(mark(.weight, SetEntry(), nil) == nil)              // no last time, nothing to compare with
         var ramp = SetEntry(type: .warmup)
         ramp.rampPercent = 0.7
-        let rampHint = SetFieldHint.make(column: .weight, entry: ramp, previous: last, unit: .kg)
-        #expect(rampHint.mark(entry: ramp, isFirst: true) == FieldMark(text: "70%"))
-        #expect(rampHint.mark(entry: ramp, isFirst: false) == nil)
+        ramp.target = SetTarget(weightKg: 70, reps: 5)
+        #expect(mark(.weight, ramp) == nil)                         // a ramp set is not compared
     }
 }

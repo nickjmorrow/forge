@@ -80,13 +80,18 @@ struct SetFieldHint: Equatable {
         return SetFieldHint(placeholder: suggestedText ?? lastText ?? "", stepsUp: stepsUp, spoken: spoken, last: lastText)
     }
 
-    /// What an input carries beside its number: a ramp set's share of the working weight (on its first input, in place
-    /// of a last time), else last time's number, with an arrow while today's asks for more and a seal once the target is met.
-    func mark(entry: SetEntry, isFirst: Bool) -> FieldMark? {
-        if let share = entry.rampPercent { return isFirst ? FieldMark(text: "\(Int((share * 100).rounded()))%") : nil }
-        guard let last else { return nil }
-        if let target = entry.target, Overload.hit(target, entry) { return FieldMark(text: last, kind: isFirst ? .met : .plain) }
-        return FieldMark(text: last, kind: stepsUp && !entry.completed ? .stepUp : .plain)
+    /// The increase to show in the input's corner: how much more than last time the set's number is (the typed one,
+    /// else the one to aim for), "+5"; an arrow where the two can't be subtracted (a time); nil when it is no increase.
+    func mark(column: SetColumn, entry: SetEntry, previous: SetEntry?, unit: WeightUnit) -> FieldMark? {
+        guard !entry.isRamp, let previous, let before = column.number(of: previous) else { return nil }
+        let typed = column.number(of: entry)
+        let aimed = entry.target.map { SetEntry(weightKg: $0.weightKg, reps: $0.reps) }.flatMap { column.number(of: $0) }
+        guard let now = typed ?? aimed, now > before else { return nil }
+        let shown = { (set: SetEntry) in Double(column.text(of: set, unit: unit)) }
+        var current = entry
+        if typed == nil, let target = entry.target { current.weightKg = target.weightKg; current.reps = target.reps }
+        guard let a = shown(current), let b = shown(previous), a > b else { return FieldMark(text: "↑") }
+        return FieldMark(text: "+" + Units.trimmed(a - b))
     }
 }
 
