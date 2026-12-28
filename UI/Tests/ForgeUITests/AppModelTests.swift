@@ -480,4 +480,21 @@ final class Gate: @unchecked Sendable {
         #expect(m.today(now: day, calendar: c).items.map(\.id) == ["out", "in"])
         #expect(!m.today(now: day, calendar: c).allDone)
     }
+
+    @Test func tickingAnotherRoutineFromAnOpenWorkoutCountsOnThePillAndLeavesTheWorkoutRunning() async throws {
+        let m = try model()
+        try m.forge.perform([.putExercise(Exercise(id: "squat", name: "Squat"))], author: .me)
+        await m.saveRoutine(Routine(id: "legs", title: "Lower A", position: 0, exercises: [ExerciseBlock(exerciseID: "squat", sets: [SetEntry(weightKg: 20, reps: 5)])]))
+        await m.saveRoutine(Routine(id: "run", title: "Easy Run", position: 1, kind: .cardio, place: .outdoor))
+        m.startWorkout(routine: m.routines.first { $0.id == "legs" })
+        let open = try #require(m.session)
+        let started = open.workout.startedAt
+        let before = m.alsoToday()
+        #expect(before.map(\.id).contains("run") && AlsoTodayPill.count(before) == "0/\(before.count)")
+        await m.toggleCardioDone(m.routines.first { $0.id == "run" }!)
+        #expect(AlsoTodayPill.count(m.alsoToday()) == "1/\(before.count)")
+        #expect(m.session === open && open.workout.startedAt == started && open.workout.endedAt == nil)   // the workout's clock runs on
+        #expect(m.cardio == nil)
+        m.discardWorkout()
+    }
 }

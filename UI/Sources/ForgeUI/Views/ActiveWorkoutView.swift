@@ -39,6 +39,8 @@ public struct ActiveWorkoutView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { leave() } label: { Label("Leave workout", systemImage: "xmark") }
                 }
+                // The day's other routines, reachable from anywhere in the workout: always in the bar, never scrolled away.
+                ToolbarItem(placement: .primaryAction) { if !reordering { AlsoTodayPill() } }
                 ToolbarItem(placement: .primaryAction) {
                     if reordering { Button("Done") { reordering = false }.bold() } else { Button("Finish") { finish() }.bold() }
                 }

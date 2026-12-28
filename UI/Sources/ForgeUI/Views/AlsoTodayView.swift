@@ -114,3 +114,44 @@ private struct CardioCheck: View {
         .padding(.vertical, Space.xs)
     }
 }
+
+/// The way to the day's other routines from anywhere in an open workout: a pill in its top bar with how many are done
+/// ("2/5"), opening the same list as a sheet. The workout's clock runs on behind it and the screen is where it was.
+struct AlsoTodayPill: View {
+    @Environment(AppModel.self) private var model
+    @State private var isOpen = false
+
+    /// What the pill reads: how many of the day's other routines are done, of how many.
+    static func count(_ items: [AppModel.TodayItem]) -> String { "\(items.filter(\.isDone).count)/\(items.count)" }
+
+    var body: some View {
+        let items = model.alsoToday()
+        if !items.isEmpty {
+            let done = items.filter(\.isDone).count
+            Button { isOpen = true } label: {
+                // Built by hand: a toolbar draws a Label as its icon alone, and the count is the point.
+                HStack(spacing: Space.xs) {
+                    Image(systemName: done == items.count ? "checkmark.circle.fill" : "checklist")
+                    Text(Self.count(items)).monospacedDigit()
+                }
+            }
+            .accessibilityLabel("Also today")
+            .accessibilityValue("\(done) of \(items.count) done")
+            .accessibilityHint("Opens the day's other routines to tick off")
+            .sheet(isPresented: $isOpen) {
+                NavigationStack {
+                    ScrollView { AlsoTodayView().padding(Space.l) }
+                        .screenSurface()
+                        .navigationTitle("Today")
+                        .inlineTitle()
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { isOpen = false } } }
+                }
+                .environment(model)
+                .sharedTheme(.forge)
+                #if os(iOS)
+                .presentationDetents([.medium, .large])
+                #endif
+            }
+        }
+    }
+}
