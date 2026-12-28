@@ -4,7 +4,8 @@ import SwiftUI
 
 /// "Also today", at the foot of a workout in progress: the day's other routines (mobility, a stretch, cardio), each
 /// ticked done with one tap without leaving the workout. A tick saves that it was done and when; nothing is started or
-/// timed. Like the before and after parts it is an invitation: nothing here marks a routine as skipped.
+/// timed. A bodyweight list is a row that opens it, since it is done by logging sets. Like the before and after parts
+/// it is an invitation: nothing here marks a routine as skipped.
 struct AlsoTodayView: View {
     @Environment(AppModel.self) private var model
 
@@ -19,13 +20,51 @@ struct AlsoTodayView: View {
                 ForEach(items) { item in
                     switch item.source {
                     case let .guide(guide): GuideBlock(guide: guide)
-                    case let .routine(routine): CardioCheck(routine: routine)
+                    case let .routine(routine):
+                        if item.kind == .bodyweight { BodyweightOpen(routine: routine, label: item.label, isDone: item.isDone) } else { CardioCheck(routine: routine) }
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Space.m).padding(.vertical, Space.s)
             .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(ThemeColor.accent.soft()))
+        }
+    }
+}
+
+/// A bodyweight list due today: the row opens the list over the workout to log sets; its circle only shows whether
+/// every exercise has a set today.
+private struct BodyweightOpen: View {
+    let routine: Routine
+    let label: String
+    let isDone: Bool
+    @State private var isOpen = false
+
+    var body: some View {
+        Button { isOpen = true } label: {
+            HStack(spacing: Space.xs) {
+                CheckCircle(isDone: isDone).frame(width: Target.minimum, height: Target.minimum)
+                Text(label).textRole(.headline)
+                    .foregroundStyle(isDone ? ThemeColor.dim : ThemeColor.text)
+                    .strikethrough(isDone)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").textRole(.caption).foregroundStyle(ThemeColor.dim)
+            }
+            .frame(minHeight: Target.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .padding(.vertical, Space.xs)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isDone ? "\(label), done today" : label)
+        .accessibilityHint("Opens the list to log sets")
+        .accessibilityAddTraits(.isButton)
+        .sheet(isPresented: $isOpen) {
+            NavigationStack {
+                DailySetsView(routineID: routine.id)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { isOpen = false } } }
+            }
+            .sharedTheme(.forge)
         }
     }
 }

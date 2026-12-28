@@ -109,11 +109,12 @@ extension AppModel {
         return routine.exercises.allSatisfy { logged.contains($0.exerciseID) }
     }
 
-    /// What an open workout offers to tick off beside its own exercises: the day's items that aren't strength sessions,
-    /// and every cardio routine (a run can follow any workout), less any whose slot is already filled.
+    /// What an open workout offers beside its own exercises: the day's items that aren't strength sessions (a
+    /// bodyweight list is there to open, since it is done by logging sets, not by a tick), and every cardio routine
+    /// (a run can follow any workout), less any whose slot is already filled.
     func alsoToday(now: Date = Date(), calendar: Calendar = .current) -> [TodayItem] {
         let today = today(now: now, calendar: calendar)
-        var items = today.items.filter { $0.kind != .strength && $0.kind != .bodyweight }
+        var items = today.items.filter { $0.kind != .strength }
         let listed = Set(items.map(\.id))
         items += routines(.cardio).filter { !listed.contains($0.id) && !isSlotFilled($0, by: today.doneIDs) }
             .map { TodayItem(source: .routine($0), kind: .cardio, isDone: today.doneIDs.contains($0.id), label: entryName($0)) }
