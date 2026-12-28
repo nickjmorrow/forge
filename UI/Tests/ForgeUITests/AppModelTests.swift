@@ -418,7 +418,7 @@ final class Gate: @unchecked Sendable {
         #expect(m.today(now: saturday, calendar: c).items.map(\.label) == ["Mobility", "Bodyweight", "Cardio: Easy Run", "Flexibility: Hips"])
     }
 
-    @Test func aBodyweightListIsDueOnItsDaysAndDoneOnceEveryExerciseHasASet() async throws {
+    @Test func aBodyweightListIsDueOnItsDaysAndDoneOnceEveryExerciseHasItsThreeSets() async throws {
         let m = try model()
         let (day, c) = friday()
         let daily = Routine(id: "daily", title: "Daily", exercises: [ExerciseBlock(exerciseID: "pushup"), ExerciseBlock(exerciseID: "plank")], kind: .bodyweight, days: [5])
@@ -426,9 +426,11 @@ final class Gate: @unchecked Sendable {
         #expect(m.today(now: day, calendar: c).items.map(\.id) == ["daily"])
         #expect(m.alsoToday(now: day, calendar: c).map(\.id) == ["daily"])   // an open workout offers it too, as a row that opens it
         #expect(m.today(now: c.date(byAdding: .day, value: 1, to: day)!, calendar: c).items.isEmpty)
-        try m.forge.logBodyweightSet(routine: daily, exerciseID: "pushup", set: SetEntry(reps: 10), now: day, calendar: c, author: .me)
+        #expect(daily.dailySummary == "2 moves · 3 sets each · ~6 min")     // three sets of each, unless the list plans more
+        for _ in 0..<3 { try m.forge.logBodyweightSet(routine: daily, exerciseID: "pushup", set: SetEntry(reps: 10), now: day, calendar: c, author: .me) }
+        for _ in 0..<2 { try m.forge.logBodyweightSet(routine: daily, exerciseID: "plank", set: SetEntry(durationSeconds: 30), now: day, calendar: c, author: .me) }
         await m.reload()
-        #expect(!m.today(now: day, calendar: c).allDone)
+        #expect(!m.today(now: day, calendar: c).allDone)                    // one exercise is a set short
         try m.forge.logBodyweightSet(routine: daily, exerciseID: "plank", set: SetEntry(durationSeconds: 30), now: day, calendar: c, author: .me)
         await m.reload()
         #expect(m.today(now: day, calendar: c).allDone)
@@ -462,22 +464,26 @@ final class Gate: @unchecked Sendable {
         #expect(m.opensUnfolded(warmUp))
     }
 
-    @Test func tickingOneAlternativeTakesTheOtherOffTodayAndUntickingBringsItBack() async throws {
+    /// An indoor and an outdoor version of one cardio are one entry under their shared name; a tick on either is the entry done.
+    @Test func cardioVersionsShowAsOneEntryAndATickOnEitherIsTheEntryDone() async throws {
         let m = try model()
         let (day, c) = friday()
         await m.saveRoutine(Routine(id: "legs", title: "Lower A", position: 0, kind: .strength, days: [1]))
         await m.saveRoutine(Routine(id: "out", title: "Run (Outdoor)", position: 1, kind: .cardio, place: .outdoor))
         await m.saveRoutine(Routine(id: "in", title: "Run (Indoor)", position: 2, kind: .cardio, place: .indoor, alternatives: ["out"]))
-        #expect(m.today(now: day, calendar: c).items.map(\.id) == ["out", "in"])
-        #expect(m.alsoToday(now: day, calendar: c).map(\.id) == ["out", "in"])
+        #expect(m.today(now: day, calendar: c).items.map(\.id) == ["out"])
+        #expect(m.today(now: day, calendar: c).items.map(\.label) == ["Cardio: Run"])
+        #expect(m.alsoToday(now: day, calendar: c).map(\.id) == ["out"])
+        #expect(m.cardioMember(of: m.routines.first { $0.id == "out" }!, place: .indoor).id == "in")
         await m.toggleCardioDone(m.routines.first { $0.id == "in" }!, on: day)
+        #expect(m.isCardioDone(m.routines.first { $0.id == "out" }!, on: day))
         let today = m.today(now: day, calendar: c)
         #expect(today.items.map(\.id) == ["in"])
         #expect(today.allDone)                      // the slot is filled, so the day is done
         #expect(m.alsoToday(now: day, calendar: c).map(\.id) == ["in"])
         #expect(m.routinesWidgetSnapshot(now: day, calendar: c).sessions[5]?.alternatives == ["in"])
-        await m.toggleCardioDone(m.routines.first { $0.id == "in" }!, on: day)
-        #expect(m.today(now: day, calendar: c).items.map(\.id) == ["out", "in"])
+        await m.toggleCardioDone(m.routines.first { $0.id == "out" }!, on: day)     // unticked from the one entry, whichever version holds the tick
+        #expect(m.today(now: day, calendar: c).items.map(\.id) == ["out"])
         #expect(!m.today(now: day, calendar: c).allDone)
     }
 

@@ -236,16 +236,14 @@ public final class AppModel {
 
     // MARK: cardio
 
-    /// Opens a cardio routine. Outdoors a session starts at once, timed and tracked. Indoors nothing starts: the run is
-    /// typed in (`runEntry`), in sections, over whatever is open, an open workout included.
-    public func startCardio(_ routine: Routine) {
-        if routine.place == .indoor { runEntry = routine } else { startCardioTimer(routine) }
-    }
+    /// Opens a cardio routine on its sheet, where indoors or outdoors is chosen: indoors is typed in, in sections, with
+    /// nothing timed; outdoors starts a session, timed and tracked. Nothing starts by opening it.
+    public func startCardio(_ routine: Routine) { runEntry = routine }
 
     /// Starts a timed session for this cardio routine, indoors or outdoors as the routine says (outdoors when it doesn't).
-    public func startCardioTimer(_ routine: Routine) {
+    public func startCardioTimer(_ routine: Routine, place chosen: CardioPlace? = nil) {
         guard session == nil, cardio == nil else { return }
-        let place = routine.place ?? .outdoor
+        let place = chosen ?? routine.place ?? .outdoor
         cardio = CardioSession(routine: routine, place: place, feed: place == .outdoor ? makeLocationFeed?() : nil)
     }
 
@@ -575,13 +573,15 @@ public final class AppModel {
 
     /// Whether a cardio routine is done on a day: ticked off, or a session from it was finished.
     public func isCardioDone(_ routine: Routine, on date: Date = Date(), calendar: Calendar = .current) -> Bool {
-        isGuideDone(routine.id, on: date) || hasFinishedSession(of: routine, on: date, calendar: calendar)
+        cardioGroup(routine).contains { isGuideDone($0.id, on: date) || hasFinishedSession(of: $0, on: date, calendar: calendar) }
     }
 
     /// One tap ticks a cardio routine done today: saved with the time of the tap and nothing else, no session started.
     /// Another tap takes the tick away. A session finished today is not a tick: it stays, and is deleted from History.
     public func toggleCardioDone(_ routine: Routine, on date: Date = Date()) async {
-        guard isGuideDone(routine.id, on: date) || !hasFinishedSession(of: routine, on: date, calendar: .current) else { return }
+        let group = cardioGroup(routine)
+        if let ticked = group.first(where: { isGuideDone($0.id, on: date) }) { await toggleGuideDone(ticked.id, on: date); return }
+        guard !group.contains(where: { hasFinishedSession(of: $0, on: date, calendar: .current) }) else { return }
         await toggleGuideDone(routine.id, on: date)
     }
 

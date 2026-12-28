@@ -32,7 +32,7 @@ struct DailySetsView: View {
                 let today = model.bodyweightToday(routine)
                 let bests = model.bestSets(routine)
                 ForEach(Array(routine.exercises.enumerated()), id: \.offset) { _, block in
-                    exerciseSection(block.exerciseID, today: today, best: bests[block.exerciseID])
+                    exerciseSection(block.exerciseID, wanted: block.dailySets, today: today, best: bests[block.exerciseID])
                 }
                 Section {} footer: {
                     Text("Starts fresh each day. Every set stays in History.").textRole(.footnote).foregroundStyle(ThemeColor.dim)
@@ -63,7 +63,7 @@ struct DailySetsView: View {
         timed ? "\(set.durationSeconds ?? 0) s" : "\(set.reps ?? 0)"
     }
 
-    @ViewBuilder private func exerciseSection(_ exerciseID: String, today: Workout?, best: SetEntry?) -> some View {
+    @ViewBuilder private func exerciseSection(_ exerciseID: String, wanted: Int, today: Workout?, best: SetEntry?) -> some View {
         let timed = isTimed(exerciseID)
         let sets = today?.exercises.first { $0.exerciseID == exerciseID }?.sets ?? []
         Section {
@@ -107,7 +107,15 @@ struct DailySetsView: View {
                     .disabled(value(exerciseID) == nil)
             }
         } header: {
-            Text(model.name(for: exerciseID))
+            // The day asks for a few sets of each (three unless the list plans more); the count fills as they are logged.
+            HStack {
+                Text(model.name(for: exerciseID))
+                Spacer()
+                Label("\(min(sets.count, wanted)) of \(wanted)", systemImage: sets.count >= wanted ? "checkmark.circle.fill" : "circle")
+                    .textCase(nil).monospacedDigit()
+                    .foregroundStyle(sets.count >= wanted ? ThemeColor.done : ThemeColor.dim)
+                    .accessibilityLabel("\(sets.count) of \(wanted) sets today")
+            }
         }
         .listRowBackground(ThemeColor.card.view)
     }

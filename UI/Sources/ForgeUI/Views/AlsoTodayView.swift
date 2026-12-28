@@ -44,8 +44,31 @@ struct AlsoTodayView: View {
     }
 }
 
+/// One line of the day's list as every kind draws it: the circle, the entry's icon, its name over a line of what it
+/// holds and about how long it takes.
+struct TodayRowLabel: View {
+    let icon: String
+    let title: String
+    let summary: String
+    let isDone: Bool
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            IconTile(systemImage: icon).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(title).textRole(.headline)
+                    .foregroundStyle(isDone ? ThemeColor.dim : ThemeColor.text)
+                    .strikethrough(isDone)
+                    .multilineTextAlignment(.leading)
+                Text(summary).textRole(.footnote).foregroundStyle(ThemeColor.dim)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
 /// A bodyweight list due today: the row opens the list over the workout to log sets; its circle only shows whether
-/// every exercise has a set today.
+/// every exercise has its sets today.
 private struct BodyweightOpen: View {
     let routine: Routine
     let label: String
@@ -56,10 +79,7 @@ private struct BodyweightOpen: View {
         Button { isOpen = true } label: {
             HStack(spacing: Space.xs) {
                 CheckCircle(isDone: isDone).frame(width: Target.minimum, height: Target.minimum)
-                Text(label).textRole(.headline)
-                    .foregroundStyle(isDone ? ThemeColor.dim : ThemeColor.text)
-                    .strikethrough(isDone)
-                Spacer(minLength: 0)
+                TodayRowLabel(icon: routine.shownIcon, title: label, summary: routine.dailySummary, isDone: isDone)
                 Image(systemName: "chevron.right").textRole(.caption).foregroundStyle(ThemeColor.dim)
             }
             .frame(minHeight: Target.minimum)
@@ -69,6 +89,7 @@ private struct BodyweightOpen: View {
         .padding(.vertical, Space.xs)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isDone ? "\(label), done today" : label)
+        .accessibilityValue(routine.dailySummary)
         .accessibilityHint("Opens the list to log sets")
         .accessibilityAddTraits(.isButton)
         .sheet(isPresented: $isOpen) {
@@ -81,51 +102,40 @@ private struct BodyweightOpen: View {
     }
 }
 
-/// A cardio routine as a check-off, drawn like a folded `GuideBlock`: the whole row ticks it done today, or takes the
-/// tick away. Done by a session finished today, it reads as done and a tap changes nothing.
+/// A cardio entry: the circle ticks it done today (or takes the tick away), and the row opens it, to type in an indoor
+/// session or start an outdoor one. Done by a session finished today, it reads as done and the circle changes nothing.
 private struct CardioCheck: View {
     let routine: Routine
     @Environment(AppModel.self) private var model
-    @State private var typingRun = false
+    @State private var isOpen = false
 
     var body: some View {
-        let done = model.isCardioDone(routine)
+        let done = model.isCardioDone(routine), name = model.entryName(routine)
         HStack(spacing: Space.xs) {
             Button { Task { await model.toggleCardioDone(routine) } } label: {
+                CheckCircle(isDone: done).frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(done ? "\(name), done today" : "Mark \(name) done today")
+            .accessibilityHint(done ? "Takes the mark away" : "")
+            #if os(iOS)
+                .sensoryFeedback(.success, trigger: done) { _, now in now }
+            #endif
+            Button { isOpen = true } label: {
                 HStack(spacing: Space.xs) {
-                    CheckCircle(isDone: done).frame(width: Target.minimum, height: Target.minimum)
-                    Text(model.entryName(routine)).textRole(.headline)
-                        .foregroundStyle(done ? ThemeColor.dim : ThemeColor.text)
-                        .strikethrough(done)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
+                    TodayRowLabel(icon: routine.shownIcon, title: name, summary: "~\(Routine.cardioMinutes) min", isDone: done)
+                    Image(systemName: "chevron.right").textRole(.caption).foregroundStyle(ThemeColor.dim)
                 }
                 .frame(minHeight: Target.minimum)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(done ? "\(model.entryName(routine)), done today" : "Mark \(model.entryName(routine)) done today")
-            .accessibilityHint(model.isGuideDone(routine.id) ? "Takes the mark away" : "")
+            .accessibilityLabel(name)
+            .accessibilityValue("About \(Routine.cardioMinutes) minutes")
+            .accessibilityHint("Opens it to log indoors or start outdoors")
             .accessibilityAddTraits(.isButton)
-            #if os(iOS)
-                .sensoryFeedback(.success, trigger: done) { _, now in now }
-            #endif
-            // An indoor run can be typed in with its distance and time while the workout carries on.
-            if routine.place == .indoor {
-                Button { typingRun = true } label: {
-                    // A small quiet pill, with the full tap height around it.
-                    Label("Edit", systemImage: "pencil").textRole(.caption).fontWeight(.medium).foregroundStyle(ThemeColor.dim)
-                        .padding(.horizontal, Space.s).padding(.vertical, Space.xs)
-                        .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.field))
-                        .overlay(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).strokeBorder(ThemeColor.line, lineWidth: 1))
-                        .frame(minHeight: Target.minimum).contentShape(Rectangle())
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel("Type in \(model.entryName(routine))")
-                .accessibilityHint("Distance and time, in sections")
-                .sheet(isPresented: $typingRun) { RunEntryView(routine: routine) }
-            }
+            .sheet(isPresented: $isOpen) { RunEntryView(routine: routine).environment(model) }
         }
         .padding(.vertical, Space.xs)
     }

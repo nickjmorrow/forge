@@ -99,7 +99,6 @@ struct GuideBlock: View {
 
     var body: some View {
         let done = model.isGuideDone(guide.id)
-        let steps = guide.sections.flatMap(\.steps)
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.xs) {
                 Button {
@@ -116,13 +115,7 @@ struct GuideBlock: View {
                 #endif
                 Button { isExpanded.toggle() } label: {
                     HStack(spacing: Space.s) {
-                        VStack(alignment: .leading, spacing: Space.xxs) {
-                            Text(model.entryName(guide)).textRole(.headline)
-                                .foregroundStyle(done ? ThemeColor.dim : ThemeColor.text)
-                                .strikethrough(done)
-                            Text(guide.summary).textRole(.footnote).foregroundStyle(ThemeColor.dim)
-                        }
-                        Spacer(minLength: 0)
+                        TodayRowLabel(icon: guide.shownIcon, title: model.entryName(guide), summary: guide.summary, isDone: done)
                         Image(systemName: "chevron.down").textRole(.footnote, weight: .semibold).foregroundStyle(ThemeColor.dim)
                             .rotationEffect(.degrees(isExpanded ? 180 : 0))
                             .accessibilityHidden(true)
@@ -135,16 +128,27 @@ struct GuideBlock: View {
                 .accessibilityValue("\(guide.summary)\(done ? ", done" : ""), \(isExpanded ? "expanded" : "collapsed")")
                 .accessibilityHint(isExpanded ? "Hides the moves" : "Shows the moves")
             }
-            ProgressLine(done ? 1 : 0, thickness: 3)
             if isExpanded {
-                VStack(spacing: 0) {
-                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                        if index > 0 { Rectangle().fill(ThemeColor.line).frame(height: 1).accessibilityHidden(true) }
-                        moveRow(step, index: index)
+                // The moves in the routine's own sections, each under its name, so a long routine reads as a few short lists.
+                VStack(alignment: .leading, spacing: Space.s) {
+                    ForEach(Array(Self.groups(guide).enumerated()), id: \.offset) { _, group in
+                        VStack(alignment: .leading, spacing: Space.xs) {
+                            if !group.title.isEmpty {
+                                Text(group.title.uppercased()).textRole(.label).foregroundStyle(ThemeColor.dim)
+                                    .padding(.leading, Space.xs)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
+                            VStack(spacing: 0) {
+                                ForEach(Array(group.steps.enumerated()), id: \.offset) { offset, step in
+                                    if offset > 0 { Rectangle().fill(ThemeColor.line).frame(height: 1).accessibilityHidden(true) }
+                                    moveRow(step, index: group.start + offset)
+                                }
+                            }
+                            .background(ThemeColor.field, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                        }
                     }
                 }
-                .background(ThemeColor.field, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                .clipShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
                 .transition(.opacity)
             }
         }
@@ -152,6 +156,15 @@ struct GuideBlock: View {
         .animate(value: isExpanded)
         .sheet(isPresented: $reordering) {
             NavigationStack { GuideView(guide: guide, startsEditing: true, startsReordering: true) }.environment(model).sharedTheme(.forge)
+        }
+    }
+
+    /// The sections that have moves, each with where its first move falls in the whole routine.
+    static func groups(_ guide: Guide) -> [(title: String, start: Int, steps: [GuideStep])] {
+        var start = 0
+        return guide.sections.compactMap { section in
+            defer { start += section.steps.count }
+            return section.steps.isEmpty ? nil : (section.title, start, section.steps)
         }
     }
 

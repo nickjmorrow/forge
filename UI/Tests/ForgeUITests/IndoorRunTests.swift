@@ -49,7 +49,7 @@ import Testing
         #expect(RunEntryView.isMalformed(Row(distance: "abc", time: ""), unit: .kg))
     }
 
-    @Test func openingTheIndoorRunStartsNoTimerEvenDuringAWorkoutAndTheOutdoorRunStillStartsOne() async throws {
+    @Test func openingACardioEntryStartsNothingAndOutdoorsStartsOnlyWhenChosen() async throws {
         let m = try await model()
         await m.saveRoutine(Routine(id: "legs", title: "Lower A", exercises: [ExerciseBlock(exerciseID: "squat", sets: [SetEntry(weightKg: 20, reps: 5)])]))
         m.startWorkout(routine: m.routines.first { $0.id == "legs" })
@@ -62,7 +62,10 @@ import Testing
         m.discardWorkout()
         m.runEntry = nil
         m.startCardio(outside)
-        #expect(m.cardio?.place == .outdoor && m.runEntry == nil)
+        #expect(m.cardio == nil && m.runEntry?.id == outside.id)                               // opening it starts nothing
+        m.runEntry = nil
+        m.startCardioTimer(outside, place: .outdoor)
+        #expect(m.cardio?.place == .outdoor)
     }
 
     @Test func aSectionAddedLaterTheSameDayGoesIntoTheSameRun() async throws {

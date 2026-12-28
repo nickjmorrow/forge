@@ -2,13 +2,28 @@ import ForgeCore
 import SharedUI
 import SwiftUI
 
-/// An indoor run, typed in: one row per section with what the treadmill showed (distance and time, the pace worked
+/// A cardio entry opened: indoors or outdoors is chosen at the top. Outdoors starts a timed, tracked session.
+/// Indoors is a run typed in: one row per section with what the treadmill showed (distance and time, the pace worked
 /// out), Add Section for a treadmill that was reset part-way, and the total. Nothing is timed. Opened again the same
 /// day it shows the run already saved, so a section can be added later. A timer is still there for whoever wants one.
 struct RunEntryView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let routine: Routine
+    /// The entry opened. Where it has an indoor and an outdoor version, each side of the choice uses its own.
+    let entry: Routine
+    @State private var place: CardioPlace?
+    private var routine: Routine { model.cardioMember(of: entry, place: .indoor) }
+    private var outdoor: Routine { model.cardioMember(of: entry, place: .outdoor) }
+    /// Indoors when a run was typed in today or the last session was indoors; else as the entry says.
+    private var shownPlace: CardioPlace {
+        if let place { return place }
+        if model.runToday(of: routine) != nil { return .indoor }
+        let ids = Set(model.cardioGroup(entry).map(\.id))
+        return model.workouts.first { $0.routineID.map(ids.contains) == true }?.place ?? entry.place ?? .indoor
+    }
+
+    init(routine: Routine) { entry = routine }
+
     @State private var rows: [Row] = [Row()]
     @State private var loaded = false
     @FocusState private var focus: Field?
@@ -40,30 +55,27 @@ struct RunEntryView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Space.m) {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in sectionCard(index: index, row: row) }
-                    Button { add() } label: { Label("Add Section", systemImage: "plus") }
-                        .buttonStyle(DashedAddButtonStyle())
-                        .accessibilityHint("For a treadmill that was reset part-way")
-                    totalCard
-                    if model.session == nil, model.cardio == nil, model.runToday(of: routine) == nil {
-                        Button { dismiss(); model.startCardioTimer(routine) } label: {
-                            Label("Use a Timer Instead", systemImage: "stopwatch").textRole(.footnote).foregroundStyle(ThemeColor.dim)
-                                .frame(minHeight: Target.minimum).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.pressable)
-                        .padding(.top, Space.l)
+                    Picker("Where", selection: Binding(get: { shownPlace }, set: { place = $0; focus = nil })) {
+                        Text("Indoor").tag(CardioPlace.indoor)
+                        Text("Outdoor").tag(CardioPlace.outdoor)
                     }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    if shownPlace == .outdoor { outdoorCard } else { indoorCards }
                 }
                 .padding(Space.l)
                 .animate(value: rows.map(\.id))
+                .animate(value: shownPlace)
             }
             .screenSurface()
-            .navigationTitle(routine.title)
+            .navigationTitle(model.cardioTitle(entry))
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { Task { if await model.saveRun(routine: routine, sections: sections) { dismiss() } } }.disabled(!canSave)
+                if shownPlace == .indoor {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") { Task { if await model.saveRun(routine: routine, sections: sections) { dismiss() } } }.disabled(!canSave)
+                    }
                 }
             }
         }
@@ -76,10 +88,45 @@ struct RunEntryView: View {
                     Row(distance: Units.distanceText(meters: $0.meters, unit: model.unit), time: $0.seconds.map { Units.clock(seconds: $0) } ?? "")
                 }
                 if !saved.isEmpty { rows = saved }
-            } else if let first = rows.first {
+            } else if shownPlace == .indoor, let first = rows.first {
                 focus = .distance(first.id)
             }
         }
+    }
+
+    /// Outdoors: a session on a stopwatch, with distance, pace and the route from GPS. It takes the screen, so it can't
+    /// start over an open workout.
+    private var outdoorCard: some View {
+        let isBusy = model.session != nil || model.cardio != nil
+        return VStack(alignment: .leading, spacing: Space.m) {
+            Label("Timed, with distance, pace and a map from GPS.", systemImage: "location.fill")
+                .textRole(.secondary).foregroundStyle(ThemeColor.dim)
+            Button { dismiss(); model.startCardioTimer(outdoor, place: .outdoor) } label: { Label("Start", systemImage: "play.fill") }
+                .buttonStyle(.primary)
+                .disabled(isBusy)
+            if isBusy {
+                Text("Finish what is open first: a timed session takes the whole screen.").textRole(.footnote).foregroundStyle(ThemeColor.dim)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardSurface()
+    }
+
+    /// Indoors: what the machine showed, typed in, a section each time it was reset.
+    @ViewBuilder private var indoorCards: some View {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in sectionCard(index: index, row: row) }
+                    Button { add() } label: { Label("Add Section", systemImage: "plus") }
+                        .buttonStyle(DashedAddButtonStyle())
+                        .accessibilityHint("For a treadmill that was reset part-way")
+                    totalCard
+                    if model.session == nil, model.cardio == nil, model.runToday(of: routine) == nil {
+                        Button { dismiss(); model.startCardioTimer(routine, place: .indoor) } label: {
+                            Label("Use a Timer Instead", systemImage: "stopwatch").textRole(.footnote).foregroundStyle(ThemeColor.dim)
+                                .frame(minHeight: Target.minimum).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.pressable)
+                        .padding(.top, Space.l)
+                    }
     }
 
     private func add() {

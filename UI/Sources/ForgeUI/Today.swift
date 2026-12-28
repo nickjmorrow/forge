@@ -84,7 +84,7 @@ extension AppModel {
         let swapped = routines.filter { doneIDs.contains($0.id) && !planned.contains($0) && kind(of: $0) != .bodyweight }
         let bodyweight = routines(.bodyweight).filter { $0.days?.contains(weekday) ?? true }
         for r in bodyweight where isBodyweightDone(r, on: now, calendar: calendar) { doneIDs.insert(r.id) }
-        let sessions = (planned + swapped + bodyweight).filter { r in doneIDs.contains(r.id) || !isSlotFilled(r, by: doneIDs) }
+        let sessions = oneEntryPerCardio((planned + swapped + bodyweight).filter { r in doneIDs.contains(r.id) || !isSlotFilled(r, by: doneIDs) }, doneIDs: doneIDs)
         let items = sessions.map { TodayItem(source: .routine($0), kind: EntryKind(kind(of: $0)), isDone: doneIDs.contains($0.id), label: entryName($0)) }
             + listedGuides.map { TodayItem(source: .guide($0), kind: EntryKind($0.shownKind), isDone: doneIDs.contains($0.id), label: entryName($0)) }
         return Today(items: Self.inDayOrder(items), doneIDs: doneIDs,
@@ -102,11 +102,58 @@ extension AppModel {
         return !routine.slot(in: routines).subtracting([routine.id]).isDisjoint(with: doneIDs)
     }
 
-    /// A bodyweight list is done for the day once each of its exercises has a set logged that day.
+    /// A bodyweight list is done for the day once each of its exercises has its sets logged that day (see `dailySets`).
     func isBodyweightDone(_ routine: Routine, on date: Date = Date(), calendar: Calendar = .current) -> Bool {
         guard !routine.exercises.isEmpty, let log = Forge.bodyweightDay(routineID: routine.id, in: workouts, on: date, calendar: calendar) else { return false }
-        let logged = Set(log.exercises.map(\.exerciseID))
-        return routine.exercises.allSatisfy { logged.contains($0.exerciseID) }
+        return routine.exercises.allSatisfy { block in
+            (log.exercises.first { $0.exerciseID == block.exerciseID }?.sets.count ?? 0) >= block.dailySets
+        }
+    }
+
+    // MARK: one entry per cardio
+
+    /// The cardio routines that are versions of one thing (an indoor and an outdoor run, linked as alternatives), in the
+    /// Library's order; the routine alone when it has none. They show as one entry, and the choice of where is made on
+    /// opening it.
+    func cardioGroup(_ routine: Routine) -> [Routine] {
+        let ids = routine.slot(in: routines)
+        let group = routines(.cardio).filter { ids.contains($0.id) }
+        return group.count > 1 ? group : [routine]
+    }
+
+    /// The version of this cardio done indoors or outdoors; the routine itself when it has no such version.
+    func cardioMember(of routine: Routine, place: CardioPlace) -> Routine {
+        cardioGroup(routine).first { $0.place == place } ?? routine
+    }
+
+    /// `list` with each group of cardio versions shown once: the one done today, else the first.
+    func oneEntryPerCardio(_ list: [Routine], doneIDs: Set<String> = []) -> [Routine] {
+        var seen = Set<String>()
+        return list.compactMap { routine in
+            guard kind(of: routine) == .cardio else { return routine }
+            let group = cardioGroup(routine)
+            guard group.count > 1 else { return routine }
+            guard seen.isDisjoint(with: group.map(\.id)) else { return nil }
+            seen.formUnion(group.map(\.id))
+            return group.first { doneIDs.contains($0.id) && list.contains($0) } ?? routine
+        }
+    }
+
+    /// The name a group of versions shares: "Running" for "Running (Indoor)" and "Running (Outdoor)". The first title
+    /// when they share nothing.
+    nonisolated static func sharedTitle(_ titles: [String]) -> String {
+        let bases = titles.map { title -> String in
+            guard title.hasSuffix(")"), let open = title.lastIndex(of: "(") else { return title }
+            return title[..<open].trimmingCharacters(in: .whitespaces)
+        }
+        guard let first = bases.first, !first.isEmpty, bases.allSatisfy({ $0 == first }) else { return titles.first ?? "" }
+        return first
+    }
+
+    /// The title a cardio routine is listed under: the shared one when it has versions.
+    func cardioTitle(_ routine: Routine) -> String {
+        let group = cardioGroup(routine)
+        return group.count > 1 ? Self.sharedTitle(group.map(\.title)) : routine.title
     }
 
     /// What an open workout offers beside its own exercises: the day's items that aren't strength sessions (a
@@ -115,8 +162,11 @@ extension AppModel {
     func alsoToday(now: Date = Date(), calendar: Calendar = .current) -> [TodayItem] {
         let today = today(now: now, calendar: calendar)
         var items = today.items.filter { $0.kind != .strength }
-        let listed = Set(items.map(\.id))
-        items += routines(.cardio).filter { !listed.contains($0.id) && !isSlotFilled($0, by: today.doneIDs) }
+        let listed = Set(items.flatMap { item -> [String] in
+            guard case let .routine(r) = item.source, item.kind == .cardio else { return [item.id] }
+            return cardioGroup(r).map(\.id)
+        })
+        items += oneEntryPerCardio(routines(.cardio).filter { !listed.contains($0.id) && !isSlotFilled($0, by: today.doneIDs) }, doneIDs: today.doneIDs)
             .map { TodayItem(source: .routine($0), kind: .cardio, isDone: today.doneIDs.contains($0.id), label: entryName($0)) }
         return Self.inDayOrder(items)
     }
@@ -126,7 +176,7 @@ extension AppModel {
     public func entryName(_ routine: Routine) -> String {
         let kind = EntryKind(kind(of: routine))
         if kind == .bodyweight, routines(.bodyweight).count == 1 { return kind.title }
-        return kind.named(routine.title)
+        return kind.named(kind == .cardio ? cardioTitle(routine) : routine.title)
     }
     public func entryName(_ guide: Guide) -> String { EntryKind(guide.shownKind).named(guide.title) }
     public func entryName(_ workout: Workout) -> String { EntryKind(kind(of: workout)).named(workout.title) }
@@ -134,5 +184,23 @@ extension AppModel {
     /// The entry name of what a done mark is for (a guide or a cardio routine); nil once that has been deleted.
     public func entryName(ofMarked id: String) -> String? {
         guides.first { $0.id == id }.map(entryName) ?? routines.first { $0.id == id }.map(entryName)
+    }
+}
+
+extension ExerciseBlock {
+    /// How many sets of this exercise a bodyweight list asks for in a day: three, unless the list plans more.
+    public static let defaultDailySets = 3
+    public var dailySets: Int { max(Self.defaultDailySets, sets.count) }
+}
+
+extension Routine {
+    /// Minutes a cardio session is taken to last, for the day's estimate.
+    static let cardioMinutes = 30
+
+    /// "4 moves · 3 sets each · ~12 min" for a bodyweight list (about a minute a set).
+    var dailySummary: String {
+        let sets = exercises.reduce(0) { $0 + $1.dailySets }
+        let each = Set(exercises.map(\.dailySets)).count == 1 ? exercises.first.map { "\($0.dailySets) sets each" } : "\(sets) sets"
+        return ["\(exercises.count) \(exercises.count == 1 ? "move" : "moves")", each, "~\(max(1, sets)) min"].compactMap(\.self).joined(separator: " · ")
     }
 }

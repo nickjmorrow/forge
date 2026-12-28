@@ -77,7 +77,10 @@ public struct StartWorkoutView: View {
                         .onMove { source, destination in Task { await model.moveRoutines(in: strength.map(\.id), from: source, to: destination) } }
                     Button { editing = EditTarget(routine: nil) } label: { Label("New Workout", systemImage: "plus") }
                 }.listRowBackground(ThemeColor.card.view)
-                let cardio = model.routines(.cardio).filter { !inToday.contains($0.id) }
+                // An indoor and an outdoor version of one thing are one entry; while reordering each shows, to be dragged.
+                let inTodayCardio = Set(today.routines.flatMap { model.cardioGroup($0).map(\.id) })
+                let allCardio = model.routines(.cardio).filter { isReordering || !inTodayCardio.contains($0.id) }
+                let cardio = isReordering ? allCardio : model.oneEntryPerCardio(allCardio)
                 Section("Cardio") {
                     // A tap starts the session at once: no name to type, indoors or outdoors as the entry says.
                     ForEach(cardio) { r in routineRow(r) { model.startCardio(r) } }
@@ -102,7 +105,8 @@ public struct StartWorkoutView: View {
             .toolbar {
                 #if os(iOS)
                 ToolbarItem(placement: .primaryAction) {
-                    Button(isReordering ? "Done" : "Edit") { withAnimation { editMode = isReordering ? .inactive : .active } }
+                    // No Edit button: the lists are dragged after Reorder in a row's menu, and Done ends it.
+                    if isReordering { Button("Done") { withAnimation { editMode = .inactive } }.bold() }
                 }
                 #endif
             }
@@ -133,7 +137,7 @@ public struct StartWorkoutView: View {
     /// its own button, since cardio can simply be ticked done (and unticked) without a session.
     private func todayRow(_ r: Routine, label: String, done: Bool) -> some View {
         // A session finished today is its own entry in History: its circle is not a tick to take back.
-        let ticks = model.kind(of: r) == .cardio && (!done || model.isGuideDone(r.id))
+        let ticks = model.kind(of: r) == .cardio && (!done || model.cardioGroup(r).contains { model.isGuideDone($0.id) })
         return HStack(spacing: Space.m) {
             Button { start(r) } label: {
                 HStack(spacing: Space.m) {
@@ -192,22 +196,24 @@ public struct StartWorkoutView: View {
     }
 
     private func routineRow(_ r: Routine, start: @escaping () -> Void) -> some View {
-        HStack(spacing: Space.m) {
+        // Cardio opens on a sheet where indoors or outdoors is chosen; nothing starts until then.
+        let isCardio = model.kind(of: r) == .cardio
+        return HStack(spacing: Space.m) {
             Button(action: start) {
                 HStack(spacing: Space.m) {
                     IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
                     // The name alone: a list of the exercises under it was more to read than help.
                     HStack(spacing: Space.xs) {
-                        Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
+                        Text(isCardio ? model.cardioTitle(r) : r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
                     }
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
-            .accessibilityHint("Starts this session")
+            .accessibilityHint(isCardio ? "Opens it to log indoors or start outdoors" : "Starts this session")
             // The whole row starts it too; the pill is the visible cue, so VoiceOver hears the row once.
-            Button("Start", action: start)
+            Button(isCardio ? "Open" : "Start", action: start)
                 .buttonStyle(.primary(compact: true, capsule: true))
                 .accessibilityHidden(true)
         }
