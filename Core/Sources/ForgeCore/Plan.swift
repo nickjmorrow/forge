@@ -104,7 +104,8 @@ public struct PlanProgress: Codable, Sendable, Equatable {
 extension PlanItem {
     /// This week's standing, from logged workouts and done marks. Weeks start on Monday; a workout counts on the
     /// day it started, a mark (a guide, or a routine simply done) on the day it was marked for.
-    public func progress(workouts: [Workout], guideDays: [GuideDone] = [], now: Date, calendar base: Calendar = .current) -> PlanProgress {
+    /// `routines`, when given, lets an alternative of a listed routine (see `Routine.slot`) count like the routine itself.
+    public func progress(workouts: [Workout], guideDays: [GuideDone] = [], routines: [Routine] = [], now: Date, calendar base: Calendar = .current) -> PlanProgress {
         var calendar = base
         calendar.firstWeekday = 2
         let isoWeekday = { (date: Date) in (calendar.component(.weekday, from: date) + 5) % 7 + 1 }
@@ -112,7 +113,8 @@ extension PlanItem {
         let today = calendar.startOfDay(for: now)
         let weekStart = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? today
         let weekEnd = calendar.date(byAdding: .day, value: 7, to: weekStart) ?? today
-        let counted = Set(routineIDs)
+        let listed = Set(routineIDs)
+        let counted = listed.union(routines.filter { listed.contains($0.id) }.flatMap { $0.slot(in: routines) })
         var days = Set<Date>()
         for w in workouts {
             guard let routine = w.routineID, counted.contains(routine) else { continue }
@@ -126,7 +128,7 @@ extension PlanItem {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         // A cardio routine marked done counts like a workout from it.
-        let marked = Set(guideIDs).union(routineIDs)
+        let marked = counted.union(guideIDs)
         for d in guideDays where marked.contains(d.guideID) {
             guard let day = formatter.date(from: d.date).map(calendar.startOfDay(for:)), day >= weekStart, day < weekEnd else { continue }
             days.insert(day)

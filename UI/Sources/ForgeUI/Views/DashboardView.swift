@@ -49,7 +49,7 @@ struct DashboardContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
             let today = model.today(now: now, calendar: calendar)
-            if !today.routines.isEmpty || !model.listedGuides.isEmpty {
+            if !today.items.isEmpty {
                 card("Today") { todayRows(today) }.fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: Space.xs) {
@@ -78,22 +78,25 @@ struct DashboardContent: View {
     /// routines to check off.
     private func todayRows(_ today: AppModel.Today) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            ForEach(today.routines) { r in
-                HStack(spacing: Space.m) {
-                    IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
-                    Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
-                    Spacer(minLength: 0)
-                    // Filled once the session is logged today; sessions start on the phone, so it is a mark, not a button.
-                    CheckCircle(isDone: today.doneIDs.contains(r.id))
-                        .frame(minWidth: Target.minimum, minHeight: Target.minimum)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(today.doneIDs.contains(r.id) ? "\(r.title), done today" : r.title)
-            }
-            ForEach(model.listedGuides) { guide in
-                HStack(spacing: Space.s) {
-                    GuideRow(guide: guide)
-                    GuideDoneButton(guide: guide)
+            if today.allDone { TodayDoneBanner(count: today.items.count) }
+            ForEach(today.items) { item in
+                switch item.source {
+                case let .guide(guide):
+                    HStack(spacing: Space.s) {
+                        GuideRow(guide: guide)
+                        GuideDoneButton(guide: guide)
+                    }
+                case .routine:
+                    HStack(spacing: Space.m) {
+                        IconTile(systemImage: item.icon).accessibilityHidden(true)
+                        Text(item.label).textRole(.headline).foregroundStyle(ThemeColor.text)
+                        Spacer(minLength: 0)
+                        // Filled once the session is logged today; sessions start on the phone, so it is a mark, not a button.
+                        CheckCircle(isDone: item.isDone)
+                            .frame(minWidth: Target.minimum, minHeight: Target.minimum)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(item.isDone ? "\(item.label), done today" : item.label)
                 }
             }
             if today.otherWorkoutDone { Label("Done today", systemImage: "checkmark").textRole(.secondary).foregroundStyle(ThemeColor.dim) }

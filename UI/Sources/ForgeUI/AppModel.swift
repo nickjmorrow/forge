@@ -201,42 +201,6 @@ public final class AppModel {
 
     public func routines(_ kind: RoutineKind) -> [Routine] { routines.filter { self.kind(of: $0) == kind } }
 
-    /// The weekday of `date`, 1 (Monday) to 7 (Sunday), the numbering `Routine.days` uses.
-    nonisolated static func weekday(of date: Date, calendar: Calendar = .current) -> Int {
-        (calendar.component(.weekday, from: date) + 5) % 7 + 1
-    }
-
-    /// The sessions the Today section offers on `weekday`: the strength routines usually done that day; on a day with none
-    /// of them (once any strength routine has days set), cardio instead, the cardio routines set for that day or else all
-    /// of them. With no days set anywhere it offers none.
-    nonisolated static func todaysRoutines(strength: [Routine], cardio: [Routine], weekday: Int) -> [Routine] {
-        let strengthToday = strength.filter { $0.days?.contains(weekday) == true }
-        if !strengthToday.isEmpty { return strengthToday }
-        guard strength.contains(where: { !($0.days ?? []).isEmpty }) else { return [] }
-        let cardioToday = cardio.filter { $0.days?.contains(weekday) == true }
-        return cardioToday.isEmpty ? cardio : cardioToday
-    }
-
-    /// What the Today section shows: today's sessions, then any other routine done today (so a swap reads as done, in
-    /// place), each marked done when a workout from it was finished today or it was ticked done; and whether a workout done today belongs to
-    /// no routine at all (shown as a quiet Done today on the section).
-    struct Today {
-        var routines: [Routine]
-        var doneIDs: Set<String>
-        var otherWorkoutDone: Bool
-    }
-
-    func today(now: Date = Date(), calendar: Calendar = .current) -> Today {
-        let done = workouts.filter { $0.endedAt != nil && calendar.isDate(Format.date($0.startedAt), inSameDayAs: now) && kind(of: $0) != .bodyweight }
-        let day = Forge.dayString(now, calendar: calendar)
-        // A cardio routine ticked done counts like a session from it.
-        let doneIDs = Set(done.compactMap(\.routineID)).union(guideDays.filter { $0.date == day }.map(\.guideID))
-        let planned = Self.todaysRoutines(strength: routines(.strength), cardio: routines(.cardio), weekday: Self.weekday(of: now, calendar: calendar))
-        let swapped = routines.filter { doneIDs.contains($0.id) && !planned.contains($0) && kind(of: $0) != .bodyweight }
-        return Today(routines: planned + swapped, doneIDs: doneIDs,
-                     otherWorkoutDone: done.contains { w in !routines.contains { $0.id == w.routineID } })
-    }
-
     /// The guides listed under Routines: all but the ones a routine's steps open (a workout's warm-up, the bodyweight
     /// how-to), which are read from inside that routine instead of being listed twice.
     public var listedGuides: [Guide] {
@@ -350,6 +314,17 @@ public final class AppModel {
             }
         }
         return summary
+    }
+
+    /// Puts a routine's exercises back in the order they had before the workout just finished reordered them (the
+    /// summary's "Keep the old order"), and clears that from the summary.
+    public func keepOldOrder() async {
+        guard let summary = lastSummary, let before = summary.orderBefore, var routine = summary.routineUpdate else { return }
+        var pool = routine.exercises
+        routine.exercises = before.compactMap { id in pool.firstIndex { $0.exerciseID == id }.map { pool.remove(at: $0) } } + pool
+        await saveRoutine(routine)
+        lastSummary?.orderBefore = nil
+        lastSummary?.routineUpdate = routine
     }
 
     public func discardWorkout() {
@@ -569,11 +544,6 @@ public final class AppModel {
 
     private func hasFinishedSession(of routine: Routine, on date: Date, calendar: Calendar) -> Bool {
         workouts.contains { $0.routineID == routine.id && $0.endedAt != nil && calendar.isDate(Format.date($0.startedAt), inSameDayAs: date) }
-    }
-
-    /// The name of what a done mark is for (a guide or a cardio routine); nil once that has been deleted.
-    public func title(ofMarked id: String) -> String? {
-        guides.first { $0.id == id }?.title ?? routines.first { $0.id == id }?.title
     }
 
     // MARK: Sync

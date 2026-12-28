@@ -249,6 +249,8 @@ private struct RoutineDetail: View {
                         Button(reordering ? "Done Reordering" : "Reorder", systemImage: reordering ? "checkmark" : "arrow.up.arrow.down") { reordering.toggle() }
                             .buttonStyle(.secondary(fills: false))
                     }
+                    Toggle("Keep This Order", isOn: Binding(get: { draft.fixedOrder == true }, set: { draft.fixedOrder = $0 ? true : nil }))
+                        .help("Off, the order you do the exercises in becomes the order next time.")
                     Button("Cancel", action: cancel).buttonStyle(.secondary(fills: false)).keyboardShortcut(.cancelAction)
                     Button("Save", action: save).buttonStyle(.primary(compact: true)).keyboardShortcut("s")
                 } else {

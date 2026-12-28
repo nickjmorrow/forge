@@ -10,8 +10,11 @@ public struct RoutinesSnapshot: Codable, Equatable, Sendable {
         public var title: String
         /// A short line under the title, such as "6 exercises".
         public var detail: String
-        public init(id: String, title: String, detail: String) {
-            self.id = id; self.title = title; self.detail = detail
+        /// Other routines that fill the same slot (an indoor run for an outdoor one): one of them done is this done.
+        /// Optional so a snapshot written before this existed still reads.
+        public var alternatives: [String]?
+        public init(id: String, title: String, detail: String, alternatives: [String]? = nil) {
+            self.id = id; self.title = title; self.detail = detail; self.alternatives = alternatives
         }
     }
 
@@ -94,7 +97,7 @@ public enum RoutinesWidget {
         let session = snapshot.sessions[weekday(of: date, calendar: calendar)]
         // The day's session has its own line, and a check that shows only when done stays out until it is.
         let checks = snapshot.checks.filter { $0.id != session?.id && ($0.showsOnlyWhenDone != true || done.contains($0.id)) }
-        return RoutinesWidgetState(session: session, sessionDone: session.map { done.contains($0.id) } ?? false,
+        return RoutinesWidgetState(session: session, sessionDone: session.map { !done.isDisjoint(with: [$0.id] + ($0.alternatives ?? [])) } ?? false,
                                    rows: checks.map { .init(check: $0, done: done.contains($0.id)) }, day: day)
     }
 

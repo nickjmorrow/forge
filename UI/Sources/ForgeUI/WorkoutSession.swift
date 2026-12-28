@@ -18,10 +18,13 @@ public struct FinishSummary: Equatable {
     public var routineUpdate: Routine?
     /// Exercises that had targets and were done, and how many met all of theirs.
     public var targets: (hit: Int, total: Int) = (0, 0)
+    /// The routine's exercise ids in the order it had before this workout, when finishing put them in the order they were
+    /// done; nil when the order didn't change. Kept so the summary can put the old order back.
+    public var orderBefore: [String]?
 
     public static func == (a: FinishSummary, b: FinishSummary) -> Bool {
         a.workoutID == b.workoutID && a.durationSeconds == b.durationSeconds && a.volumeKg == b.volumeKg && a.setCount == b.setCount
-            && a.newRecords == b.newRecords && a.routineUpdate == b.routineUpdate && a.targets == b.targets
+            && a.newRecords == b.newRecords && a.routineUpdate == b.routineUpdate && a.targets == b.targets && a.orderBefore == b.orderBefore
     }
 }
 
@@ -69,6 +72,8 @@ public final class WorkoutSession {
     /// Stable identities for each exercise and each of its sets (not saved), so screens can animate rows and keep their state.
     public private(set) var blockIDs: [UUID] = []
     public private(set) var setIDs: [[UUID]] = []
+    /// Exercise ids in the order each first had a set ticked (saved in the draft): the order the workout was really done in.
+    public private(set) var doneOrder: [String] = []
 
     @ObservationIgnored private let forge: Forge
     @ObservationIgnored private let saver: DraftSaver?
@@ -114,6 +119,7 @@ public final class WorkoutSession {
         store.load().map { draft in
             let session = WorkoutSession(forge: forge, workout: draft.workout, store: store, defaultRestSeconds: defaultRestSeconds,
                                          restAlerts: restAlerts, weightStepKg: weightStepKg, targetsOn: targetsOn)
+            session.doneOrder = draft.doneOrder ?? []
             if let saved = draft.stopwatch, session.blockIDs.indices.contains(saved.exerciseIndex) {
                 session.stopwatch = ExerciseStopwatch(blockID: session.blockIDs[saved.exerciseIndex], startedAt: saved.startedAt,
                                                       bankedSeconds: saved.bankedSeconds)
@@ -197,7 +203,7 @@ public final class WorkoutSession {
         let saved = stopwatch.flatMap { running in
             blockIndex(running.blockID).map { WorkoutDraft.Stopwatch(exerciseIndex: $0, startedAt: running.startedAt, bankedSeconds: running.bankedSeconds) }
         }
-        return WorkoutDraft(workout: workout, stopwatch: saved)
+        return WorkoutDraft(workout: workout, stopwatch: saved, doneOrder: doneOrder.isEmpty ? nil : doneOrder)
     }
 
     /// Waits until the draft on disk matches what is on screen. Call when the app is leaving the foreground.
@@ -289,6 +295,12 @@ public final class WorkoutSession {
         let becomesCompleted = !workout.exercises[exercise].sets[set].completed
         if becomesCompleted { fillFromPrevious(exercise: exercise, set: set) }
         workout.exercises[exercise].sets[set].completed = becomesCompleted
+        let id = workout.exercises[exercise].exerciseID
+        if becomesCompleted {
+            if !doneOrder.contains(id) { doneOrder.append(id) }
+        } else if !workout.exercises.contains(where: { $0.exerciseID == id && $0.sets.contains(where: \.completed) }) {
+            doneOrder.removeAll { $0 == id }       // its last tick was taken back, so it hasn't been done yet
+        }
         if becomesCompleted {
             let seconds = workout.exercises[exercise].restSeconds
             if seconds >= 0 {                                   // -1 is "no rest timer for this exercise"
@@ -481,7 +493,17 @@ public final class WorkoutSession {
     public func finish(now: Date = Date()) throws -> FinishSummary {
         var saved = workout
         let targets = Overload.tally(workout.exercises)
-        let routineUpdate = workout.isOffDay ? nil : try routineWithUsedValues(now: now)   // an off day never becomes the plan
+        var routineUpdate = workout.isOffDay ? nil : try routineWithUsedValues(now: now)   // an off day never becomes the plan
+        var orderBefore: [String]?
+        // The order the exercises were done in becomes the routine's order, unless the routine keeps its own or it was an off day.
+        if !workout.isOffDay, let id = workout.routineID, let routine = try routineUpdate ?? forge.routine(id: id), routine.fixedOrder != true,
+           let reordered = DoneOrder.reordered(routine.exercises, done: doneOrder) {
+            orderBefore = routine.exercises.map(\.exerciseID)
+            var updated = routine
+            updated.exercises = reordered
+            updated.updatedAt = Self.millis(now)
+            routineUpdate = updated
+        }
         for i in saved.exercises.indices { saved.exercises[i].sets.removeAll { !$0.completed } }
         saved.exercises.removeAll { $0.sets.isEmpty }
         guard !saved.exercises.isEmpty else { throw WorkoutSessionError.nothingToSave }
@@ -512,7 +534,7 @@ public final class WorkoutSession {
         let sets = saved.exercises.flatMap(\.sets)
         let volume = sets.filter { $0.type != .warmup }.reduce(0.0) { $0 + ($1.weightKg ?? 0) * Double($1.reps ?? 0) }
         return FinishSummary(workoutID: saved.id, durationSeconds: Int((saved.endedAt! - saved.startedAt) / 1000), volumeKg: volume,
-                             setCount: sets.count, newRecords: records, routineUpdate: routineUpdate, targets: targets)
+                             setCount: sets.count, newRecords: records, routineUpdate: routineUpdate, targets: targets, orderBefore: orderBefore)
     }
 
     public func discard() {

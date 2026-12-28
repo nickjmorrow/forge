@@ -18,6 +18,30 @@ struct RoutineEditorView: View {
 
     private var noun: String { draft.kind == .cardio ? "Session" : "Workout" }
 
+    /// Other cardio sessions that are versions of this one (an indoor and an outdoor run): one done fills the day for all.
+    @ViewBuilder private var alternativesSection: some View {
+        let others = model.routines(.cardio).filter { $0.id != draft.id }
+        if !others.isEmpty {
+            Section {
+                ForEach(others) { other in
+                    let on = draft.alternatives?.contains(other.id) == true || other.alternatives?.contains(draft.id) == true
+                    Toggle(other.title, isOn: Binding(get: { on }, set: { isOn in
+                        var ids = (draft.alternatives ?? []).filter { $0 != other.id }
+                        if isOn { ids.append(other.id) }
+                        draft.alternatives = ids.isEmpty ? nil : ids
+                    }))
+                    // Named from the other side, it is that session's to change.
+                    .disabled(other.alternatives?.contains(draft.id) == true && draft.alternatives?.contains(other.id) != true)
+                }
+            } header: {
+                Text("Done instead of")
+            } footer: {
+                Text("Versions of the same session. Doing one takes the others off Today.").textRole(.footnote).foregroundStyle(ThemeColor.dim)
+            }
+            .listRowBackground(ThemeColor.card.view)
+        }
+    }
+
     /// The weekdays it is usually done: on those days it is listed first with a Suggested tag.
     private var weekdaySection: some View {
         Section {
@@ -72,8 +96,15 @@ struct RoutineEditorView: View {
                         Text("Outdoors records distance and pace from GPS; indoors records time.").textRole(.footnote).foregroundStyle(ThemeColor.dim)
                     }
                     .listRowBackground(ThemeColor.card.view)
+                    alternativesSection
                 } else {
                     weekdaySection
+                    Section {
+                        Toggle("Keep This Order", isOn: Binding(get: { draft.fixedOrder == true }, set: { draft.fixedOrder = $0 ? true : nil }))
+                    } footer: {
+                        Text("Off, the order you do the exercises in becomes the order next time.").textRole(.footnote).foregroundStyle(ThemeColor.dim)
+                    }
+                    .listRowBackground(ThemeColor.card.view)
                 }
                 if draft.hasSection(.before) { prepSection(.before) }
                 BlocksEditor(blocks: $draft.exercises, reordering: $reordering)

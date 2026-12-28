@@ -12,10 +12,13 @@ public struct WorkoutDraft: Codable, Equatable, Sendable {
 
     public var workout: Workout
     public var stopwatch: Stopwatch?
+    /// Exercise ids in the order each first had a set ticked. Optional so a draft saved before this existed still reads.
+    public var doneOrder: [String]?
 
-    public init(workout: Workout, stopwatch: Stopwatch? = nil) {
+    public init(workout: Workout, stopwatch: Stopwatch? = nil, doneOrder: [String]? = nil) {
         self.workout = workout
         self.stopwatch = stopwatch
+        self.doneOrder = doneOrder
     }
 }
 

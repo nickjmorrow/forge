@@ -96,10 +96,25 @@ struct FinishSummaryView: View {
                         Label {
                             VStack(alignment: .leading, spacing: Space.xxs) {
                                 Text("\(routine.title) updated").textRole(.body)
-                                Text("The weights and reps you used are now its plan. Nothing was removed.")
+                                Text("What you did today is now its plan. Nothing was removed.")
                                     .textRole(.footnote).foregroundStyle(ThemeColor.dim)
                             }
                         } icon: { IconTile(systemImage: "arrow.triangle.2.circlepath") }
+                    }
+                    .listRowBackground(ThemeColor.card.view)
+                }
+                if summary.orderBefore != nil {
+                    Section {
+                        Label {
+                            VStack(alignment: .leading, spacing: Space.xxs) {
+                                Text("Exercise order saved").textRole(.body)
+                                Text("Next time the exercises come in the order you did them today.")
+                                    .textRole(.footnote).foregroundStyle(ThemeColor.dim)
+                            }
+                        } icon: { IconTile(systemImage: "arrow.up.arrow.down") }
+                        Button("Keep the Old Order") { Task { await model.keepOldOrder() } }
+                    } footer: {
+                        Text("A routine can keep its order for good: edit it and turn on Keep This Order.").foregroundStyle(ThemeColor.dim)
                     }
                     .listRowBackground(ThemeColor.card.view)
                 }

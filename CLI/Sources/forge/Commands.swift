@@ -5,7 +5,7 @@ import Foundation
 struct ForgeCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "forge",
-        abstract: "Workout tracker data: exercises, routines, guides, the plan, workouts, stats. Prints JSON.",
+        abstract: "Workout tracker data: the Library (exercises, routines, guides), the plan, workouts, stats. Prints JSON.",
         subcommands: [ExerciseGroup.self, RoutineGroup.self, GuideGroup.self, IconsCommand.self, PlanGroup.self, WorkoutGroup.self, StatsGroup.self, BodyweightGroup.self, RecoveryGroup.self,
                       SchemaCommand.self, ExportCommand.self, SyncSetup.self, SyncCommand.self, SyncServe.self, SQLCommand.self, UndoCommand.self, ChangesCommand.self, ImportHevy.self])
 }
@@ -123,11 +123,15 @@ struct RoutineView: Codable {
     var place: CardioPlace?
     /// The weekdays it is usually done, 1 (Monday) to 7 (Sunday).
     var days: [Int]?
+    /// Routines that are versions of the same thing: any one done fills the day's slot.
+    var alternatives: [String]?
+    /// True when finishing a workout never reorders the exercises.
+    var fixedOrder: Bool?
     var exercises: [Block]
 
     init(_ r: Routine, names: [String: String], tracking: [String: TrackingType] = [:]) {
         id = r.id; title = r.title; folder = r.folder; position = r.position; icon = r.shownIcon; before = r.before; after = r.after
-        kind = r.shownKind { tracking[$0] }; place = r.place; days = r.days
+        kind = r.shownKind { tracking[$0] }; place = r.place; days = r.days; alternatives = r.alternatives; fixedOrder = r.fixedOrder
         exercises = r.exercises.map { Block(exerciseID: $0.exerciseID, name: names[$0.exerciseID] ?? $0.exerciseID, notes: $0.notes,
                                             restSeconds: $0.restSeconds, supersetID: $0.supersetID, repsMin: $0.repsMin, repsMax: $0.repsMax, alternatives: $0.alternatives,
                                             alternativeNames: $0.alternatives?.map { names[$0] ?? $0 }, sets: $0.sets, phase: $0.phase) }
@@ -166,7 +170,7 @@ struct RoutineGroup: ParsableCommand {
     }
 
     struct Put: ParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Create a routine, or replace one by id, from JSON. Fields: title, folder, position, id, kind (strength, cardio or bodyweight), place (indoor or outdoor, for cardio), days (weekdays usually done, 1 = Monday to 7), exercises: [{exercise (name) or exerciseID, notes, restSeconds, supersetID, repsMin and repsMax (the rep range to progress in), alternatives (ids or names of exercises that can be done instead), sets: [{weightLb or weightKg, reps, type (normal|warmup|failure|drop), durationSeconds, distanceMeters, rpe}]}].")
+        static let configuration = CommandConfiguration(abstract: "Create a routine, or replace one by id, from JSON. Fields: title, folder, position, id, kind (strength, cardio or bodyweight), place (indoor or outdoor, for cardio), days (weekdays usually done, 1 = Monday to 7), alternatives (ids of routines that are versions of the same thing, like an indoor and an outdoor run: one done fills the day), fixedOrder (true: finishing a workout never reorders the exercises), exercises: [{exercise (name) or exerciseID, notes, restSeconds, supersetID, repsMin and repsMax (the rep range to progress in), alternatives (ids or names of exercises that can be done instead), sets: [{weightLb or weightKg, reps, type (normal|warmup|failure|drop), durationSeconds, distanceMeters, rpe}]}].")
         @OptionGroup var global: GlobalOptions
         @Option(help: "The routine as JSON.") var json: String
         func run() throws {
@@ -343,7 +347,7 @@ struct GuideGroup: ParsableCommand {
     }
 
     struct Put: ParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Create a guide, or replace one by id, from JSON (always the whole guide). Fields: title, id, notes (a line for the whole guide), position, sections: [{title, steps: [{name, cue}]}].")
+        static let configuration = CommandConfiguration(abstract: "Create a guide, or replace one by id, from JSON (always the whole guide). Fields: title, id, notes (a line for the whole guide), position, kind (mobility, flexibility or other; left out keeps it), sections: [{title, steps: [{name, cue, goal (what the step is there for, shown as a small tag)}]}].")
         @OptionGroup var global: GlobalOptions
         @Option(help: "The guide as JSON.") var json: String
         func run() throws { try Output.json(try global.open().putGuide(try decodeJSON(GuideInput.self, json), author: global.author)) }
@@ -392,13 +396,14 @@ struct PlanLineView: Encodable {
     let forToday: Bool
 
     init(_ item: PlanItem, forge: Forge, workouts: [Workout], guideDays: [GuideDone], now: Date) throws {
-        let routineTitles = Dictionary(uniqueKeysWithValues: try forge.routines().map { ($0.id, $0.title) })
+        let allRoutines = try forge.routines()
+        let routineTitles = Dictionary(uniqueKeysWithValues: allRoutines.map { ($0.id, $0.title) })
         let guideTitles = Dictionary(uniqueKeysWithValues: try forge.guides().map { ($0.id, $0.title) })
         self.item = item
         cadence = item.cadence
         routines = item.routineIDs.compactMap { routineTitles[$0] }
         guides = item.guideIDs.compactMap { guideTitles[$0] }
-        week = item.progress(workouts: workouts, guideDays: guideDays, now: now)
+        week = item.progress(workouts: workouts, guideDays: guideDays, routines: allRoutines, now: now)
         forToday = item.isForToday(week, now: now)
     }
 

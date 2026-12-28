@@ -10,6 +10,9 @@ public struct GuideInput: Codable, Sendable {
     /// An SF Symbol from `RoutineIcon.symbols`. Left out keeps the guide's icon (a new one gets one suggested by its
     /// title); "" clears it.
     public var icon: String?
+    /// "mobility", "flexibility" or "other". Left out keeps the guide's kind (a new one is shown as its title suggests);
+    /// "" clears it back to the suggestion.
+    public var kind: String?
 
     public struct Section: Codable, Sendable {
         public var title: String?
@@ -20,6 +23,8 @@ public struct GuideInput: Codable, Sendable {
         public var name: String
         public var cue: String?
         public var figure: Figure?
+        /// What the step is there for (a sport, a goal), shown as a small tag.
+        public var goal: String?
     }
 }
 
@@ -38,7 +43,7 @@ extension Guide {
                 let name = trimmed(step.name)
                 guard !name.isEmpty else { throw ForgeError.invalid("every step in a guide needs a name") }
                 try step.figure?.validate()
-                return GuideStep(name: name, cue: optional(step.cue), figure: step.figure)
+                return GuideStep(name: name, cue: optional(step.cue), figure: step.figure, goal: optional(step.goal))
             })
         }
         return g
@@ -53,10 +58,15 @@ extension Forge {
         let existing = try input.id.flatMap { try self.guide(id: $0) }   // self.: Swift 6.3 reads `guide` as the local below
         let icon: String? = if input.icon != nil { try RoutineIcon.normalized(input.icon) }
             else if let existing { existing.icon } else { RoutineIcon.suggested(for: input.title, isGuide: true) }
+        let kind: GuideKind? = try input.kind.map { text in
+            if text.isEmpty { return nil }
+            guard let kind = GuideKind(rawValue: text) else { throw ForgeError.invalid("kind is \"mobility\", \"flexibility\" or \"other\"") }
+            return kind
+        } ?? existing?.kind
         let guide = try Guide(id: input.id ?? UUID().uuidString, title: input.title, notes: input.notes,
                               position: try input.position ?? existing?.position ?? guides().count,
-                              sections: input.sections.map { s in GuideSection(title: s.title ?? "", steps: s.steps.map { GuideStep(name: $0.name, cue: $0.cue, figure: $0.figure) }) },
-                              createdAt: existing?.createdAt ?? now, updatedAt: now, icon: icon).normalized()
+                              sections: input.sections.map { s in GuideSection(title: s.title ?? "", steps: s.steps.map { GuideStep(name: $0.name, cue: $0.cue, figure: $0.figure, goal: $0.goal) }) },
+                              createdAt: existing?.createdAt ?? now, updatedAt: now, icon: icon, kind: kind).normalized()
         try perform([.putGuide(guide)], author: author)
         return guide
     }

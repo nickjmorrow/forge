@@ -26,6 +26,14 @@ import Testing
         RoutinesSnapshot(sessions: [1: upper, 3: lower], checks: [stretch, walk], day: "2030-01-07", done: ["stretch"])
     }
 
+    @Test func aSessionIsDoneWhenAnAlternativeOfItIs() throws {
+        let run = RoutinesSnapshot.Session(id: "outdoor", title: "Cardio: Easy Run", detail: "Outdoors", alternatives: ["treadmill"])
+        let written = RoutinesSnapshot(sessions: [1: run], checks: [], day: "2030-01-07", done: ["treadmill"])
+        #expect(try #require(RoutinesWidget.state(written, pending: [], at: date("2030-01-07T09:00:00"), calendar: calendar)).sessionDone)
+        let none = RoutinesSnapshot(sessions: [1: run], checks: [], day: "2030-01-07", done: [])
+        #expect(try !#require(RoutinesWidget.state(none, pending: [], at: date("2030-01-07T09:00:00"), calendar: calendar)).sessionDone)
+    }
+
     @Test func showsTheDaysSessionAndItsMarks() throws {
         let state = try #require(RoutinesWidget.state(snapshot, pending: [], at: date("2030-01-07T09:00:00"), calendar: calendar))
         #expect(state.session == upper)

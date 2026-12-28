@@ -395,4 +395,60 @@ final class Gate: @unchecked Sendable {
         await m.saveWorkout(Workout(title: "Quick", startedAt: start, endedAt: start + 60000, kind: .strength))
         #expect(m.today(now: monday, calendar: c).otherWorkoutDone)
     }
+
+    private func friday() -> (Date, Calendar) {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return (c.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 18))!, c)
+    }
+
+    @Test func todayRunsMobilityStrengthBodyweightCardioFlexibilityAndNamesEachUnderItsKind() async throws {
+        let m = try model()
+        let (day, c) = friday()
+        await m.saveGuide(Guide(id: "flex", title: "Hips", position: 0, sections: [GuideSection(steps: [GuideStep(name: "Pigeon")])], kind: .flexibility))
+        await m.saveGuide(Guide(id: "mob", title: "Mobility", position: 1, sections: [GuideSection(steps: [GuideStep(name: "Cat-cow")])]))
+        await m.saveRoutine(Routine(id: "run", title: "Easy Run", position: 0, kind: .cardio, days: [5]))
+        await m.saveRoutine(Routine(id: "daily", title: "Daily", position: 1, exercises: [ExerciseBlock(exerciseID: "pushup")], kind: .bodyweight))
+        await m.saveRoutine(Routine(id: "legs", title: "Lower A", position: 2, kind: .strength, days: [5]))
+        let today = m.today(now: day, calendar: c)
+        #expect(today.items.map(\.label) == ["Mobility", "Strength: Lower A", "Bodyweight: Daily", "Flexibility: Hips"])
+        #expect(!today.allDone)
+        // A cardio day lists the run between bodyweight and flexibility.
+        let saturday = c.date(byAdding: .day, value: 1, to: day)!
+        #expect(m.today(now: saturday, calendar: c).items.map(\.label) == ["Mobility", "Bodyweight: Daily", "Cardio: Easy Run", "Flexibility: Hips"])
+    }
+
+    @Test func aBodyweightListIsDueOnItsDaysAndDoneOnceEveryExerciseHasASet() async throws {
+        let m = try model()
+        let (day, c) = friday()
+        let daily = Routine(id: "daily", title: "Daily", exercises: [ExerciseBlock(exerciseID: "pushup"), ExerciseBlock(exerciseID: "plank")], kind: .bodyweight, days: [5])
+        await m.saveRoutine(daily)
+        #expect(m.today(now: day, calendar: c).items.map(\.id) == ["daily"])
+        #expect(m.today(now: c.date(byAdding: .day, value: 1, to: day)!, calendar: c).items.isEmpty)
+        try m.forge.logBodyweightSet(routine: daily, exerciseID: "pushup", set: SetEntry(reps: 10), now: day, calendar: c, author: .me)
+        await m.reload()
+        #expect(!m.today(now: day, calendar: c).allDone)
+        try m.forge.logBodyweightSet(routine: daily, exerciseID: "plank", set: SetEntry(durationSeconds: 30), now: day, calendar: c, author: .me)
+        await m.reload()
+        #expect(m.today(now: day, calendar: c).allDone)
+    }
+
+    @Test func tickingOneAlternativeTakesTheOtherOffTodayAndUntickingBringsItBack() async throws {
+        let m = try model()
+        let (day, c) = friday()
+        await m.saveRoutine(Routine(id: "legs", title: "Lower A", position: 0, kind: .strength, days: [1]))
+        await m.saveRoutine(Routine(id: "out", title: "Run (Outdoor)", position: 1, kind: .cardio, place: .outdoor))
+        await m.saveRoutine(Routine(id: "in", title: "Run (Indoor)", position: 2, kind: .cardio, place: .indoor, alternatives: ["out"]))
+        #expect(m.today(now: day, calendar: c).items.map(\.id) == ["out", "in"])
+        #expect(m.alsoToday(now: day, calendar: c).map(\.id) == ["out", "in"])
+        await m.toggleCardioDone(m.routines.first { $0.id == "in" }!, on: day)
+        let today = m.today(now: day, calendar: c)
+        #expect(today.items.map(\.id) == ["in"])
+        #expect(today.allDone)                      // the slot is filled, so the day is done
+        #expect(m.alsoToday(now: day, calendar: c).map(\.id) == ["in"])
+        #expect(m.routinesWidgetSnapshot(now: day, calendar: c).sessions[5]?.alternatives == ["in"])
+        await m.toggleCardioDone(m.routines.first { $0.id == "in" }!, on: day)
+        #expect(m.today(now: day, calendar: c).items.map(\.id) == ["out", "in"])
+        #expect(!m.today(now: day, calendar: c).allDone)
+    }
 }

@@ -137,11 +137,20 @@ public struct Routine: Codable, Sendable, Equatable, Identifiable {
     /// The weekdays it is usually done, 1 (Monday) to 7 (Sunday). On one of them the app suggests it; nothing is said on
     /// other days or when it is skipped.
     public var days: [Int]?
+    /// Other routines that are versions of the same thing (an indoor and an outdoor run): ids. On a day, any one of them
+    /// done fills the slot, so the others stop being offered for that day. Read both ways: see `Routine.slot`.
+    public var alternatives: [String]?
+    /// True keeps the exercises in the order written: finishing a workout never reorders them. Nil or false lets the order
+    /// they were done in become the order next time (see `DoneOrder`).
+    public var fixedOrder: Bool?
 
     public init(id: String = UUID().uuidString, title: String, folder: String? = nil, position: Int = 0,
                 exercises: [ExerciseBlock] = [], hevyID: String? = nil,
                 createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis(), icon: String? = nil,
-                before: RoutinePrep? = nil, after: RoutinePrep? = nil, kind: RoutineKind? = nil, place: CardioPlace? = nil, days: [Int]? = nil) {
+                before: RoutinePrep? = nil, after: RoutinePrep? = nil, kind: RoutineKind? = nil, place: CardioPlace? = nil, days: [Int]? = nil,
+                alternatives: [String]? = nil, fixedOrder: Bool? = nil) {
+        self.alternatives = (alternatives?.isEmpty ?? true) ? nil : alternatives
+        self.fixedOrder = fixedOrder == true ? true : nil
         self.id = id; self.title = title; self.folder = folder; self.position = position
         self.exercises = exercises; self.hevyID = hevyID; self.createdAt = createdAt; self.updatedAt = updatedAt
         self.icon = icon; self.before = before; self.after = after; self.kind = kind; self.place = place; self.days = days
@@ -152,6 +161,11 @@ public struct Routine: Codable, Sendable, Equatable, Identifiable {
 /// Cardio sessions are started indoors or outdoors; Bodyweight is a daily list of sets logged any time, with no session.
 public enum RoutineKind: String, Codable, Sendable, CaseIterable {
     case strength, cardio, bodyweight
+}
+
+/// What a guide (a routine to read through and tick off) is for.
+public enum GuideKind: String, Codable, Sendable, CaseIterable {
+    case mobility, flexibility, other
 }
 
 /// Where a cardio session happened. Outdoors is the one a route can be recorded for.
@@ -167,7 +181,7 @@ public enum BlockPhase: String, Codable, Sendable, CaseIterable {
 /// A routine's "Before you work out" or "After you work out": a few short steps, each one line, and an optional caveat.
 public struct RoutinePrep: Codable, Sendable, Equatable {
     public var steps: [PrepStep]
-    /// One short caveat line, like "No long static stretches before heavy sets".
+    /// One short caveat line, like "Keep it under ten minutes".
     public var note: String?
 
     public init(steps: [PrepStep], note: String? = nil) { self.steps = steps; self.note = note }
@@ -218,8 +232,12 @@ public struct GuideStep: Codable, Sendable, Equatable {
     public var cue: String?
     /// A looping drawing of the movement, if one has been made for it.
     public var figure: Figure?
+    /// What the step is there for, in the user's own words (a sport, a goal): shown as a small tag. Nil for most steps.
+    public var goal: String?
 
-    public init(name: String, cue: String? = nil, figure: Figure? = nil) { self.name = name; self.cue = cue; self.figure = figure }
+    public init(name: String, cue: String? = nil, figure: Figure? = nil, goal: String? = nil) {
+        self.name = name; self.cue = cue; self.figure = figure; self.goal = goal
+    }
 }
 
 public struct GuideSection: Codable, Sendable, Equatable {
@@ -243,11 +261,13 @@ public struct Guide: Codable, Sendable, Equatable, Identifiable {
 
     /// An SF Symbol from `RoutineIcon.symbols`; nil shows one suggested by the title.
     public var icon: String?
+    /// Mobility, flexibility or other. Nil (guides saved before this existed) shows the kind its title suggests: see `shownKind`.
+    public var kind: GuideKind?
 
     public init(id: String = UUID().uuidString, title: String, notes: String? = nil, position: Int = 0, sections: [GuideSection] = [],
-                createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis(), icon: String? = nil) {
+                createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis(), icon: String? = nil, kind: GuideKind? = nil) {
         self.id = id; self.title = title; self.notes = notes; self.position = position; self.sections = sections
-        self.createdAt = createdAt; self.updatedAt = updatedAt; self.icon = icon
+        self.createdAt = createdAt; self.updatedAt = updatedAt; self.icon = icon; self.kind = kind
     }
 
     public var stepCount: Int { sections.reduce(0) { $0 + $1.steps.count } }

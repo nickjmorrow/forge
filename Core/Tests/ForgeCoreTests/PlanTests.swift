@@ -83,6 +83,35 @@ private func workout(_ routine: String, on date: Date) -> Workout {
         #expect(p.status == .open)   // 2 more to go
     }
 
+    @Test func anAlternativeOfAListedRoutineCountsLikeTheRoutine() {
+        let item = PlanItem(title: "Cardio", daysPerWeek: 2, routineIDs: ["outdoor"])
+        let routines = [Routine(id: "outdoor", title: "Easy Run", kind: .cardio, alternatives: ["treadmill"]), Routine(id: "treadmill", title: "Treadmill", kind: .cardio)]
+        let marks = [GuideDone(guideID: "treadmill", date: "2026-12-07")]
+        #expect(item.progress(workouts: [], guideDays: marks, routines: routines, now: day(7, hour: 20), calendar: calendar).doneDays == ["2026-12-07"])
+        #expect(item.progress(workouts: [workout("treadmill", on: day(8))], routines: routines, now: day(8, hour: 20), calendar: calendar).doneDays == ["2026-12-08"])
+        #expect(item.progress(workouts: [], guideDays: marks, now: day(7, hour: 20), calendar: calendar).doneDays.isEmpty)   // not alternatives: not counted
+    }
+
+    @Test func kindsAlternativesAGoalTagAndAFixedOrderAreStoredAndNamed() throws {
+        let f = try Forge.inMemory()
+        try f.perform([.putRoutine(Routine(id: "treadmill", title: "Treadmill", kind: .cardio)),
+                       .putRoutine(Routine(id: "outdoor", title: "Easy Run", kind: .cardio, alternatives: ["treadmill"])),
+                       .putRoutine(Routine(id: "lower", title: "Lower A", fixedOrder: true)),
+                       .putGuide(Guide(id: "g", title: "Evening Stretch", sections: [GuideSection(steps: [GuideStep(name: "Hip opener", goal: "Climbing")])], kind: .flexibility))],
+                      author: .me)
+        let all = try f.routines()
+        let outdoor = try #require(all.first { $0.id == "outdoor" }), treadmill = try #require(all.first { $0.id == "treadmill" })
+        #expect(outdoor.alternatives == ["treadmill"] && treadmill.alternatives == nil)
+        #expect(outdoor.slot(in: all) == ["outdoor", "treadmill"] && treadmill.slot(in: all) == ["treadmill", "outdoor"])   // named from either side
+        #expect(try f.routine(id: "lower")?.fixedOrder == true)
+        let guide = try #require(try f.guide(id: "g"))
+        #expect(guide.kind == .flexibility && guide.sections[0].steps[0].goal == "Climbing")
+        #expect(EntryKind.strength.named("Lower A") == "Strength: Lower A")
+        #expect(EntryKind.mobility.named("Mobility") == "Mobility" && EntryKind.other.named("Notes") == "Notes")
+        #expect(GuideKind.suggested(title: "Morning Mobility") == .mobility && GuideKind.suggested(title: "Stretching") == .flexibility)
+        #expect([EntryKind.flexibility, .cardio, .strength, .mobility, .bodyweight].sorted() == [.mobility, .strength, .bodyweight, .cardio, .flexibility])
+    }
+
     @Test func aWeekThatCanNoLongerReachItsCountIsStillJustOpen() {
         let item = PlanItem(title: "Strength", daysPerWeek: 4, routineIDs: ["r"])
         let p = item.progress(workouts: [workout("r", on: day(7))], now: day(12), calendar: calendar)   // Saturday, 1 done, 3 to go, 2 days left

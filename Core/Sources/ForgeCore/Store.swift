@@ -46,17 +46,20 @@ enum Store {
                        hevyID: r["hevy_id"], createdAt: r["created_at"], updatedAt: r["updated_at"], icon: r["icon"],
                        before: decodePrep(r["before_prep"]), after: decodePrep(r["after_prep"]),
                        kind: (r["kind"] as String?).flatMap(RoutineKind.init(rawValue:)), place: place(r),
-                       days: (r["days"] as String?).flatMap { try? JSONDecoder().decode([Int].self, from: Data($0.utf8)) })
+                       days: (r["days"] as String?).flatMap { try? JSONDecoder().decode([Int].self, from: Data($0.utf8)) },
+                       alternatives: decodeAlternatives(r["alternatives"]), fixedOrder: (r["fixed_order"] as Bool) ? true : nil)
     }
 
     static func writeRoutine(_ r: Routine, _ db: Database) throws {
         try db.execute(sql: "DELETE FROM routines WHERE id = ?", arguments: [r.id])
         try db.execute(sql: """
-                           INSERT INTO routines (id, title, folder, position, hevy_id, created_at, updated_at, icon, before_prep, after_prep, kind, place, days)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           INSERT INTO routines (id, title, folder, position, hevy_id, created_at, updated_at, icon, before_prep, after_prep, kind, place, days,
+                                                 alternatives, fixed_order)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                            """,
                        arguments: [r.id, r.title, r.folder, r.position, r.hevyID, r.createdAt, r.updatedAt, r.icon, try encodePrep(r.before), try encodePrep(r.after),
-                                   r.kind?.rawValue, r.place?.rawValue, try r.days.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }])
+                                   r.kind?.rawValue, r.place?.rawValue, try r.days.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) },
+                                   try r.alternatives.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }, r.fixedOrder == true])
         try writeBlocks(r.exercises, table: "routine_exercises", setTable: "routine_sets", keyColumn: "routine_id", key: r.id, db)
     }
 
@@ -67,14 +70,16 @@ enum Store {
     static func decodeGuide(_ r: Row) throws -> Guide {
         Guide(id: r["id"], title: r["title"], notes: r["notes"], position: r["position"],
               sections: try JSONDecoder().decode([GuideSection].self, from: Data((r["sections"] as String).utf8)),
-              createdAt: r["created_at"], updatedAt: r["updated_at"], icon: r["icon"])
+              createdAt: r["created_at"], updatedAt: r["updated_at"], icon: r["icon"],
+              kind: (r["kind"] as String?).flatMap(GuideKind.init(rawValue:)))
     }
 
     static func writeGuide(_ g: Guide, _ db: Database) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        try db.execute(sql: "INSERT OR REPLACE INTO guides (id, title, notes, position, sections, created_at, updated_at, icon) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                       arguments: [g.id, g.title, g.notes, g.position, String(decoding: try encoder.encode(g.sections), as: UTF8.self), g.createdAt, g.updatedAt, g.icon])
+        try db.execute(sql: "INSERT OR REPLACE INTO guides (id, title, notes, position, sections, created_at, updated_at, icon, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                       arguments: [g.id, g.title, g.notes, g.position, String(decoding: try encoder.encode(g.sections), as: UTF8.self), g.createdAt, g.updatedAt, g.icon,
+                                   g.kind?.rawValue])
     }
 
     static func planItem(_ id: String, _ db: Database) throws -> PlanItem? {

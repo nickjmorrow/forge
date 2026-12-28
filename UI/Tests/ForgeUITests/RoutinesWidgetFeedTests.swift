@@ -20,9 +20,9 @@ import Testing
         let m = try await model()
         await m.toggleGuideDone("stretch")
         let s = m.routinesWidgetSnapshot()
-        #expect(s.sessions[1] == .init(id: "upper", title: "Upper A", detail: "2 exercises"))
+        #expect(s.sessions[1] == .init(id: "upper", title: "Strength: Upper A", detail: "2 exercises"))
         #expect(s.sessions[2]?.id == "run")
-        #expect(s.sessions[2]?.detail == "Cardio")
+        #expect(s.sessions[2]?.detail == "Session")
         #expect(s.checks.map(\.id) == ["stretch", "run"])
         #expect(s.checks.map(\.showsOnlyWhenDone) == [nil, true])   // cardio shows in the widget only once ticked
         #expect(s.done == ["stretch"])

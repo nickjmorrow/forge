@@ -439,6 +439,58 @@ private final class RecordingStore: DraftStore, @unchecked Sendable {
     var saveCount: Int { lock.lock(); defer { lock.unlock() }; return saves.count }
 }
 
+@MainActor @Suite struct DoneOrderSessionTests {
+    private func session(fixedOrder: Bool? = nil, store: DraftStore? = nil) throws -> (WorkoutSession, Forge, [String]) {
+        let f = try lib()
+        var routine = chestRoutine()
+        routine.fixedOrder = fixedOrder
+        try f.perform([.putRoutine(routine)], author: .me)
+        return (try WorkoutSession.start(routine: routine, forge: f, store: store, now: t0), f, routine.exercises.map(\.exerciseID))
+    }
+
+    @Test func theOrderDoneBecomesTheRoutinesOrderAndTheSummaryKeepsTheOldOne() throws {
+        let (s, f, planned) = try session()
+        s.toggleComplete(exercise: 1, set: 0, now: t0)                       // the second exercise first
+        s.toggleComplete(exercise: 0, set: 0, now: t0)
+        let summary = try s.finish(now: t0.addingTimeInterval(60))
+        #expect(try f.routine(id: "r1")?.exercises.map(\.exerciseID) == [planned[1], planned[0]] + planned.dropFirst(2))
+        #expect(summary.orderBefore == planned)
+    }
+
+    @Test func doneInThePlannedOrderOrOnAnOffDayOrWithAFixedOrderNothingMoves() throws {
+        let (inOrder, f1, planned) = try session()
+        inOrder.toggleComplete(exercise: 0, set: 0, now: t0)
+        inOrder.toggleComplete(exercise: 1, set: 0, now: t0)
+        #expect(try inOrder.finish(now: t0.addingTimeInterval(60)).orderBefore == nil)
+        #expect(try f1.routine(id: "r1")?.exercises.map(\.exerciseID) == planned)
+
+        let (off, f2, _) = try session()
+        off.setOffDay(true)
+        off.toggleComplete(exercise: 1, set: 0, now: t0)
+        off.toggleComplete(exercise: 0, set: 0, now: t0)
+        #expect(try off.finish(now: t0.addingTimeInterval(60)).orderBefore == nil)
+        #expect(try f2.routine(id: "r1")?.exercises.map(\.exerciseID) == planned)
+
+        let (fixed, f3, _) = try session(fixedOrder: true)
+        fixed.toggleComplete(exercise: 1, set: 0, now: t0)
+        fixed.toggleComplete(exercise: 0, set: 0, now: t0)
+        #expect(try fixed.finish(now: t0.addingTimeInterval(60)).orderBefore == nil)
+        #expect(try f3.routine(id: "r1")?.exercises.map(\.exerciseID) == planned)
+    }
+
+    @Test func aTickTakenBackIsNotDoneAndTheOrderSurvivesARestart() throws {
+        let store = RecordingStore()
+        let (s, f, planned) = try session(store: store)
+        s.toggleComplete(exercise: 1, set: 0, now: t0)
+        s.toggleComplete(exercise: 1, set: 0, now: t0)                       // taken back
+        s.toggleComplete(exercise: 0, set: 0, now: t0)
+        s.toggleComplete(exercise: 1, set: 0, now: t0)
+        #expect(s.doneOrder == [planned[0], planned[1]])
+        s.flushDraft()
+        #expect(WorkoutSession.restore(forge: f, store: store)?.doneOrder == [planned[0], planned[1]])
+    }
+}
+
 @MainActor @Suite struct DraftSavingTests {
     private func started(_ store: DraftStore) throws -> WorkoutSession {
         try WorkoutSession.start(routine: chestRoutine(), forge: try lib(), store: store, now: t0)

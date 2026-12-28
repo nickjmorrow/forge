@@ -40,8 +40,15 @@ public struct MacRootView: View {
 
     public var body: some View {
         NavigationSplitView {
-            List(Section.allCases, selection: Binding<Section?>(get: { section }, set: { if let s = $0 { open(s) } })) { s in
-                Label(s.title, systemImage: s.icon).tag(s)
+            // The Library is everything kept to do again: strength workouts, cardio sessions, routines and the exercises.
+            List(selection: Binding<Section?>(get: { section }, set: { if let s = $0 { open(s) } })) {
+                ForEach([Section.dashboard, .history]) { s in Label(s.title, systemImage: s.icon).tag(s) }
+                SwiftUI.Section("Library") {
+                    ForEach([Section.routines, .cardio, .guides, .exercises]) { s in Label(s.title, systemImage: s.icon).tag(s) }
+                }
+                SwiftUI.Section {
+                    Label(Section.settings.title, systemImage: Section.settings.icon).tag(Section.settings)
+                }
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 190)
             .scrollContentBackground(.hidden)

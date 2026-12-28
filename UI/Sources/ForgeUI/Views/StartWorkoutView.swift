@@ -2,8 +2,8 @@ import ForgeCore
 import SharedUI
 import SwiftUI
 
-/// Home of the Workout tab when nothing is in progress. Today comes first: the day's strength workout (or cardio on a day
-/// without one) and the routines to check off. Below, everything else: Strength workouts to start, Cardio sessions to start
+/// Home of the Workout tab when nothing is in progress. Today comes first: the day's items in the order a day runs
+/// (mobility, strength, bodyweight, cardio, flexibility). Below, the Library: Strength workouts to start, Cardio sessions to start
 /// indoors or outdoors, every Routine (the bodyweight list logged through the day first), then the last weeks at a glance.
 public struct StartWorkoutView: View {
     @Environment(AppModel.self) private var model
@@ -32,7 +32,7 @@ public struct StartWorkoutView: View {
                     Section {
                         VStack(alignment: .leading, spacing: Space.m) {
                             Label("Welcome to Forge", systemImage: "flame.fill").textRole(.headline).foregroundStyle(ThemeColor.accent)
-                            Text("Bring your history over from Hevy (Settings → Hevy), or start with a set of common exercises and build your own workouts.")
+                            Text("Bring your history over from Hevy (Settings → Hevy), or start with a set of common exercises and build your Library from them.")
                                 .textRole(.secondary).foregroundStyle(ThemeColor.dim)
                             Button("Add starter exercises") { Task { await model.addStarterLibrary() } }.buttonStyle(.secondary(fills: false))
                         }
@@ -42,14 +42,18 @@ public struct StartWorkoutView: View {
                 // Today: what the day's plan offers, marked done in place once done. Nothing is said about other days.
                 // While reordering, Today steps aside and every list shows whole, so a drag saves the full order.
                 let today = model.today()
-                let todayGuides = isReordering ? [] : model.listedGuides
-                if !isReordering, !today.routines.isEmpty || !todayGuides.isEmpty {
+                if !isReordering, !today.items.isEmpty {
                     Section {
-                        ForEach(today.routines) { r in todayRow(r, done: today.doneIDs.contains(r.id)) }
-                        ForEach(todayGuides) { guide in
-                            HStack(spacing: Space.s) {
-                                NavigationLink(value: GuideRoute(id: guide.id, editable: true)) { GuideRow(guide: guide) }
-                                GuideDoneButton(guide: guide)
+                        if today.allDone { TodayDoneBanner(count: today.items.count) }
+                        ForEach(today.items) { item in
+                            switch item.source {
+                            case let .guide(guide):
+                                HStack(spacing: Space.s) {
+                                    NavigationLink(value: GuideRoute(id: guide.id, editable: true)) { GuideRow(guide: guide) }
+                                    GuideDoneButton(guide: guide)
+                                }
+                            case let .routine(r):
+                                if item.kind == .bodyweight { bodyweightRow(r, item) } else { todayRow(r, label: item.label, done: item.isDone) }
                             }
                         }
                     } header: {
@@ -63,6 +67,11 @@ public struct StartWorkoutView: View {
                 }
                 let inToday = isReordering ? [] : Set(today.routines.map(\.id))
                 let strength = model.routines(.strength).filter { !inToday.contains($0.id) }
+                // The Library: everything kept to do again, by kind. Its name stands over the three lists.
+                Section {} header: {
+                    Text("Library").textRole(.titleSmall).foregroundStyle(ThemeColor.text).textCase(nil)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 Section("Strength") {
                     ForEach(strength) { r in routineRow(r) { model.startWorkout(routine: r) } }
                         .onMove { source, destination in Task { await model.moveRoutines(in: strength.map(\.id), from: source, to: destination) } }
@@ -112,11 +121,11 @@ public struct StartWorkoutView: View {
 
     /// A Today row reads like the routines to check off under it: the name, then a circle that fills once the session is
     /// logged today. The circle is no shortcut to logging: tapping it, like the row, starts the session.
-    private func todayRow(_ r: Routine, done: Bool) -> some View {
+    private func todayRow(_ r: Routine, label: String, done: Bool) -> some View {
         Button { start(r) } label: {
             HStack(spacing: Space.m) {
                 IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
-                Text(r.title).textRole(.headline).foregroundStyle(ThemeColor.text)
+                Text(label).textRole(.headline).foregroundStyle(ThemeColor.text)
                 Spacer(minLength: 0)
                 CheckCircle(isDone: done)
                     .frame(minWidth: Target.minimum, minHeight: Target.minimum)
@@ -124,13 +133,27 @@ public struct StartWorkoutView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel(done ? "\(r.title), done today" : r.title)
+        .accessibilityLabel(done ? "\(label), done today" : label)
         .accessibilityHint("Starts this session")
         .contextMenu {
             cardioDoneButton(r)
             Button("Edit", systemImage: "pencil") { editing = EditTarget(routine: r) }
             Button("Duplicate", systemImage: "plus.square.on.square") { Task { await model.duplicateRoutine(id: r.id) } }
         }
+    }
+
+    /// A bodyweight list due today: the row opens the list to log sets; its circle fills once every exercise has one.
+    private func bodyweightRow(_ r: Routine, _ item: AppModel.TodayItem) -> some View {
+        NavigationLink(value: DailySetsRoute(id: r.id)) {
+            HStack(spacing: Space.m) {
+                IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
+                Text(item.label).textRole(.headline).foregroundStyle(ThemeColor.text)
+                Spacer(minLength: 0)
+                CheckCircle(isDone: item.isDone).frame(minWidth: Target.minimum, minHeight: Target.minimum)
+            }
+        }
+        .accessibilityLabel(item.isDone ? "\(item.label), done today" : item.label)
+        .accessibilityHint("Opens the list to log sets")
     }
 
     /// For a cardio routine: tick it done today without starting a session, or take that tick away. Not offered once a

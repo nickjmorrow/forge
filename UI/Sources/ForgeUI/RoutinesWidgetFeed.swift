@@ -9,12 +9,13 @@ public extension AppModel {
         var sessions: [Int: RoutinesSnapshot.Session] = [:]
         for weekday in 1...7 {
             guard let r = Self.todaysRoutines(strength: routines(.strength), cardio: routines(.cardio), weekday: weekday).first else { continue }
-            sessions[weekday] = .init(id: r.id, title: r.title, detail: sessionDetail(r))
+            let alternatives = r.slot(in: routines).subtracting([r.id]).sorted()
+            sessions[weekday] = .init(id: r.id, title: entryName(r), detail: sessionDetail(r), alternatives: alternatives.isEmpty ? nil : alternatives)
         }
         let day = RoutinesWidget.dayString(now, calendar: calendar)
         let checksDone = guideDays.filter { $0.date == day }.map(\.guideID)
-        let checks = listedGuides.map { RoutinesSnapshot.Check(id: $0.id, title: $0.title, icon: $0.shownIcon) }
-            + routines(.cardio).map { RoutinesSnapshot.Check(id: $0.id, title: $0.title, icon: $0.shownIcon, showsOnlyWhenDone: true) }
+        let checks = listedGuides.map { RoutinesSnapshot.Check(id: $0.id, title: entryName($0), icon: $0.shownIcon) }
+            + routines(.cardio).map { RoutinesSnapshot.Check(id: $0.id, title: entryName($0), icon: $0.shownIcon, showsOnlyWhenDone: true) }
         return RoutinesSnapshot(sessions: sessions, checks: checks, day: day, done: today(now: now, calendar: calendar).doneIDs.union(checksDone))
     }
 
@@ -38,7 +39,7 @@ public extension AppModel {
     }
 
     private func sessionDetail(_ r: Routine) -> String {
-        if kind(of: r) == .cardio { return "Cardio" }
+        if kind(of: r) == .cardio { return r.place == .indoor ? "Indoors" : r.place == .outdoor ? "Outdoors" : "Session" }
         return r.exercises.count == 1 ? "1 exercise" : "\(r.exercises.count) exercises"
     }
 }

@@ -66,12 +66,12 @@ public struct HistoryView: View {
     /// The selected day's done marks: what was ticked off, with the time it was. The month list stays workouts only.
     private var marks: [GuideDone] {
         guard let day = selectedDay else { return [] }
-        return HistoryCalendar.marks(on: day, in: model.guideDays, calendar: calendar).filter { model.title(ofMarked: $0.guideID) != nil }
+        return HistoryCalendar.marks(on: day, in: model.guideDays, calendar: calendar).filter { model.entryName(ofMarked: $0.guideID) != nil }
     }
 
     private func markRow(_ mark: GuideDone) -> some View {
         let time = HistoryCalendar.completionTime(of: mark, calendar: calendar)
-        return ListRow(model.title(ofMarked: mark.guideID) ?? "", subtitle: time.map { "Done at " + $0.formatted(date: .omitted, time: .shortened) } ?? "Done")
+        return ListRow(model.entryName(ofMarked: mark.guideID) ?? "", subtitle: time.map { "Done at " + $0.formatted(date: .omitted, time: .shortened) } ?? "Done")
             .rowsInList()
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button("Unmark") {
@@ -280,7 +280,7 @@ struct WorkoutRow: View {
                 workout.isOffDay ? "Off day" : nil].compactMap { $0 }.joined(separator: " · ")
         let exercises = workout.exercises.map { model.name(for: $0.exerciseID) }.joined(separator: ", ")
         // The subtitle is two lines at most: the facts, then the exercises (cut short when long).
-        ListRow(workout.title, subtitle: exercises.isEmpty ? meta : meta + "\n" + exercises)
+        ListRow(model.entryName(workout), subtitle: exercises.isEmpty ? meta : meta + "\n" + exercises)
     }
 }
 

@@ -54,6 +54,11 @@ public struct RoutineInput: Codable, Sendable {
     public var place: String?
     /// The weekdays it is usually done, 1 (Monday) to 7 (Sunday). Left out keeps them; [] clears them.
     public var days: [Int]?
+    /// Ids of routines that are versions of the same thing (an indoor and an outdoor run): any one done fills the day's
+    /// slot. Left out keeps them; [] clears them.
+    public var alternatives: [String]?
+    /// True keeps the exercises in the order written (finishing a workout never reorders them). Left out keeps it.
+    public var fixedOrder: Bool?
 }
 
 public struct WorkoutInput: Codable, Sendable {
@@ -150,6 +155,8 @@ extension Forge {
             if let kind = input.kind { routine.kind = try Self.kind(kind) }
             if let place = input.place { routine.place = try Self.place(place) }
             if let days = input.days { routine.days = try Self.days(days) }
+            if let alternatives = input.alternatives { routine.alternatives = try self.alternatives(alternatives, of: id) }
+            if let fixedOrder = input.fixedOrder { routine.fixedOrder = fixedOrder ? true : nil }
         } else {
             let count = try routines().count
             routine = Routine(id: input.id ?? UUID().uuidString, title: input.title, folder: input.folder, position: input.position ?? count,
@@ -157,7 +164,8 @@ extension Forge {
                               icon: try RoutineIcon.normalized(input.icon) ?? RoutineIcon.suggested(for: input.title, isGuide: false),
                               before: try input.before.flatMap(normalized), after: try input.after.flatMap(normalized),
                               kind: try input.kind.flatMap(Self.kind), place: try input.place.flatMap(Self.place),
-                              days: try input.days.flatMap(Self.days))
+                              days: try input.days.flatMap(Self.days),
+                              alternatives: try input.alternatives.flatMap { try self.alternatives($0, of: input.id) }, fixedOrder: input.fixedOrder)
         }
         routine.exercises = blocks
         routine.updatedAt = now
@@ -170,6 +178,14 @@ extension Forge {
         if text.isEmpty { return nil }
         guard let place = CardioPlace(rawValue: text) else { throw ForgeError.invalid("place is \"indoor\" or \"outdoor\"") }
         return place
+    }
+
+    /// A routine's alternatives without repeats or itself; none is nil. Each must be an existing routine.
+    func alternatives(_ ids: [String], of routineID: String?) throws -> [String]? {
+        var seen = Set<String>()
+        let kept = ids.filter { $0 != routineID && seen.insert($0).inserted }
+        if let unknown = try kept.first(where: { try routine(id: $0) == nil }) { throw ForgeError.notFound("routine \(unknown)") }
+        return kept.isEmpty ? nil : kept
     }
 
     /// Weekdays sorted without repeats; none is nil. Each must be 1 (Monday) to 7 (Sunday).

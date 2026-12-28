@@ -9,15 +9,19 @@ struct AlsoTodayView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let guides = model.listedGuides, cardio = model.routines(.cardio)
-        if !guides.isEmpty || !cardio.isEmpty {
+        let items = model.alsoToday()
+        if !items.isEmpty {
             VStack(alignment: .leading, spacing: Space.xs) {
                 Label("Also today", systemImage: "checklist")
                     .textRole(.secondary)
                     .foregroundStyle(ThemeColor.dim)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(guides) { GuideBlock(guide: $0) }
-                ForEach(cardio) { CardioCheck(routine: $0) }
+                ForEach(items) { item in
+                    switch item.source {
+                    case let .guide(guide): GuideBlock(guide: guide)
+                    case let .routine(routine): CardioCheck(routine: routine)
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Space.m).padding(.vertical, Space.s)
@@ -37,13 +41,10 @@ private struct CardioCheck: View {
         Button { Task { await model.toggleCardioDone(routine) } } label: {
             HStack(spacing: Space.xs) {
                 CheckCircle(isDone: done).frame(width: Target.minimum, height: Target.minimum)
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text(routine.title).textRole(.headline)
-                        .foregroundStyle(done ? ThemeColor.dim : ThemeColor.text)
-                        .strikethrough(done)
-                        .multilineTextAlignment(.leading)
-                    Text("Cardio").textRole(.footnote).foregroundStyle(ThemeColor.dim)
-                }
+                Text(model.entryName(routine)).textRole(.headline)
+                    .foregroundStyle(done ? ThemeColor.dim : ThemeColor.text)
+                    .strikethrough(done)
+                    .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .frame(minHeight: Target.minimum)
@@ -52,7 +53,7 @@ private struct CardioCheck: View {
         .buttonStyle(.pressable)
         .padding(.vertical, Space.xs)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(done ? "\(routine.title), done today" : "Mark \(routine.title) done today")
+        .accessibilityLabel(done ? "\(model.entryName(routine)), done today" : "Mark \(model.entryName(routine)) done today")
         .accessibilityHint(model.isGuideDone(routine.id) ? "Takes the mark away" : "")
         .accessibilityAddTraits(.isButton)
         #if os(iOS)

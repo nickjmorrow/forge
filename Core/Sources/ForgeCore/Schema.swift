@@ -179,6 +179,15 @@ enum Schema {
             // Main lifts, which stand out in routines and workouts. Nothing stored changes.
             try db.execute(sql: "ALTER TABLE exercises ADD COLUMN is_main_lift INTEGER NOT NULL DEFAULT 0")
         }
+        m.registerMigration("v18") { db in
+            // A routine's alternatives (a JSON array of routine ids) and its fixed-order switch, and a guide's kind.
+            // Nothing stored changes.
+            try db.execute(sql: """
+            ALTER TABLE routines ADD COLUMN alternatives TEXT;
+            ALTER TABLE routines ADD COLUMN fixed_order INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE guides ADD COLUMN kind TEXT;
+            """)
+        }
     }
 
     /// The tables of the first version (v1).

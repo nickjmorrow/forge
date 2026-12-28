@@ -65,7 +65,8 @@ struct PrepSectionView: View {
 
     @ViewBuilder private func stepRow(_ step: PrepStep) -> some View {
         if embedsGuides, let guideID = step.guideID, let guide = model.guides.first(where: { $0.id == guideID }) {
-            GuideBlock(guide: guide)
+            // The warm-up opens unfolded when a workout starts, so its moves are on screen without a tap; done, it stays folded.
+            GuideBlock(guide: guide, isExpanded: !model.isGuideDone(guide.id))
         } else if let guideID = step.guideID, model.guides.contains(where: { $0.id == guideID }) {
             Button { openGuide = GuideTarget(id: guideID) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
@@ -115,7 +116,7 @@ struct GuideBlock: View {
                 Button { isExpanded.toggle() } label: {
                     HStack(spacing: Space.s) {
                         VStack(alignment: .leading, spacing: Space.xxs) {
-                            Text(guide.title).textRole(.headline)
+                            Text(model.entryName(guide)).textRole(.headline)
                                 .foregroundStyle(done ? ThemeColor.dim : ThemeColor.text)
                                 .strikethrough(done)
                             Text(guide.summary).textRole(.footnote).foregroundStyle(ThemeColor.dim)
@@ -167,6 +168,7 @@ struct GuideBlock: View {
             .accessibilityHidden(true)
             Text(step.name).textRole(.secondary).foregroundStyle(ThemeColor.text).multilineTextAlignment(.leading)
             Spacer(minLength: Space.s)
+            if step.goal != nil { Image(systemName: "flag.fill").textRole(.caption).foregroundStyle(ThemeColor.accent).accessibilityHidden(true) }
             if step.cue != nil {
                 Image(systemName: "chevron.down").textRole(.caption, weight: .semibold).foregroundStyle(ThemeColor.dim)
                     .rotationEffect(.degrees(shows ? 180 : 0))
@@ -180,11 +182,11 @@ struct GuideBlock: View {
             VStack(alignment: .leading, spacing: 0) {
                 Button { shownMove = shows ? nil : index } label: { row }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel(step.name)
+                    .accessibilityLabel(step.goal.map { "\(step.name), for \($0)" } ?? step.name)
                     .accessibilityValue(shows ? cue : "")
                     .accessibilityHint(shows ? "Hides how to do it" : "Shows how to do it")
                 if shows {
-                    Text(GuideEdits.linked(cue)).textRole(.footnote).foregroundStyle(ThemeColor.dim).fixedSize(horizontal: false, vertical: true)
+                    Text(GuideEdits.linked(step.goal.map { "For \($0). " + cue } ?? cue)).textRole(.footnote).foregroundStyle(ThemeColor.dim).fixedSize(horizontal: false, vertical: true)
                         .padding(.leading, Space.m + tileSize + Space.m).padding(.trailing, Space.m).padding(.bottom, Space.s)
                         .accessibilityHidden(true)
                         .transition(.opacity)

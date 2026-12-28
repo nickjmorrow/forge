@@ -38,6 +38,10 @@ struct GuideContent: View {
                                     }
                                 }
                                 .accessibilityElement(children: .combine)
+                                if let goal = step.goal {
+                                    Spacer(minLength: 0)
+                                    GoalTag(goal: goal)
+                                }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, Space.l).padding(.vertical, Space.m)
@@ -77,12 +81,13 @@ private struct StepFigure: View {
 
 /// One line in a list of guides: its name and how long it is, with nothing under the name.
 struct GuideRow: View {
+    @Environment(AppModel.self) private var model
     let guide: Guide
 
     var body: some View {
         HStack(spacing: Space.m) {
             IconTile(systemImage: guide.shownIcon).accessibilityHidden(true)
-            Text(guide.title).textRole(.headline).foregroundStyle(ThemeColor.text)
+            Text(model.entryName(guide)).textRole(.headline).foregroundStyle(ThemeColor.text)
             Spacer(minLength: 8)
             Text(GuideEdits.stepsLabel(guide.stepCount)).textRole(.secondary).foregroundStyle(ThemeColor.dim)
         }

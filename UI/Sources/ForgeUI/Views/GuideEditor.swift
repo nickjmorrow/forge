@@ -90,6 +90,8 @@ struct GuideEditor: View {
                                 .onSubmit { if i == draft.sections[s].steps.count - 1, !stepName(s, i).wrappedValue.isEmpty { addStep(to: s) } }
                             field("Cue: how to do it (optional)", text: stepCue(s, i), axis: .vertical)
                                 .textRole(.secondary).foregroundStyle(ThemeColor.dim)
+                            field("Tag: what it's for, e.g. a sport (optional)", text: stepGoal(s, i))
+                                .textRole(.secondary).foregroundStyle(ThemeColor.dim)
                         }
                         #if os(macOS)
                         Button { removeStep(s, i) } label: { Image(systemName: "minus.circle") }
@@ -98,6 +100,12 @@ struct GuideEditor: View {
                     }
                 }
                 .onDelete { offsets in draft.sections[s].steps.remove(atOffsets: offsets) }
+                // A step drags to a new place in its section right here: press and hold on the phone, drag on the Mac.
+                // Reorder (above) is for moving between sections.
+                .onMove { source, destination in
+                    focus = nil
+                    draft.sections[s].steps.move(fromOffsets: source, toOffset: destination)
+                }
                 Button { addStep(to: s) } label: { Label("Add Step", systemImage: "plus") }
                 Button(role: .destructive) {
                     if draft.sections[s].steps.contains(where: { !$0.name.isEmpty }) { deletingSection = s } else { removeSection(s) }
@@ -145,6 +153,10 @@ struct GuideEditor: View {
 
     private func stepName(_ s: Int, _ i: Int) -> Binding<String> {
         Binding(get: { has(s, i) ? draft.sections[s].steps[i].name : "" }, set: { if has(s, i) { draft.sections[s].steps[i].name = $0 } })
+    }
+
+    private func stepGoal(_ s: Int, _ i: Int) -> Binding<String> {
+        Binding(get: { has(s, i) ? draft.sections[s].steps[i].goal ?? "" : "" }, set: { if has(s, i) { draft.sections[s].steps[i].goal = $0 } })
     }
 
     private func stepCue(_ s: Int, _ i: Int) -> Binding<String> {
