@@ -65,8 +65,7 @@ struct PrepSectionView: View {
 
     @ViewBuilder private func stepRow(_ step: PrepStep) -> some View {
         if embedsGuides, let guideID = step.guideID, let guide = model.guides.first(where: { $0.id == guideID }) {
-            // The warm-up opens unfolded when a workout starts, so its moves are on screen without a tap; done, it stays folded.
-            GuideBlock(guide: guide, isExpanded: !model.isGuideDone(guide.id))
+            GuideBlock(guide: guide, isExpanded: model.opensUnfolded(guide))
         } else if let guideID = step.guideID, model.guides.contains(where: { $0.id == guideID }) {
             Button { openGuide = GuideTarget(id: guideID) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: Space.xs) {

@@ -525,6 +525,10 @@ public final class AppModel {
 
     // MARK: guide days
 
+    /// Whether a guide inside a workout (the warm-up) starts with its moves showing: yes until it is done today, so they
+    /// are on screen without a tap when the workout starts; done, it stays folded.
+    public func opensUnfolded(_ guide: Guide, on date: Date = Date()) -> Bool { !isGuideDone(guide.id, on: date) }
+
     public func isGuideDone(_ id: String, on date: Date = Date()) -> Bool {
         let day = Forge.dayString(date)
         return guideDays.contains { $0.guideID == id && $0.date == day }

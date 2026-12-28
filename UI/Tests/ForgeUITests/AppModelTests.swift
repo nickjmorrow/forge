@@ -424,6 +424,7 @@ final class Gate: @unchecked Sendable {
         let daily = Routine(id: "daily", title: "Daily", exercises: [ExerciseBlock(exerciseID: "pushup"), ExerciseBlock(exerciseID: "plank")], kind: .bodyweight, days: [5])
         await m.saveRoutine(daily)
         #expect(m.today(now: day, calendar: c).items.map(\.id) == ["daily"])
+        #expect(m.alsoToday(now: day, calendar: c).map(\.id) == ["daily"])   // an open workout offers it too, as a row that opens it
         #expect(m.today(now: c.date(byAdding: .day, value: 1, to: day)!, calendar: c).items.isEmpty)
         try m.forge.logBodyweightSet(routine: daily, exerciseID: "pushup", set: SetEntry(reps: 10), now: day, calendar: c, author: .me)
         await m.reload()
@@ -431,6 +432,34 @@ final class Gate: @unchecked Sendable {
         try m.forge.logBodyweightSet(routine: daily, exerciseID: "plank", set: SetEntry(durationSeconds: 30), now: day, calendar: c, author: .me)
         await m.reload()
         #expect(m.today(now: day, calendar: c).allDone)
+    }
+
+    @Test func keepTheOldOrderPutsTheRoutineBackAsItWasBeforeTheWorkout() async throws {
+        let m = try model()
+        try m.forge.perform([.putExercise(Exercise(id: "a", name: "Squat")), .putExercise(Exercise(id: "b", name: "Lunge"))], author: .me)
+        let set = [SetEntry(weightKg: 20, reps: 5)]
+        await m.saveRoutine(Routine(id: "r", title: "Lower A", exercises: [ExerciseBlock(exerciseID: "a", sets: set), ExerciseBlock(exerciseID: "b", sets: set)]))
+        m.startWorkout(routine: m.routines.first { $0.id == "r" })
+        let s = try #require(m.session)
+        s.toggleComplete(exercise: 1, set: 0)
+        s.toggleComplete(exercise: 0, set: 0)
+        #expect(try await m.finishWorkout().orderBefore == ["a", "b"])
+        #expect(m.routines.first { $0.id == "r" }?.exercises.map(\.exerciseID) == ["b", "a"])
+        await m.keepOldOrder()
+        #expect(m.routines.first { $0.id == "r" }?.exercises.map(\.exerciseID) == ["a", "b"])
+        #expect(m.lastSummary?.orderBefore == nil)                           // the offer is spent
+        #expect(m.workouts.count == 1)                                       // the workout itself stays saved
+    }
+
+    @Test func theWarmUpOpensUnfoldedUntilItIsDoneToday() async throws {
+        let m = try model()
+        let warmUp = Guide(id: "warm", title: "Warm-up", position: 0, sections: [GuideSection(title: "", steps: [GuideStep(name: "Arm Circles")])])
+        #expect(await m.saveGuide(warmUp))
+        #expect(m.opensUnfolded(warmUp))
+        await m.toggleGuideDone("warm")
+        #expect(!m.opensUnfolded(warmUp))
+        await m.toggleGuideDone("warm")
+        #expect(m.opensUnfolded(warmUp))
     }
 
     @Test func tickingOneAlternativeTakesTheOtherOffTodayAndUntickingBringsItBack() async throws {

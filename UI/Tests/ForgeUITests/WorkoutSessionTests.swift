@@ -489,6 +489,36 @@ private final class RecordingStore: DraftStore, @unchecked Sendable {
         s.flushDraft()
         #expect(WorkoutSession.restore(forge: f, store: store)?.doneOrder == [planned[0], planned[1]])
     }
+
+    @Test func anExerciseSwappedForOneThatIsNotItsAlternativeLeavesItsSlotInPlace() throws {
+        let (s, f, planned) = try session()
+        s.swapExercise(at: 1, with: "row")                                   // not an alternative of the second exercise
+        s.toggleComplete(exercise: 1, set: 0, now: t0)
+        s.toggleComplete(exercise: 0, set: 0, now: t0)
+        #expect(try s.finish(now: t0.addingTimeInterval(60)).orderBefore == nil)
+        #expect(try f.routine(id: "r1")?.exercises.map(\.exerciseID) == planned)
+    }
+
+    @Test func aTickMadeBeforeTheSwapDoesNotCountForTheExerciseSwappedOut() throws {
+        let (s, f, planned) = try session()
+        s.toggleComplete(exercise: 1, set: 0, now: t0)                       // ticked, then swapped out: its ticks are cleared
+        s.swapExercise(at: 1, with: "row")
+        #expect(s.doneOrder.isEmpty)
+        s.toggleComplete(exercise: 0, set: 0, now: t0)
+        #expect(try s.finish(now: t0.addingTimeInterval(60)).orderBefore == nil)
+        #expect(try f.routine(id: "r1")?.exercises.map(\.exerciseID) == planned)
+    }
+
+    @Test func aDiscardedWorkoutLeavesTheRoutinesOrderAlone() throws {
+        let store = RecordingStore()
+        let (s, f, planned) = try session(store: store)
+        s.toggleComplete(exercise: 1, set: 0, now: t0)
+        s.toggleComplete(exercise: 0, set: 0, now: t0)
+        s.discard()
+        #expect(try f.routine(id: "r1")?.exercises.map(\.exerciseID) == planned)
+        #expect(try f.workouts().isEmpty)
+        #expect(WorkoutSession.restore(forge: f, store: store) == nil)       // nothing left to carry the order into a later finish
+    }
 }
 
 @MainActor @Suite struct DraftSavingTests {

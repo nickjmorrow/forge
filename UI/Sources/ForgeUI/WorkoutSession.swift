@@ -251,8 +251,11 @@ public final class WorkoutSession {
     /// Replaces the exercise but keeps the planned weights and reps; completion is cleared.
     public func swapExercise(at index: Int, with id: String) {
         guard workout.exercises.indices.contains(index) else { return }
+        let old = workout.exercises[index].exerciseID
         workout.exercises[index].exerciseID = id
         for j in workout.exercises[index].sets.indices { workout.exercises[index].sets[j].completed = false }
+        // Its ticks went with it, so the exercise swapped out hasn't been done (unless it is in the workout twice).
+        if !workout.exercises.contains(where: { $0.exerciseID == old && $0.sets.contains(where: \.completed) }) { doneOrder.removeAll { $0 == old } }
         loadPrevious(id)
         revision += 1
         persist()
