@@ -67,6 +67,8 @@ struct SetFieldHint: Equatable {
     var stepsUp: Bool
     /// "Weight, suggested 62.5, last time 60".
     var spoken: String
+    /// What this column was last time, drawn small inside the input; nil when there is no last time.
+    var last: String?
 
     static func make(column: SetColumn, entry: SetEntry, previous: SetEntry?, unit: WeightUnit) -> SetFieldHint {
         let suggested = entry.target.map { SetEntry(weightKg: $0.weightKg, reps: $0.reps) }
@@ -75,7 +77,16 @@ struct SetFieldHint: Equatable {
         var stepsUp = false
         if let suggested, let previous, let now = column.number(of: suggested), let before = column.number(of: previous) { stepsUp = now > before }
         let spoken = [column.spokenName, suggestedText.map { "suggested \($0)" }, lastText.map { "last time \($0)" }].compactMap(\.self).joined(separator: ", ")
-        return SetFieldHint(placeholder: suggestedText ?? lastText ?? "", stepsUp: stepsUp, spoken: spoken)
+        return SetFieldHint(placeholder: suggestedText ?? lastText ?? "", stepsUp: stepsUp, spoken: spoken, last: lastText)
+    }
+
+    /// What an input carries beside its number: a ramp set's share of the working weight (on its first input, in place
+    /// of a last time), else last time's number, with an arrow while today's asks for more and a seal once the target is met.
+    func mark(entry: SetEntry, isFirst: Bool) -> FieldMark? {
+        if let share = entry.rampPercent { return isFirst ? FieldMark(text: "\(Int((share * 100).rounded()))%") : nil }
+        guard let last else { return nil }
+        if let target = entry.target, Overload.hit(target, entry) { return FieldMark(text: last, kind: isFirst ? .met : .plain) }
+        return FieldMark(text: last, kind: stepsUp && !entry.completed ? .stepUp : .plain)
     }
 }
 

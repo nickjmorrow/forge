@@ -38,32 +38,26 @@ struct RunEntryView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in sectionRow(index: index, row: row) }
-                        .onDelete { offsets in
-                            rows.remove(atOffsets: offsets)
-                            if rows.isEmpty { rows = [Row()] }
-                        }
+            ScrollView {
+                VStack(spacing: Space.m) {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in sectionCard(index: index, row: row) }
                     Button { add() } label: { Label("Add Section", systemImage: "plus") }
-                } footer: {
-                    Text("Type what the treadmill showed. Add a section if it was reset part-way.")
-                }
-                .listRowBackground(ThemeColor.card.view)
-                Section {
-                    LabeledContent("Total") { Text(totalText).textRole(.figureCallout).foregroundStyle(ThemeColor.text) }
-                        .accessibilityElement(children: .combine)
-                }
-                .listRowBackground(ThemeColor.card.view)
-                if model.session == nil, model.cardio == nil, model.runToday(of: routine) == nil {
-                    Section {
-                        Button { dismiss(); model.startCardioTimer(routine) } label: { Label("Use a Timer Instead", systemImage: "stopwatch") }
+                        .buttonStyle(DashedAddButtonStyle())
+                        .accessibilityHint("For a treadmill that was reset part-way")
+                    totalCard
+                    if model.session == nil, model.cardio == nil, model.runToday(of: routine) == nil {
+                        Button { dismiss(); model.startCardioTimer(routine) } label: {
+                            Label("Use a Timer Instead", systemImage: "stopwatch").textRole(.footnote).foregroundStyle(ThemeColor.dim)
+                                .frame(minHeight: Target.minimum).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.pressable)
+                        .padding(.top, Space.l)
                     }
-                    .listRowBackground(ThemeColor.card.view)
                 }
+                .padding(Space.l)
+                .animate(value: rows.map(\.id))
             }
-            .formStyle(.grouped)
-            .listSurface()
+            .screenSurface()
             .navigationTitle(routine.title)
             .inlineTitle()
             .toolbar {
@@ -104,36 +98,75 @@ struct RunEntryView: View {
                     : IndoorRun.pace(seconds: seconds, meters: meters, unit: model.unit).map { "\($0) /\(unitName)" }].compactMap(\.self).joined(separator: " · ")
     }
 
-    private func sectionRow(index: Int, row: Row) -> some View {
+    /// The run's sum, on a card warmed by the accent so it reads as the result.
+    private var totalCard: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+        return VStack(alignment: .leading, spacing: Space.xs) {
+            Text("TOTAL").textRole(.label).foregroundStyle(ThemeColor.accent)
+            Text(totalText).textRole(.figureMedium).foregroundStyle(ThemeColor.text).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Space.m)
+        .background(shape.fill(ThemeColor.accent.soft()))
+        .overlay(shape.strokeBorder(ThemeColor.accent.opacity(0.34), lineWidth: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Total \(totalText)")
+    }
+
+    private func sectionCard(index: Int, row: Row) -> some View {
         let section = Self.section(row, unit: model.unit)
         let binding = Binding(get: { rows.first { $0.id == row.id } ?? row }, set: { new in if let i = rows.firstIndex(where: { $0.id == row.id }) { rows[i] = new } })
-        return VStack(alignment: .leading, spacing: Space.xs) {
+        return VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
-                Text("\(index + 1)").textRole(.headline).monospacedDigit().foregroundStyle(ThemeColor.dim).frame(width: 20, alignment: .leading)
+                Text("\(index + 1)").textRole(.figureSmall).fontWeight(.semibold).foregroundStyle(ThemeColor.text)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(ThemeColor.field)).overlay(Circle().strokeBorder(ThemeColor.line, lineWidth: 1))
                     .accessibilityHidden(true)
-                field(binding.distance, prompt: unitName, focus: .distance(row.id), label: "Section \(index + 1) distance, \(model.unit == .lb ? "miles" : "kilometers")")
+                Text("Section \(index + 1)").textRole(.columnHeader).foregroundStyle(ThemeColor.dim).accessibilityAddTraits(.isHeader)
+                Spacer()
+                if let pace = IndoorRun.pace(seconds: section.seconds, meters: section.meters, unit: model.unit) {
+                    Text("\(pace) /\(unitName)").textRole(.figureFootnote).foregroundStyle(ThemeColor.dim)
+                        .accessibilityLabel("Pace \(pace) per \(model.unit == .lb ? "mile" : "kilometer")")
+                }
+                // Not in the design: a second section has to be removable, and a card can't be swiped away.
+                if rows.count > 1 {
+                    Button { rows.removeAll { $0.id == row.id } } label: {
+                        Image(systemName: "xmark").textRole(.caption).foregroundStyle(ThemeColor.dim)
+                            .frame(width: Target.minimum, height: 22).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Remove section \(index + 1)")
+                }
+            }
+            HStack(spacing: Space.s) {
+                field(binding.distance, title: "DISTANCE", unit: unitName, focus: .distance(row.id),
+                      label: "Section \(index + 1) distance, \(model.unit == .lb ? "miles" : "kilometers")")
                     .numericKeyboard()
-                field(binding.time, prompt: "min:sec", focus: .time(row.id), label: "Section \(index + 1) time, minutes and seconds")
+                field(binding.time, title: "TIME", unit: "min", focus: .time(row.id), label: "Section \(index + 1) time, minutes and seconds")
                     #if os(iOS)
                     .keyboardType(.numbersAndPunctuation)
                     #endif
             }
             if Self.isMalformed(row, unit: model.unit) {
                 Text("Can't read that. Time is minutes, or min:sec.").textRole(.footnote).foregroundStyle(ThemeColor.warning)
-            } else if let pace = IndoorRun.pace(seconds: section.seconds, meters: section.meters, unit: model.unit) {
-                Text("\(pace) /\(unitName)").textRole(.footnote).foregroundStyle(ThemeColor.dim).padding(.leading, 20 + Space.s)
-                    .accessibilityLabel("Pace \(pace) per \(model.unit == .lb ? "mile" : "kilometer")")
             }
         }
+        .cardSurface()
     }
 
-    private func field(_ text: Binding<String>, prompt: String, focus field: Field, label: String) -> some View {
-        TextField("", text: text, prompt: Text(prompt).foregroundStyle(ThemeColor.dim))
-            .focused($focus, equals: field)
-            .textRole(.figure)
-            .multilineTextAlignment(.center)
-            .textFieldStyle(.plain)
-            .fieldSurface(isFocused: focus == field)
-            .accessibilityLabel(label)
+    /// An input with its name over the number and its unit at the trailing edge, all inside the one box.
+    private func field(_ text: Binding<String>, title: String, unit: String, focus field: Field, label: String) -> some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            Text(title).textRole(.label).foregroundStyle(ThemeColor.dim).accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                TextField("", text: text, prompt: Text("0").foregroundStyle(ThemeColor.faint))
+                    .focused($focus, equals: field)
+                    .textRole(.figure)
+                    .textFieldStyle(.plain)
+                    .accessibilityLabel(label)
+                Text(unit).textRole(.caption).foregroundStyle(ThemeColor.dim).accessibilityHidden(true)
+            }
+        }
+        .fieldSurface(isFocused: focus == field)
     }
 }

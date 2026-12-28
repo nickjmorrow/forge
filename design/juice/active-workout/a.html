@@ -1,0 +1,1589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Forge — Active Workout Screens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-page: #000000;
+    --bg-glow: #0a0602;
+    --bezel: #292525;
+    --bezel-edge: #aa502b;
+    --inner-outline: #666666;
+    --ink: #f3f3f2;
+    --ink-white: #ffffff;
+    --muted: #929292;
+    --dim: #666666;
+    --hairline: rgba(255, 255, 255, 0.08);
+    --hairline-strong: #252525;
+    --accent: #ff511b;
+    --accent-soft: rgba(255, 81, 27, 0.14);
+    --surface-pill: #272727;
+    --surface-card: rgba(36, 35, 34, 0.62);
+    --surface-row: rgba(41, 41, 41, 0.85);
+    --surface-input: rgba(20, 20, 20, 0.72);
+    --surface-btn: #242424;
+    --surface-sheet: rgba(34, 34, 34, 0.94);
+    --check-done: #171717;
+    --check-treadmill: #202020;
+    --timer-link: #151515;
+    --keypad-bg: #161616;
+    --keypad-key: #242424;
+    --keypad-ink: #dddddd;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html, body {
+    background-color: var(--bg-page);
+    color: var(--ink);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body {
+    background-image:
+      radial-gradient(ellipse 75% 42% at 50% 0%, rgba(255, 81, 27, 0.09) 0%, rgba(10, 6, 2, 0.6) 45%, #000000 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 32px 56px;
+  }
+
+  .stage {
+    width: 100%;
+    max-width: 1300px;
+    display: grid;
+    grid-template-columns: repeat(3, 402px);
+    justify-content: center;
+    gap: 32px;
+    align-items: start;
+  }
+
+  .phone-unit {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    opacity: 0;
+    transform: translateY(24px);
+    animation: phoneRise 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .phone-unit:nth-child(2) {
+    animation-delay: 80ms;
+  }
+
+  .phone-unit:nth-child(3) {
+    animation-delay: 40ms;
+  }
+
+  @keyframes phoneRise {
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .screen-caption {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* Phone Frames */
+  .phone-frame {
+    width: 402px;
+    height: 853px;
+    position: relative;
+    background: #000000;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+
+  .phone-frame.outer {
+    border-radius: 50px;
+    border: 8px solid var(--bezel);
+    outline: 1px solid var(--bezel-edge);
+    outline-offset: 0px;
+  }
+
+  .phone-frame.inner {
+    border-radius: 38px;
+    border: 1px solid var(--inner-outline);
+  }
+
+  .phone-screen {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(ellipse 110% 34% at 50% -4%, rgba(255, 81, 27, 0.14) 0%, rgba(18, 10, 6, 0.4) 48%, #000000 100%);
+    overflow: hidden;
+  }
+
+  /* Status Bar */
+  .status-bar {
+    height: 44px;
+    padding: 14px 26px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-white);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+    z-index: 5;
+  }
+
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .status-icons svg {
+    display: block;
+    color: var(--ink-white);
+  }
+
+  /* Home Bar */
+  .home-bar {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 120px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.88);
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  /* Top Nav Bar */
+  .top-bar {
+    height: 44px;
+    padding: 0 18px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    flex-shrink: 0;
+    z-index: 5;
+  }
+
+  .top-left {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .top-center {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    text-align: center;
+  }
+
+  .top-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .routine-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 20px;
+    background: var(--surface-pill);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .routine-pill.active {
+    border-color: rgba(255, 81, 27, 0.65);
+    background: rgba(255, 81, 27, 0.16);
+    color: var(--ink-white);
+  }
+
+  .routine-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .text-btn {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 2px;
+    transition: opacity 150ms ease;
+  }
+
+  .text-btn:hover {
+    opacity: 0.8;
+  }
+
+  .text-btn.accent {
+    color: var(--accent);
+  }
+
+  .text-btn.muted {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  /* Clock Row */
+  .clock-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 10px 18px 16px;
+    flex-shrink: 0;
+  }
+
+  .clock-value {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  .offday-chip {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid rgba(146, 146, 146, 0.45);
+    background: rgba(255, 255, 255, 0.03);
+    cursor: pointer;
+  }
+
+  /* Screen 1 Scroll Content */
+  .workout-body {
+    flex: 1;
+    padding: 0 14px 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow: hidden;
+  }
+
+  /* Frosted Glass Exercise Card */
+  .exercise-card {
+    background: var(--surface-card);
+    border: 1px solid var(--hairline);
+    border-radius: 20px;
+    padding: 16px 14px 14px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .card-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .rest-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .card-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .mini-icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: color 150ms ease, background-color 150ms ease;
+  }
+
+  .mini-icon-btn:hover {
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  /* Set Rows */
+  .sets-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .set-row {
+    display: grid;
+    grid-template-columns: 24px 1fr 1fr 28px;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 12px;
+    background: var(--surface-row);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    transition: background-color 160ms ease, border-color 160ms ease;
+  }
+
+  .set-row.completed {
+    background: rgba(255, 81, 27, 0.08);
+    border-color: rgba(255, 81, 27, 0.22);
+  }
+
+  .set-num {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .set-row.completed .set-num {
+    color: var(--accent);
+  }
+
+  /* Smart Input Box: Suggestion + Last Time inside the input itself */
+  .metric-box {
+    position: relative;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--surface-input);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 5px 9px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    cursor: text;
+    transition: border-color 150ms ease;
+  }
+
+  .metric-box:focus-within {
+    border-color: rgba(255, 81, 27, 0.55);
+  }
+
+  .metric-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .metric-input {
+    width: 100%;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+    padding: 0;
+  }
+
+  .metric-input::placeholder {
+    color: var(--dim);
+    font-weight: 600;
+  }
+
+  .metric-unit {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+    flex-shrink: 0;
+  }
+
+  .metric-prev {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+
+  .step-up {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  /* Tick Circle */
+  .tick-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(146, 146, 146, 0.55);
+    background: transparent;
+    color: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    justify-self: center;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 120ms ease;
+  }
+
+  .tick-btn:active {
+    transform: scale(0.92);
+  }
+
+  .set-row.completed .tick-btn {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--ink-white);
+  }
+
+  .add-set-btn {
+    width: 100%;
+    height: 38px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: var(--surface-btn);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease;
+  }
+
+  .add-set-btn:hover {
+    background: #2e2e2e;
+  }
+
+  /* Slim Rest Bar at Bottom of Screen 1 */
+  .rest-bar {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 22px;
+    height: 44px;
+    border-radius: 14px;
+    background: rgba(28, 27, 26, 0.92);
+    border: 1px solid rgba(255, 81, 27, 0.32);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    overflow: hidden;
+    z-index: 10;
+  }
+
+  .rest-bar-progress {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    width: 68%;
+    background: var(--accent);
+    transition: width 1s linear;
+  }
+
+  .rest-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rest-pulse {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .rest-skip {
+    border: none;
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  /* Screen 2: Background Workout Dimmed + Sheet */
+  .bg-workout-dim {
+    opacity: 0.32;
+    pointer-events: none;
+    filter: blur(1px);
+  }
+
+  .sheet-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.55) 40%);
+    pointer-events: none;
+    z-index: 8;
+  }
+
+  .today-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 520px;
+    background: var(--surface-sheet);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 30px 30px 0 0;
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
+    padding: 10px 20px 28px;
+    display: flex;
+    flex-direction: column;
+    z-index: 15;
+  }
+
+  .sheet-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.35);
+    margin: 0 auto 14px;
+    flex-shrink: 0;
+  }
+
+  .sheet-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+    text-align: center;
+    margin-bottom: 18px;
+  }
+
+  .routine-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+  }
+
+  .routine-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 10px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    cursor: pointer;
+    transition: background-color 150ms ease;
+  }
+
+  .routine-row:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .routine-row-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .routine-check {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1.5px solid var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: transparent;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  .routine-row.done .routine-check {
+    background: var(--check-done);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: var(--ink-white);
+  }
+
+  .routine-row.done-treadmill .routine-check {
+    background: var(--check-treadmill);
+    border-color: rgba(255, 81, 27, 0.45);
+    color: var(--accent);
+  }
+
+  .routine-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .routine-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .routine-row.done .routine-name,
+  .routine-row.done-treadmill .routine-name {
+    color: var(--muted);
+  }
+
+  .routine-sub {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .routine-action {
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .routine-edit-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 81, 27, 0.35);
+    background: rgba(255, 81, 27, 0.12);
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .sheet-progress-track {
+    width: 100%;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    margin: 14px 0 16px;
+    overflow: hidden;
+  }
+
+  .sheet-progress-fill {
+    height: 100%;
+    width: 40%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 350ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .primary-btn {
+    width: 100%;
+    height: 48px;
+    border-radius: 14px;
+    border: none;
+    background: var(--accent);
+    color: var(--ink-white);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter 150ms ease, transform 120ms ease;
+  }
+
+  .primary-btn:hover {
+    filter: brightness(1.06);
+  }
+
+  .primary-btn:active {
+    transform: scale(0.99);
+  }
+
+  /* Screen 3: Treadmill Entry */
+  .treadmill-body {
+    flex: 1;
+    padding: 16px 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .sections-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .section-row {
+    display: grid;
+    grid-template-columns: 22px 1fr;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-index {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
+  .section-card {
+    background: var(--surface-card);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    padding: 10px 10px 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .section-inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr 28px;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .run-field {
+    height: 38px;
+    border-radius: 10px;
+    background: var(--surface-input);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .run-field.active {
+    border-color: rgba(255, 81, 27, 0.6);
+  }
+
+  .run-input {
+    width: 100%;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+  }
+
+  .run-unit {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .delete-sq {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: none;
+    background: var(--surface-btn);
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .section-pace {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    padding-left: 2px;
+  }
+
+  .add-section-btn {
+    width: 100%;
+    height: 44px;
+    border-radius: 12px;
+    border: none;
+    background: var(--accent);
+    color: var(--ink-white);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 2px;
+    transition: filter 150ms ease;
+  }
+
+  .add-section-btn:hover {
+    filter: brightness(1.06);
+  }
+
+  .run-total {
+    text-align: center;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    padding: 8px 0 4px;
+  }
+
+  .timer-alt-wrap {
+    display: flex;
+    justify-content: center;
+    padding-bottom: 4px;
+  }
+
+  .timer-alt-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: var(--timer-link);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 150ms ease, border-color 150ms ease;
+  }
+
+  .timer-alt-btn:hover {
+    color: var(--ink);
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  /* Numeric Keypad */
+  .keypad {
+    background: var(--keypad-bg);
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 12px 24px 26px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px 16px;
+    justify-items: center;
+    flex-shrink: 0;
+  }
+
+  .key-btn {
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    border: none;
+    background: var(--keypad-key);
+    color: var(--keypad-ink);
+    font-family: inherit;
+    font-size: 22px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 100ms ease, transform 80ms ease;
+  }
+
+  .key-btn:active {
+    background: #363636;
+    transform: scale(0.95);
+  }
+
+  .key-btn.ghost {
+    background: transparent;
+    color: var(--muted);
+  }
+
+  /* Responsive */
+  @media (max-width: 1320px) {
+    .stage {
+      grid-template-columns: repeat(3, minmax(320px, 402px));
+      gap: 20px;
+    }
+    .phone-frame {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 402 / 853;
+    }
+  }
+
+  @media (max-width: 1040px) {
+    .stage {
+      grid-template-columns: 402px;
+      gap: 44px;
+    }
+    .phone-frame {
+      width: 402px;
+      height: 853px;
+    }
+  }
+
+  @media (max-width: 460px) {
+    body {
+      padding: 24px 12px 40px;
+    }
+    .stage {
+      grid-template-columns: 100%;
+    }
+    .phone-frame {
+      width: 100%;
+      max-width: 402px;
+      height: 853px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .phone-unit {
+      opacity: 1;
+      transform: none;
+      animation: none;
+    }
+    * {
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<main class="stage" aria-label="Forge active workout screens">
+
+  <!-- ==================== SCREEN 1: ACTIVE WORKOUT ==================== -->
+  <section class="phone-unit">
+    <div class="phone-frame outer">
+      <div class="phone-screen">
+        <div class="status-bar">
+          <span>9:41</span>
+          <div class="status-icons" aria-hidden="true">
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="1" y="7" width="2.5" height="4" rx="0.8"/><rect x="5" y="5" width="2.5" height="6" rx="0.8"/><rect x="9" y="3" width="2.5" height="8" rx="0.8"/><rect x="13" y="1" width="2.5" height="10" rx="0.8"/></svg>
+            <svg width="15" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor" stroke="none"/></svg>
+            <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="1" y="1.5" width="19" height="9" rx="2.5" stroke="currentColor" stroke-width="1.4"/><rect x="3" y="3.5" width="14" height="5" rx="1" fill="currentColor"/><rect x="21" y="4" width="2" height="4" rx="1" fill="currentColor"/></svg>
+          </div>
+        </div>
+
+        <header class="top-bar">
+          <div class="top-left">
+            <button class="icon-btn" aria-label="Close workout">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="top-center">Lower A</div>
+          <div class="top-right">
+            <button class="routine-pill" aria-label="Today's routines: 2 of 5 done">
+              <span class="routine-dot"></span>
+              <span>2/5</span>
+            </button>
+            <button class="text-btn accent">Finish</button>
+          </div>
+        </header>
+
+        <div class="clock-row">
+          <div class="clock-value" id="workoutClock1">12:48</div>
+          <button class="offday-chip">Off day</button>
+        </div>
+
+        <div class="workout-body">
+          <!-- Exercise Card 1 -->
+          <article class="exercise-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">Squat (Barbell)</h2>
+                <div class="card-meta">
+                  <span>Quadriceps · Barbell</span>
+                  <span class="rest-tag">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="13" x2="14.5" y2="14.5"/><line x1="9" y1="2" x2="15" y2="2"/></svg>
+                    1:30
+                  </span>
+                </div>
+              </div>
+              <div class="card-actions">
+                <button class="mini-icon-btn" aria-label="Progress chart">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="16 7 21 7 21 12"/></svg>
+                </button>
+                <button class="mini-icon-btn" aria-label="Exercise options">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="sets-list" id="squatSets">
+              <!-- Set 1: Completed -->
+              <div class="set-row completed">
+                <div class="set-num">1</div>
+                <label class="metric-box">
+                  <div class="metric-top">
+                    <input class="metric-input" type="text" value="140" placeholder="140" aria-label="Set 1 weight">
+                    <span class="metric-unit">LB</span>
+                  </div>
+                  <div class="metric-prev">
+                    <span>135</span>
+                    <span class="step-up">↑5</span>
+                  </div>
+                </label>
+                <label class="metric-box">
+                  <div class="metric-top">
+                    <input class="metric-input" type="text" value="6" placeholder="6" aria-label="Set 1 reps">
+                    <span class="metric-unit">REPS</span>
+                  </div>
+                  <div class="metric-prev">
+                    <span>5</span>
+                    <span class="step-up">↑1</span>
+                  </div>
+                </label>
+                <button class="tick-btn" aria-label="Toggle set 1 complete">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+              </div>
+
+              <!-- Set 2: Untouched with suggestion + last time -->
+              <div class="set-row">
+                <div class="set-num">2</div>
+                <label class="metric-box">
+                  <div class="metric-top">
+                    <input class="metric-input" type="text" value="" placeholder="140" aria-label="Set 2 weight">
+                    <span class="metric-unit">LB</span>
+                  </div>
+                  <div class="metric-prev">
+                    <span>135</span>
+                    <span class="step-up">↑5</span>
+                  </div>
+                </label>
+                <label class="metric-box">
+                  <div class="metric-top">
+                    <input class="metric-input" type="text" value="" placeholder="6" aria-label="Set 2 reps">
+                    <span class="metric-unit">REPS</span>
+                  </div>
+                  <div class="metric-prev">
+                    <span>5</span>
+                    <span class="step-up">↑1</span>
+                  </div>
+                </label>
+                <button class="tick-btn" aria-label="Toggle set 2 complete">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+              </div>
+
+              <!-- Set 3: Untouched with suggestion + last time -->
+              <div class="set-row">
+                <div class="set-num">3</div>
+                <label class="metric-box">
+                  <div class="metric-top">
+                    <input class="metric-input" type="text" value="" placeholder="140" aria-label="Set 3 weight">
+                    <span class="metric-unit">LB</span>
+                  </div>
+                  <div class="metric-prev">
+                    <span>135</span>
+                    <span class="step-up">↑5</span>
+                  </div>
+                </label>
+                <label class="metric-box">
+                  <div class="metric-top">
+                    <input class="metric-input" type="text" value="" placeholder="6" aria-label="Set 3 reps">
+                    <span class="metric-unit">REPS</span>
+                  </div>
+                  <div class="metric-prev">
+                    <span>5</span>
+                    <span class="step-up">↑1</span>
+                  </div>
+                </label>
+                <button class="tick-btn" aria-label="Toggle set 3 complete">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <button class="add-set-btn" id="addSetBtn">Add Set</button>
+          </article>
+
+          <!-- Exercise Card 2 (peeking below) -->
+          <article class="exercise-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">Row (Cable)</h2>
+                <div class="card-meta">
+                  <span>Back · Cable</span>
+                  <span class="rest-tag">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="13" x2="14.5" y2="14.5"/><line x1="9" y1="2" x2="15" y2="2"/></svg>
+                    1:30
+                  </span>
+                </div>
+              </div>
+              <div class="card-actions">
+                <button class="mini-icon-btn" aria-label="Progress chart">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="16 7 21 7 21 12"/></svg>
+                </button>
+                <button class="mini-icon-btn" aria-label="Exercise options">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="sets-list">
+              <div class="set-row">
+                <div class="set-num">1</div>
+                <label class="metric-box">
+                  <div class="metric-top">
+                    <input class="metric-input" type="text" value="" placeholder="110" aria-label="Row set 1 weight">
+                    <span class="metric-unit">LB</span>
+                  </div>
+                  <div class="metric-prev">
+                    <span>105</span>
+                    <span class="step-up">↑5</span>
+                  </div>
+                </label>
+                <label class="metric-box">
+                  <div class="metric-top">
+                    <input class="metric-input" type="text" value="" placeholder="10" aria-label="Row set 1 reps">
+                    <span class="metric-unit">REPS</span>
+                  </div>
+                  <div class="metric-prev">
+                    <span>10</span>
+                  </div>
+                </label>
+                <button class="tick-btn" aria-label="Toggle row set 1 complete">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Slim Rest Bar -->
+        <div class="rest-bar" role="status">
+          <div class="rest-bar-left">
+            <span class="rest-pulse"></span>
+            <span>Rest <strong id="restTimer">1:12</strong></span>
+          </div>
+          <button class="rest-skip" id="skipRestBtn">Skip</button>
+          <div class="rest-bar-progress" id="restProgress"></div>
+        </div>
+
+        <div class="home-bar"></div>
+      </div>
+    </div>
+    <p class="screen-caption">1 · Active Workout</p>
+  </section>
+
+  <!-- ==================== SCREEN 2: TODAY'S ROUTINES SHEET ==================== -->
+  <section class="phone-unit">
+    <div class="phone-frame inner">
+      <div class="phone-screen">
+        <div class="status-bar">
+          <span>9:41</span>
+          <div class="status-icons" aria-hidden="true">
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="1" y="7" width="2.5" height="4" rx="0.8"/><rect x="5" y="5" width="2.5" height="6" rx="0.8"/><rect x="9" y="3" width="2.5" height="8" rx="0.8"/><rect x="13" y="1" width="2.5" height="10" rx="0.8"/></svg>
+            <svg width="15" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor" stroke="none"/></svg>
+            <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="1" y="1.5" width="19" height="9" rx="2.5" stroke="currentColor" stroke-width="1.4"/><rect x="3" y="3.5" width="14" height="5" rx="1" fill="currentColor"/><rect x="21" y="4" width="2" height="4" rx="1" fill="currentColor"/></svg>
+          </div>
+        </div>
+
+        <!-- Same top bar + running clock visible behind sheet -->
+        <header class="top-bar">
+          <div class="top-left">
+            <button class="icon-btn" aria-label="Close workout">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="top-center">Lower A</div>
+          <div class="top-right">
+            <button class="routine-pill active" id="routineCountPill">
+              <span class="routine-dot"></span>
+              <span>2/5</span>
+            </button>
+            <button class="text-btn accent">Finish</button>
+          </div>
+        </header>
+
+        <div class="clock-row">
+          <div class="clock-value" id="workoutClock2">12:48</div>
+          <button class="offday-chip">Off day</button>
+        </div>
+
+        <!-- Dimmed background card peeking behind sheet -->
+        <div class="workout-body bg-workout-dim" aria-hidden="true">
+          <article class="exercise-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">Squat (Barbell)</h2>
+                <div class="card-meta"><span>Quadriceps · Barbell</span><span>1:30</span></div>
+              </div>
+            </div>
+            <div class="sets-list">
+              <div class="set-row completed">
+                <div class="set-num">1</div>
+                <div class="metric-box"><div class="metric-top"><span class="metric-input">140</span><span class="metric-unit">LB</span></div></div>
+                <div class="metric-box"><div class="metric-top"><span class="metric-input">6</span><span class="metric-unit">REPS</span></div></div>
+                <div class="tick-btn"></div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="sheet-scrim"></div>
+
+        <!-- Today Sheet -->
+        <div class="today-sheet" role="dialog" aria-label="Today's routines">
+          <div class="sheet-handle"></div>
+          <h2 class="sheet-title">Today</h2>
+
+          <div class="routine-list" id="routineList">
+            <div class="routine-row done" data-toggleable="true">
+              <div class="routine-row-left">
+                <span class="routine-check">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                <div class="routine-text">
+                  <span class="routine-name">Mobility: Morning Flow</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="routine-row" data-toggleable="true">
+              <div class="routine-row-left">
+                <span class="routine-check">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                <div class="routine-text">
+                  <span class="routine-name">Bodyweight</span>
+                </div>
+              </div>
+              <span class="routine-action" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </span>
+            </div>
+
+            <div class="routine-row done-treadmill" data-toggleable="true">
+              <div class="routine-row-left">
+                <span class="routine-check">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                <div class="routine-text">
+                  <span class="routine-name">Cardio: Treadmill</span>
+                </div>
+              </div>
+              <button class="routine-edit-btn" aria-label="Edit Treadmill run" onclick="event.stopPropagation()">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+            </div>
+
+            <div class="routine-row" data-toggleable="true">
+              <div class="routine-row-left">
+                <span class="routine-check">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                <div class="routine-text">
+                  <span class="routine-name">Cardio: Easy Run</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="routine-row" data-toggleable="true">
+              <div class="routine-row-left">
+                <span class="routine-check">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                <div class="routine-text">
+                  <span class="routine-name">Flexibility: Hips</span>
+                  <span class="routine-sub">2 moves · ~1 min</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet-progress-track">
+            <div class="sheet-progress-fill" id="sheetProgressFill"></div>
+          </div>
+
+          <button class="primary-btn">Done</button>
+        </div>
+
+        <div class="home-bar"></div>
+      </div>
+    </div>
+    <p class="screen-caption">2 · Today's Routines</p>
+  </section>
+
+  <!-- ==================== SCREEN 3: TREADMILL ENTRY ==================== -->
+  <section class="phone-unit">
+    <div class="phone-frame outer">
+      <div class="phone-screen">
+        <div class="status-bar">
+          <span>9:41</span>
+          <div class="status-icons" aria-hidden="true">
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="1" y="7" width="2.5" height="4" rx="0.8"/><rect x="5" y="5" width="2.5" height="6" rx="0.8"/><rect x="9" y="3" width="2.5" height="8" rx="0.8"/><rect x="13" y="1" width="2.5" height="10" rx="0.8"/></svg>
+            <svg width="15" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor" stroke="none"/></svg>
+            <svg width="22" height="12" viewBox="0 0 24 12" fill="none"><rect x="1" y="1.5" width="19" height="9" rx="2.5" stroke="currentColor" stroke-width="1.4"/><rect x="3" y="3.5" width="14" height="5" rx="1" fill="currentColor"/><rect x="21" y="4" width="2" height="4" rx="1" fill="currentColor"/></svg>
+          </div>
+        </div>
+
+        <header class="top-bar">
+          <div class="top-left">
+            <button class="text-btn muted">Cancel</button>
+          </div>
+          <div class="top-center">Treadmill</div>
+          <div class="top-right">
+            <button class="text-btn accent">Save</button>
+          </div>
+        </header>
+
+        <div class="treadmill-body">
+          <div class="sections-list" id="treadmillSections">
+            <!-- Section 1 -->
+            <div class="section-row">
+              <div class="section-index">1</div>
+              <div class="section-card">
+                <div class="section-inputs">
+                  <label class="run-field">
+                    <input class="run-input dist-input" type="text" value="1.2" aria-label="Section 1 distance">
+                    <span class="run-unit">mi</span>
+                  </label>
+                  <label class="run-field">
+                    <input class="run-input time-input" type="text" value="12:30" aria-label="Section 1 time">
+                    <span class="run-unit">min</span>
+                  </label>
+                  <button class="delete-sq" aria-label="Remove section 1">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+                <div class="section-pace">Pace 10'25" /mi</div>
+              </div>
+            </div>
+
+            <!-- Section 2 -->
+            <div class="section-row">
+              <div class="section-index">2</div>
+              <div class="section-card">
+                <div class="section-inputs">
+                  <label class="run-field active">
+                    <input class="run-input dist-input" type="text" value="0.8" aria-label="Section 2 distance">
+                    <span class="run-unit">mi</span>
+                  </label>
+                  <label class="run-field">
+                    <input class="run-input time-input" type="text" value="8:00" aria-label="Section 2 time">
+                    <span class="run-unit">min</span>
+                  </label>
+                  <button class="delete-sq" aria-label="Remove section 2">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+                <div class="section-pace">Pace 10'00" /mi</div>
+              </div>
+            </div>
+          </div>
+
+          <button class="add-section-btn" id="addSectionBtn">Add Section</button>
+
+          <div class="run-total" id="runTotal">2 mi · 20:30 · 10'15" /mi</div>
+
+          <div class="timer-alt-wrap">
+            <button class="timer-alt-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="13" r="8" stroke-dasharray="2 3"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="9" y1="2" x2="15" y2="2"/></svg>
+              <span>Use a Timer Instead</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Numeric Keypad -->
+        <div class="keypad" aria-label="Numeric keypad">
+          <button class="key-btn" type="button">1</button>
+          <button class="key-btn" type="button">2</button>
+          <button class="key-btn" type="button">3</button>
+          <button class="key-btn" type="button">4</button>
+          <button class="key-btn" type="button">5</button>
+          <button class="key-btn" type="button">6</button>
+          <button class="key-btn" type="button">7</button>
+          <button class="key-btn" type="button">8</button>
+          <button class="key-btn" type="button">9</button>
+          <button class="key-btn ghost" type="button">.</button>
+          <button class="key-btn" type="button">0</button>
+          <button class="key-btn ghost" type="button" aria-label="Backspace">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>
+          </button>
+        </div>
+
+        <div class="home-bar"></div>
+      </div>
+    </div>
+    <p class="screen-caption">3 · Treadmill Entry</p>
+  </section>
+
+</main>
+
+<script>
+  (function () {
+    // 1. Live running workout clock & rest timer
+    let workoutSec = 12 * 60 + 48;
+    let restSec = 72;
+    const totalRest = 90;
+    const clock1 = document.getElementById('workoutClock1');
+    const clock2 = document.getElementById('workoutClock2');
+    const restEl = document.getElementById('restTimer');
+    const restProg = document.getElementById('restProgress');
+
+    function fmt(s) {
+      const m = Math.floor(s / 60);
+      const sec = s % 60;
+      return m + ':' + String(sec).padStart(2, '0');
+    }
+
+    setInterval(() => {
+      workoutSec++;
+      const t = fmt(workoutSec);
+      if (clock1) clock1.textContent = t;
+      if (clock2) clock2.textContent = t;
+      if (restSec > 0) {
+        restSec--;
+        if (restEl) restEl.textContent = fmt(restSec);
+        if (restProg) restProg.style.width = ((restSec / totalRest) * 100) + '%';
+      }
+    }, 1000);
+
+    // 2. Screen 1: Toggle set ticks & auto-fill suggested values on tick
+    document.querySelectorAll('.tick-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const row = btn.closest('.set-row');
+        const willComplete = !row.classList.contains('completed');
+        row.classList.toggle('completed');
+        if (willComplete) {
+          row.querySelectorAll('.metric-input').forEach((inp) => {
+            if (!inp.value && inp.placeholder) inp.value = inp.placeholder;
+          });
+        }
+      });
+    });
+
+    // 3. Screen 2: Toggle routine rows and update progress bar + 2/5 pill
+    const routineRows = document.querySelectorAll('#routineList .routine-row');
+    const fill = document.getElementById('sheetProgressFill');
+    const pill = document.getElementById('routineCountPill');
+
+    function updateRoutineProgress() {
+      let done = 0;
+      routineRows.forEach((r) => {
+        if (r.classList.contains('done') || r.classList.contains('done-treadmill')) done++;
+      });
+      const pct = (done / routineRows.length) * 100;
+      if (fill) fill.style.width = pct + '%';
+      if (pill) pill.querySelector('span:last-child').textContent = done + '/' + routineRows.length;
+    }
+
+    routineRows.forEach((row) => {
+      row.addEventListener('click', () => {
+        if (row.classList.contains('done-treadmill')) {
+          row.classList.remove('done-treadmill');
+        } else {
+          row.classList.toggle('done');
+        }
+        updateRoutineProgress();
+      });
+    });
+  })();
+</script>
+</body>
+</html>

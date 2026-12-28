@@ -42,7 +42,7 @@ public struct ActiveWorkoutView: View {
                 // The day's other routines, reachable from anywhere in the workout: always in the bar, never scrolled away.
                 ToolbarItem(placement: .primaryAction) { if !reordering { AlsoTodayPill() } }
                 ToolbarItem(placement: .primaryAction) {
-                    if reordering { Button("Done") { reordering = false }.bold() } else { Button("Finish") { finish() }.bold() }
+                    if reordering { Button("Done") { reordering = false }.bold() } else { Button("Finish") { finish() }.buttonStyle(.primary(compact: true, capsule: true)) }
                 }
                 #if os(iOS)
                 ToolbarItemGroup(placement: .keyboard) {
@@ -234,9 +234,9 @@ private struct ElapsedHeader: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let elapsed = Int(context.date.timeIntervalSince(Format.date(startedAt)))
-            HStack(spacing: Space.s) {
-                Image(systemName: "clock")
-                Text(Units.clock(seconds: elapsed)).monospacedDigit().contentTransition(.numericText())
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                // The workout's clock is the one big number on the screen.
+                Text(Units.clock(seconds: elapsed)).textRole(.figureMedium).foregroundStyle(ThemeColor.text).contentTransition(.numericText())
                     .accessibilityLabel("Elapsed").accessibilityValue(Units.clock(seconds: elapsed))
                 Spacer()
                 FilterChip(offDay ? "Off day · 80%" : "Off day", systemImage: offDay ? "moon.fill" : "moon", isOn: offDay, action: toggleOffDay)
@@ -293,13 +293,23 @@ struct ExerciseCard: View, Equatable {
                 GoalTags(ids: block.goals)
                 Spacer(minLength: 4)
                 restChip
+                // How the exercise has gone, one tap away. It also says why today's numbers.
+                Button { showProgress = true } label: {
+                    // Narrower than it is tall, like the menu beside it, so the exercise's name keeps its line.
+                    Image(systemName: "chart.line.uptrend.xyaxis").textRole(.secondary).foregroundStyle(ThemeColor.dim)
+                        .frame(width: 32, height: Target.minimum).contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Progress")
+                .accessibilityHint(guidance?.note ?? "Shows how this exercise has gone over time")
+                .help(guidance?.note ?? "Progress")
                 Menu {
                     Button("Progress", systemImage: "chart.line.uptrend.xyaxis") { showProgress = true }
                     Button("Swap Exercise", systemImage: "arrow.left.arrow.right", action: onSwap)
                     if let onReorder { Button("Reorder Exercises", systemImage: "arrow.up.arrow.down", action: onReorder) }
                     Button("Remove Exercise", systemImage: "trash", role: .destructive) { if let i = session.blockIndex(blockID) { session.removeExercise(at: i) } }
                 } label: {
-                    Image(systemName: "ellipsis").font(.title3).foregroundStyle(ThemeColor.dim).frame(width: Target.minimum, height: Target.minimum)
+                    Image(systemName: "ellipsis").font(.title3).foregroundStyle(ThemeColor.dim).frame(width: 36, height: Target.minimum)
                 }
                 .accessibilityLabel("Exercise options")
             }
@@ -308,22 +318,15 @@ struct ExerciseCard: View, Equatable {
                       prompt: Text("Notes").foregroundStyle(ThemeColor.dim))
                 .textRole(.secondary)
                 .padding(.bottom, Space.s)
+            // Column names sit over the leading edge of their inputs, as the inputs' numbers do.
             HStack(spacing: Space.s) {
                 Text("SET").frame(width: 32)
-                Text("LAST TIME").frame(maxWidth: .infinity)
-                ForEach(tracking.columns, id: \.self) { Text($0.title(unit: unit, tracking: tracking)).frame(width: 64) }
-                // How the exercise has gone, one tap away, in the slot over the ticks. It also says why today's numbers.
-                Button { showProgress = true } label: {
-                    Image(systemName: "chart.line.uptrend.xyaxis").font(.footnote)
-                        .frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle())
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel("Progress")
-                .accessibilityHint(guidance?.note ?? "Shows how this exercise has gone over time")
-                .help(guidance?.note ?? "Progress")
+                ForEach(tracking.columns, id: \.self) { Text($0.title(unit: unit, tracking: tracking)).frame(maxWidth: .infinity, alignment: .leading) }
+                Color.clear.frame(width: Target.minimum, height: 0)
             }
-            .font(.caption2.weight(.semibold))
+            .textRole(.label)
             .foregroundStyle(ThemeColor.dim)
+            .accessibilityHidden(true)   // each input says its own column
             VStack(spacing: Space.xs) {
                 ForEach(SetRowItem.items(sets: block.sets, ids: setIDs, previous: previous)) { row in
                     SetRow(session: session, blockID: blockID, setID: row.id, entry: row.entry, previous: row.previous,
@@ -335,7 +338,7 @@ struct ExerciseCard: View, Equatable {
             .animate(value: setIDs)
             if tracking.columns.contains(.duration) { stopwatchRow.padding(.top, Space.s) }
             Button { if let i = session.blockIndex(blockID) { session.addSet(toExercise: i) } } label: { Label("Add Set", systemImage: "plus") }
-                .buttonStyle(.secondary)
+                .buttonStyle(DashedAddButtonStyle())
                 .padding(.top, Space.s)
         }
         .cardSurface()
@@ -444,39 +447,15 @@ private struct SetRow: View, Equatable {
                     .frame(width: 32, height: Target.minimum)
             }
             .accessibilityLabel(entry.isRamp ? "Ramp set options" : "Set \(label) options")
-            // A ramp-up set says what it is instead of last time's numbers: lighter sets ahead of the work.
-            Group {
-                if let share = entry.rampPercent {
-                    // The row's "R" already says ramp, so at large text sizes the chip keeps just the share.
-                    ViewThatFits(in: .horizontal) {
-                        Chip("Ramp · \(Int((share * 100).rounded()))%")
-                        Chip("\(Int((share * 100).rounded()))%")
-                    }
-                } else if let target = entry.target, Overload.hit(target, entry) {
-                    // A quiet mark for a target met; a miss shows nothing different.
-                    Label("Target", systemImage: "checkmark.seal.fill").textRole(.footnote).foregroundStyle(ThemeColor.done)
-                        .accessibilityLabel("Target met")
-                } else {
-                    // A step up is said once, on the card's target chip, not again on every row.
-                    Text(previous.map { SetFormat.describe($0, tracking: tracking, unit: unit) } ?? "–")
-                        .textRole(.figureFootnote).foregroundStyle(ThemeColor.dim)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            ForEach(tracking.columns, id: \.self) { column in
-                // The suggestion is the input's ghost number (last time's when there is none); an arrow marks a step up.
+            ForEach(Array(tracking.columns.enumerated()), id: \.element) { index, column in
+                // The number to aim for is the input's ghost number; what the set was last time sits small at its trailing edge.
                 let hint = SetFieldHint.make(column: column, entry: entry, previous: previous, unit: unit)
-                ValueField(placeholder: hint.placeholder, initial: column.text(of: entry, unit: unit)) { text in
+                ValueField(placeholder: hint.placeholder, initial: column.text(of: entry, unit: unit), alignment: .leading,
+                           mark: hint.mark(entry: entry, isFirst: index == 0)) { text in
                     edit { s, b, j in s.update(exercise: b, set: j) { column.apply(text, to: &$0, unit: unit) } }
                 }
                 .accessibilityLabel(hint.spoken)
-                .overlay(alignment: .topTrailing) {
-                    if hint.stepsUp, !entry.completed {
-                        Image(systemName: "arrow.up").textRole(.caption).fontWeight(.bold).imageScale(.small).foregroundStyle(ThemeColor.accent)
-                            .padding(Space.xxs).accessibilityHidden(true)
-                    }
-                }
-                .frame(width: 64)
+                .frame(maxWidth: .infinity)
             }
             Button { edit { s, b, j in s.toggleComplete(exercise: b, set: j) } } label: {
                 CheckCircle(isDone: entry.completed)

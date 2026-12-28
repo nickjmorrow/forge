@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Forge — Active Workout Screens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ground: #191718;
+    --bezel: #000000;
+    --phone-body: #0c0b0c;
+    --surface-dark: #222222;
+    --surface-panel: #1c1a1b;
+    --surface-glass: rgba(34, 32, 33, 0.72);
+    --surface-glass-strong: rgba(36, 34, 35, 0.88);
+    --surface-rest: #272526;
+    --hairline: rgba(255, 255, 255, 0.09);
+    --hairline-strong: #333333;
+    --ink-primary: #f6f5f6;
+    --ink-white: #ffffff;
+    --ink-title: #eeeeee;
+    --ink-secondary: #aaaaaa;
+    --ink-muted: #888888;
+    --ink-dim: #777777;
+    --ink-faint: #666666;
+    --accent: #FF5A1F;
+    --accent-soft: rgba(255, 90, 31, 0.14);
+    --accent-border: rgba(255, 90, 31, 0.34);
+    --radius-phone: 52px;
+    --radius-screen: 45px;
+    --radius-card: 22px;
+    --radius-sheet: 28px;
+    --radius-input: 11px;
+    --radius-chip: 8px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--ground);
+    background-image: radial-gradient(ellipse 70% 40% at 50% 0%, rgba(255, 90, 31, 0.06), transparent 65%);
+    color: var(--ink-primary);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 32px;
+  }
+
+  .stage {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 44px;
+    max-width: 1360px;
+    width: 100%;
+  }
+
+  .screen-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    opacity: 0;
+    transform: translateY(18px);
+    animation: riseIn 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .screen-col:nth-child(2) { animation-delay: 110ms; }
+  .screen-col:nth-child(3) { animation-delay: 220ms; }
+
+  @keyframes riseIn {
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .screen-label {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--ink-muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .screen-label span {
+    color: var(--ink-secondary);
+  }
+
+  /* 402pt iPhone Frame */
+  .phone {
+    width: 402px;
+    height: 856px;
+    border-radius: var(--radius-phone);
+    background: var(--bezel);
+    padding: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .phone-inner {
+    width: 100%;
+    height: 100%;
+    border-radius: 48px;
+    background: var(--phone-body);
+    padding: 3px;
+    border: 1px solid #222222;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .screen {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--radius-screen);
+    background: #121011;
+    background-image: radial-gradient(ellipse 95% 28% at 50% 0%, rgba(255, 90, 31, 0.16) 0%, rgba(255, 90, 31, 0.04) 48%, transparent 75%);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* iOS Status Bar */
+  .status-bar {
+    height: 50px;
+    padding: 14px 26px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    z-index: 30;
+    flex-shrink: 0;
+  }
+
+  .status-time {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ink-white);
+    font-variant-numeric: tabular-nums;
+    width: 54px;
+  }
+
+  .dynamic-island {
+    width: 112px;
+    height: 31px;
+    background: #000000;
+    border-radius: 20px;
+    position: absolute;
+    left: 50%;
+    top: 10px;
+    transform: translateX(-50%);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+  }
+
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-white);
+  }
+
+  /* Home Indicator */
+  .home-indicator {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 134px;
+    height: 5px;
+    border-radius: 100px;
+    background: rgba(255, 255, 255, 0.28);
+    z-index: 40;
+    pointer-events: none;
+  }
+
+  /* Common SVG Icons */
+  .icon {
+    width: 18px;
+    height: 18px;
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .icon-sm {
+    width: 15px;
+    height: 15px;
+    display: block;
+    flex-shrink: 0;
+  }
+
+  /* =========================================
+     SCREEN 1: ACTIVE WORKOUT
+     ========================================= */
+  .top-nav {
+    padding: 8px 16px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .nav-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--hairline);
+    color: var(--ink-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 160ms ease, color 160ms ease;
+  }
+
+  .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.11);
+    color: var(--ink-white);
+  }
+
+  .workout-title {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: var(--ink-title);
+    white-space: nowrap;
+  }
+
+  .nav-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .routines-pill {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 100px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--hairline);
+    color: var(--ink-primary);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background 160ms ease, border-color 160ms ease;
+  }
+
+  .routines-pill:hover {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  .routines-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .finish-btn {
+    height: 30px;
+    padding: 0 13px;
+    border-radius: 100px;
+    background: var(--accent);
+    border: none;
+    color: #14100e;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    transition: filter 160ms ease, transform 120ms ease;
+  }
+
+  .finish-btn:hover { filter: brightness(1.08); }
+  .finish-btn:active { transform: scale(0.97); }
+
+  /* Clock Strip */
+  .clock-strip {
+    padding: 2px 18px 14px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .clock-readout {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .clock-num {
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: var(--ink-title);
+    line-height: 1;
+  }
+
+  .clock-unit {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    margin-right: 4px;
+  }
+
+  .offday-chip {
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--hairline);
+    color: var(--ink-secondary);
+    font-size: 11px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  /* Scrollable Exercise Area */
+  .workout-scroll {
+    flex: 1;
+    padding: 0 14px 86px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+  }
+
+  /* Frosted Glass Exercise Card */
+  .exercise-card {
+    background: var(--surface-glass);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-card);
+    padding: 15px 14px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .exercise-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .exercise-id {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .ex-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #171516;
+    border: 1px solid var(--hairline-strong);
+    color: var(--ink-primary);
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .ex-title {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ink-primary);
+    line-height: 1.2;
+  }
+
+  .ex-sub {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    margin-top: 2px;
+  }
+
+  .ex-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .rest-chip {
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--hairline);
+    color: var(--ink-secondary);
+    font-size: 11px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .mini-icon-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--hairline);
+    color: var(--ink-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease;
+  }
+
+  .mini-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.09);
+    color: var(--ink-white);
+  }
+
+  /* Set Table Grid */
+  .set-header {
+    display: grid;
+    grid-template-columns: 20px 1fr 1fr 28px;
+    gap: 8px;
+    padding: 0 2px;
+    align-items: center;
+  }
+
+  .set-col-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  .set-col-label.center { text-align: center; }
+
+  .set-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .set-row {
+    display: grid;
+    grid-template-columns: 20px 1fr 1fr 28px;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .set-num {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-dim);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .set-row.done .set-num {
+    color: var(--ink-secondary);
+  }
+
+  /* Inline History + Suggestion Input Box */
+  .set-field {
+    height: 44px;
+    border-radius: var(--radius-input);
+    background: rgba(15, 14, 15, 0.72);
+    border: 1px solid var(--hairline-strong);
+    padding: 4px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    position: relative;
+    transition: border-color 150ms ease, background 150ms ease;
+  }
+
+  .set-row.done .set-field {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  .set-field:focus-within {
+    border-color: var(--accent);
+    background: rgba(20, 18, 19, 0.95);
+  }
+
+  .set-input {
+    width: 100%;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-white);
+  }
+
+  .set-input::placeholder {
+    color: rgba(246, 245, 246, 0.34);
+    font-weight: 500;
+  }
+
+  /* Last-time micro-badge inside the input */
+  .prev-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 10.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-faint);
+    white-space: nowrap;
+    flex-shrink: 0;
+    pointer-events: none;
+  }
+
+  .prev-mark.step-up .step-cue {
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 10px;
+    line-height: 1;
+  }
+
+  .set-row.done .prev-mark {
+    color: var(--ink-dim);
+  }
+
+  /* Round Tick Button */
+  .tick-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: transparent;
+    border: 1.75px solid #4a4749;
+    color: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    justify-self: center;
+    transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+  }
+
+  .tick-btn:active { transform: scale(0.92); }
+
+  .set-row.done .tick-btn {
+    background: var(--ink-white);
+    border-color: var(--ink-white);
+    color: #121011;
+  }
+
+  .add-set-btn {
+    width: 100%;
+    height: 34px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    color: var(--ink-secondary);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background 150ms ease, color 150ms ease;
+  }
+
+  .add-set-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--ink-white);
+  }
+
+  /* Slim Rest Bar at Bottom */
+  .rest-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 64px;
+    padding: 12px 20px 22px;
+    background: rgba(39, 37, 38, 0.94);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid var(--hairline);
+    border-radius: 22px 22px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 20;
+  }
+
+  .rest-bar::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 20px;
+    width: 46%;
+    height: 2px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  .rest-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+  }
+
+  .rest-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .rest-time {
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-white);
+  }
+
+  /* =========================================
+     SCREEN 2: TODAY SHEET OVER ACTIVE WORKOUT
+     ========================================= */
+  .dimmed-bg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    pointer-events: none;
+  }
+
+  .dimmed-bg .workout-scroll {
+    opacity: 0.34;
+    filter: blur(1.5px);
+  }
+
+  .sheet-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 7, 8, 0.42);
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .today-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: 142px;
+    background: rgba(29, 27, 28, 0.94);
+    backdrop-filter: blur(26px);
+    -webkit-backdrop-filter: blur(26px);
+    border-top: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 18px 28px;
+  }
+
+  .sheet-grabber {
+    width: 38px;
+    height: 4px;
+    border-radius: 100px;
+    background: rgba(255, 255, 255, 0.22);
+    margin: 0 auto 14px;
+    flex-shrink: 0;
+  }
+
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .sheet-title-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .sheet-title {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: var(--ink-title);
+  }
+
+  .sheet-count {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .done-btn {
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 100px;
+    background: var(--accent);
+    border: none;
+    color: #14100e;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 3px;
+    border-radius: 3px;
+    background: #333333;
+    overflow: hidden;
+    margin-bottom: 18px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 40%;
+    background: var(--accent);
+    border-radius: 3px;
+    transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .routine-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .routine-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 4px;
+    border-top: 1px solid var(--hairline);
+    cursor: pointer;
+    transition: background 140ms ease;
+  }
+
+  .routine-row:last-child {
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .routine-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .routine-check {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1.75px solid #4e4b4d;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: transparent;
+    flex-shrink: 0;
+    transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  .routine-row.checked .routine-check {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #14100e;
+  }
+
+  .routine-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .routine-name {
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    color: var(--ink-primary);
+  }
+
+  .routine-row.checked .routine-name {
+    color: var(--ink-secondary);
+  }
+
+  .routine-meta {
+    font-size: 12px;
+    color: var(--ink-dim);
+  }
+
+  .routine-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    color: var(--ink-dim);
+  }
+
+  .edit-pill {
+    height: 26px;
+    padding: 0 9px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--hairline);
+    color: var(--ink-secondary);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+
+  .edit-pill:hover {
+    background: rgba(255, 255, 255, 0.11);
+    color: var(--ink-white);
+  }
+
+  /* =========================================
+     SCREEN 3: TREADMILL ENTRY SHEET
+     ========================================= */
+  .modal-nav {
+    padding: 10px 18px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--hairline);
+    flex-shrink: 0;
+  }
+
+  .nav-text-btn {
+    background: transparent;
+    border: none;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    cursor: pointer;
+    padding: 4px 2px;
+  }
+
+  .nav-text-btn.primary {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .modal-title {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ink-title);
+  }
+
+  .treadmill-body {
+    flex: 1;
+    padding: 18px 16px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .section-card {
+    background: var(--surface-glass);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--hairline);
+    border-radius: 18px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .section-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .section-index {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+  }
+
+  .section-num-pill {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--hairline-strong);
+    color: var(--ink-primary);
+    font-size: 11.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .section-pace {
+    font-size: 12.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-muted);
+  }
+
+  .section-inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .run-field {
+    background: rgba(15, 14, 15, 0.72);
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-input);
+    padding: 8px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    transition: border-color 150ms ease;
+  }
+
+  .run-field:focus-within {
+    border-color: var(--accent);
+  }
+
+  .run-field-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  .run-field-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .run-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: inherit;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-white);
+  }
+
+  .run-unit {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-dim);
+    flex-shrink: 0;
+  }
+
+  .add-section-btn {
+    width: 100%;
+    height: 42px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    color: var(--ink-primary);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background 150ms ease;
+  }
+
+  .add-section-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  /* Total Summary */
+  .total-card {
+    margin-top: 6px;
+    background: rgba(255, 90, 31, 0.08);
+    border: 1px solid var(--accent-border);
+    border-radius: 16px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .total-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .total-value {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-white);
+  }
+
+  .total-value .sep {
+    color: var(--ink-dim);
+    margin: 0 4px;
+  }
+
+  .timer-fallback {
+    margin-top: auto;
+    padding-bottom: 12px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .timer-link {
+    background: transparent;
+    border: none;
+    color: var(--ink-faint);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    padding: 8px 12px;
+    border-radius: 10px;
+    transition: color 150ms ease, background 150ms ease;
+  }
+
+  .timer-link:hover {
+    color: var(--ink-secondary);
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .screen-col {
+      opacity: 1;
+      transform: none;
+      animation: none;
+    }
+  }
+
+  @media (max-width: 460px) {
+    body { padding: 24px 12px; }
+    .phone { transform: scale(0.9); transform-origin: top center; }
+  }
+</style>
+</head>
+<body>
+  <main class="stage">
+
+    <!-- =================================================
+         SCREEN 1: WORKOUT IN PROGRESS
+         ================================================= -->
+    <div class="screen-col">
+      <div class="phone">
+        <div class="phone-inner">
+          <div class="screen">
+            <!-- Status Bar -->
+            <div class="status-bar">
+              <div class="status-time">9:41</div>
+              <div class="dynamic-island"></div>
+              <div class="status-icons" aria-hidden="true">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/>
+                </svg>
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>
+                </svg>
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="7" width="17" height="10" rx="2"/><line x1="22" y1="10" x2="22" y2="14"/>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Top Bar -->
+            <header class="top-nav">
+              <div class="nav-left">
+                <button class="icon-btn" aria-label="Close workout">
+                  <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>
+                <h1 class="workout-title">Lower A</h1>
+              </div>
+              <div class="nav-right">
+                <button class="routines-pill" aria-label="Today's routines: 2 of 5 done">
+                  <span class="routines-dot"></span>
+                  <span>2/5</span>
+                </button>
+                <button class="finish-btn">Finish</button>
+              </div>
+            </header>
+
+            <!-- Running Clock & Off day chip -->
+            <div class="clock-strip">
+              <div class="clock-readout" aria-label="Workout duration">
+                <span class="clock-num" data-clock-min>12</span><span class="clock-unit">m</span>
+                <span class="clock-num" data-clock-sec>:48</span><span class="clock-unit">s</span>
+              </div>
+              <div class="offday-chip">Off day</div>
+            </div>
+
+            <!-- Exercise Cards -->
+            <div class="workout-scroll">
+              <!-- Card 1: Squat (Barbell) -->
+              <section class="exercise-card">
+                <div class="exercise-head">
+                  <div class="exercise-id">
+                    <div class="ex-badge">S</div>
+                    <div>
+                      <div class="ex-title">Squat (Barbell)</div>
+                      <div class="ex-sub">Quadriceps · Barbell</div>
+                    </div>
+                  </div>
+                  <div class="ex-actions">
+                    <div class="rest-chip">
+                      <svg class="icon-sm" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="13" r="8"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="10" y1="2" x2="14" y2="2"/>
+                      </svg>
+                      1:30
+                    </div>
+                    <button class="mini-icon-btn" aria-label="Progress chart">
+                      <svg class="icon-sm" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 17 9 11 13 15 21 7"/><polyline points="16 7 21 7 21 12"/>
+                      </svg>
+                    </button>
+                    <button class="mini-icon-btn" aria-label="More options">
+                      <svg class="icon-sm" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="set-header">
+                  <div class="set-col-label center">Set</div>
+                  <div class="set-col-label">LB</div>
+                  <div class="set-col-label">Reps</div>
+                  <div class="set-col-label center"></div>
+                </div>
+
+                <div class="set-list">
+                  <!-- Set 1: Completed -->
+                  <div class="set-row done">
+                    <div class="set-num">1</div>
+                    <div class="set-field">
+                      <input class="set-input" type="text" inputmode="decimal" value="140" placeholder="140" aria-label="Set 1 weight">
+                      <span class="prev-mark step-up" title="Last time: 135"><span class="step-cue">↑</span>135</span>
+                    </div>
+                    <div class="set-field">
+                      <input class="set-input" type="text" inputmode="numeric" value="6" placeholder="6" aria-label="Set 1 reps">
+                      <span class="prev-mark step-up" title="Last time: 5"><span class="step-cue">↑</span>5</span>
+                    </div>
+                    <button class="tick-btn" aria-label="Set 1 completed" aria-pressed="true">
+                      <svg class="icon-sm" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                    </button>
+                  </div>
+
+                  <!-- Set 2: Untouched with suggested + last time -->
+                  <div class="set-row">
+                    <div class="set-num">2</div>
+                    <div class="set-field">
+                      <input class="set-input" type="text" inputmode="decimal" placeholder="140" aria-label="Set 2 weight">
+                      <span class="prev-mark step-up" title="Last time: 135"><span class="step-cue">↑</span>135</span>
+                    </div>
+                    <div class="set-field">
+                      <input class="set-input" type="text" inputmode="numeric" placeholder="6" aria-label="Set 2 reps">
+                      <span class="prev-mark step-up" title="Last time: 5"><span class="step-cue">↑</span>5</span>
+                    </div>
+                    <button class="tick-btn" aria-label="Complete set 2" aria-pressed="false">
+                      <svg class="icon-sm" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                    </button>
+                  </div>
+
+                  <!-- Set 3: Untouched with suggested + last time -->
+                  <div class="set-row">
+                    <div class="set-num">3</div>
+                    <div class="set-field">
+                      <input class="set-input" type="text" inputmode="decimal" placeholder="140" aria-label="Set 3 weight">
+                      <span class="prev-mark step-up" title="Last time: 135"><span class="step-cue">↑</span>135</span>
+                    </div>
+                    <div class="set-field">
+                      <input class="set-input" type="text" inputmode="numeric" placeholder="6" aria-label="Set 3 reps">
+                      <span class="prev-mark step-up" title="Last time: 5"><span class="step-cue">↑</span>5</span>
+                    </div>
+                    <button class="tick-btn" aria-label="Complete set 3" aria-pressed="false">
+                      <svg class="icon-sm" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <button class="add-set-btn">
+                  <svg class="icon-sm" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                  Add Set
+                </button>
+              </section>
+
+              <!-- Card 2: Row (Cable) -->
+              <section class="exercise-card">
+                <div class="exercise-head">
+                  <div class="exercise-id">
+                    <div class="ex-badge">R</div>
+                    <div>
+                      <div class="ex-title">Row (Cable)</div>
+                      <div class="ex-sub">Back · Cable</div>
+                    </div>
+                  </div>
+                  <div class="ex-actions">
+                    <div class="rest-chip">
+                      <svg class="icon-sm" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="13" r="8"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="10" y1="2" x2="14" y2="2"/>
+                      </svg>
+                      1:00
+                    </div>
+                    <button class="mini-icon-btn" aria-label="Progress chart">
+                      <svg class="icon-sm" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 17 9 11 13 15 21 7"/><polyline points="16 7 21 7 21 12"/>
+                      </svg>
+                    </button>
+                    <button class="mini-icon-btn" aria-label="More options">
+                      <svg class="icon-sm" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="set-header">
+                  <div class="set-col-label center">Set</div>
+                  <div class="set-col-label">LB</div>
+                  <div class="set-col-label">Reps</div>
+                  <div class="set-col-label center"></div>
+                </div>
+
+                <div class="set-list">
+                  <div class="set-row">
+                    <div class="set-num">1</div>
+                    <div class="set-field">
+                      <input class="set-input" type="text" inputmode="decimal" placeholder="105" aria-label="Row set 1 weight">
+                      <span class="prev-mark step-up" title="Last time: 100"><span class="step-cue">↑</span>100</span>
+                    </div>
+                    <div class="set-field">
+                      <input class="set-input" type="text" inputmode="numeric" placeholder="12" aria-label="Row set 1 reps">
+                      <span class="prev-mark" title="Last time: 12">12</span>
+                    </div>
+                    <button class="tick-btn" aria-label="Complete set 1" aria-pressed="false">
+                      <svg class="icon-sm" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <!-- Slim Rest Bar -->
+            <div class="rest-bar">
+              <div class="rest-left">
+                <span class="rest-dot"></span>
+                <span>Rest</span>
+              </div>
+              <div class="rest-time" data-rest-timer>1:12</div>
+            </div>
+
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </div>
+      <div class="screen-label"><span>01</span> Active Workout</div>
+    </div>
+
+    <!-- =================================================
+         SCREEN 2: TODAY SHEET OVER ACTIVE WORKOUT
+         ================================================= -->
+    <div class="screen-col">
+      <div class="phone">
+        <div class="phone-inner">
+          <div class="screen">
+            <!-- Status Bar -->
+            <div class="status-bar">
+              <div class="status-time">9:41</div>
+              <div class="dynamic-island"></div>
+              <div class="status-icons" aria-hidden="true">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/>
+                </svg>
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>
+                </svg>
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="7" width="17" height="10" rx="2"/><line x1="22" y1="10" x2="22" y2="14"/>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Background Workout (Clock still visible & running) -->
+            <div class="dimmed-bg" aria-hidden="true">
+              <div style="height:50px"></div>
+              <header class="top-nav">
+                <div class="nav-left">
+                  <div class="icon-btn">
+                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                  </div>
+                  <div class="workout-title">Lower A</div>
+                </div>
+                <div class="nav-right">
+                  <div class="routines-pill" style="border-color: var(--accent-border);">
+                    <span class="routines-dot"></span>
+                    <span data-today-pill>2/5</span>
+                  </div>
+                  <div class="finish-btn">Finish</div>
+                </div>
+              </header>
+
+              <div class="clock-strip">
+                <div class="clock-readout">
+                  <span class="clock-num" data-clock-min>12</span><span class="clock-unit">m</span>
+                  <span class="clock-num" data-clock-sec>:48</span><span class="clock-unit">s</span>
+                </div>
+                <div class="offday-chip">Off day</div>
+              </div>
+
+              <div class="workout-scroll">
+                <div class="exercise-card" style="height:240px;"></div>
+              </div>
+            </div>
+
+            <div class="sheet-scrim"></div>
+
+            <!-- Today Sheet -->
+            <section class="today-sheet" aria-label="Today's routines">
+              <div class="sheet-grabber"></div>
+              <div class="sheet-head">
+                <div class="sheet-title-wrap">
+                  <h2 class="sheet-title">Today</h2>
+                  <span class="sheet-count" data-today-count>2/5</span>
+                </div>
+                <button class="done-btn">Done</button>
+              </div>
+
+              <div class="progress-track">
+                <div class="progress-fill" data-today-progress style="width: 40%;"></div>
+              </div>
+
+              <div class="routine-list">
+                <!-- Row 1: Done -->
+                <div class="routine-row checked" data-routine-toggle>
+                  <div class="routine-left">
+                    <div class="routine-check">
+                      <svg class="icon-sm" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                    </div>
+                    <div class="routine-info">
+                      <div class="routine-name">Mobility: Morning Flow</div>
+                    </div>
+                  </div>
+                  <div class="routine-right"></div>
+                </div>
+
+                <!-- Row 2: Opens with chevron -->
+                <div class="routine-row">
+                  <div class="routine-left">
+                    <div class="routine-check">
+                      <svg class="icon-sm" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                    </div>
+                    <div class="routine-info">
+                      <div class="routine-name">Bodyweight</div>
+                    </div>
+                  </div>
+                  <div class="routine-right">
+                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="9 18 15 12 9 6"/>
+                    </svg>
+                  </div>
+                </div>
+
+                <!-- Row 3: Done + Edit button -->
+                <div class="routine-row checked" data-routine-toggle>
+                  <div class="routine-left">
+                    <div class="routine-check">
+                      <svg class="icon-sm" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                    </div>
+                    <div class="routine-info">
+                      <div class="routine-name">Cardio: Treadmill</div>
+                    </div>
+                  </div>
+                  <div class="routine-right">
+                    <button class="edit-pill" type="button" onclick="event.stopPropagation()">
+                      <svg class="icon-sm" style="width:11px;height:11px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                      </svg>
+                      Edit
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Row 4: Easy Run -->
+                <div class="routine-row" data-routine-toggle>
+                  <div class="routine-left">
+                    <div class="routine-check">
+                      <svg class="icon-sm" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                    </div>
+                    <div class="routine-info">
+                      <div class="routine-name">Cardio: Easy Run</div>
+                    </div>
+                  </div>
+                  <div class="routine-right"></div>
+                </div>
+
+                <!-- Row 5: Flexibility: Hips -->
+                <div class="routine-row" data-routine-toggle>
+                  <div class="routine-left">
+                    <div class="routine-check">
+                      <svg class="icon-sm" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                    </div>
+                    <div class="routine-info">
+                      <div class="routine-name">Flexibility: Hips</div>
+                      <div class="routine-meta">2 moves · ~1 min</div>
+                    </div>
+                  </div>
+                  <div class="routine-right"></div>
+                </div>
+              </div>
+            </section>
+
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </div>
+      <div class="screen-label"><span>02</span> Today's Routines</div>
+    </div>
+
+    <!-- =================================================
+         SCREEN 3: INDOOR RUN ENTRY (TREADMILL)
+         ================================================= -->
+    <div class="screen-col">
+      <div class="phone">
+        <div class="phone-inner">
+          <div class="screen">
+            <!-- Status Bar -->
+            <div class="status-bar">
+              <div class="status-time">9:41</div>
+              <div class="dynamic-island"></div>
+              <div class="status-icons" aria-hidden="true">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/>
+                </svg>
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>
+                </svg>
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="7" width="17" height="10" rx="2"/><line x1="22" y1="10" x2="22" y2="14"/>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Modal Top Bar -->
+            <header class="modal-nav">
+              <button class="nav-text-btn">Cancel</button>
+              <h2 class="modal-title">Treadmill</h2>
+              <button class="nav-text-btn primary">Save</button>
+            </header>
+
+            <!-- Treadmill Sections -->
+            <div class="treadmill-body">
+              <!-- Section 1 -->
+              <div class="section-card" data-run-section>
+                <div class="section-top">
+                  <div class="section-index">
+                    <span class="section-num-pill">1</span>
+                    <span>Section 1</span>
+                  </div>
+                  <div class="section-pace" data-pace>10'25" /mi</div>
+                </div>
+                <div class="section-inputs">
+                  <label class="run-field">
+                    <span class="run-field-label">Distance</span>
+                    <div class="run-field-row">
+                      <input class="run-input" type="text" inputmode="decimal" value="1.2" data-dist>
+                      <span class="run-unit">mi</span>
+                    </div>
+                  </label>
+                  <label class="run-field">
+                    <span class="run-field-label">Time</span>
+                    <div class="run-field-row">
+                      <input class="run-input" type="text" value="12:30" data-time>
+                      <span class="run-unit">min</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Section 2 -->
+              <div class="section-card" data-run-section>
+                <div class="section-top">
+                  <div class="section-index">
+                    <span class="section-num-pill">2</span>
+                    <span>Section 2</span>
+                  </div>
+                  <div class="section-pace" data-pace>10'00" /mi</div>
+                </div>
+                <div class="section-inputs">
+                  <label class="run-field">
+                    <span class="run-field-label">Distance</span>
+                    <div class="run-field-row">
+                      <input class="run-input" type="text" inputmode="decimal" value="0.8" data-dist>
+                      <span class="run-unit">mi</span>
+                    </div>
+                  </label>
+                  <label class="run-field">
+                    <span class="run-field-label">Time</span>
+                    <div class="run-field-row">
+                      <input class="run-input" type="text" value="8:00" data-time>
+                      <span class="run-unit">min</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Add Section -->
+              <button class="add-section-btn" type="button">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                Add Section
+              </button>
+
+              <!-- Total -->
+              <div class="total-card">
+                <div class="total-label">Total</div>
+                <div class="total-value" data-run-total>
+                  2 mi<span class="sep">·</span>20:30<span class="sep">·</span>10'15" /mi
+                </div>
+              </div>
+
+              <!-- Quiet Secondary Option -->
+              <div class="timer-fallback">
+                <button class="timer-link" type="button">
+                  <svg class="icon-sm" style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="13" r="8"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="10" y1="2" x2="14" y2="2"/>
+                  </svg>
+                  Use a Timer Instead
+                </button>
+              </div>
+            </div>
+
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </div>
+      <div class="screen-label"><span>03</span> Treadmill Entry</div>
+    </div>
+
+  </main>
+
+  <script>
+    (function () {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // 1. Live Workout Clock (12:48 advancing once per second) & Rest Countdown (1:12)
+      let elapsedSec = 12 * 60 + 48;
+      let restSec = 72;
+
+      const minEls = document.querySelectorAll('[data-clock-min]');
+      const secEls = document.querySelectorAll('[data-clock-sec]');
+      const restEl = document.querySelector('[data-rest-timer]');
+
+      function renderClocks() {
+        const m = Math.floor(elapsedSec / 60);
+        const s = String(elapsedSec % 60).padStart(2, '0');
+        minEls.forEach(el => { el.textContent = m; });
+        secEls.forEach(el => { el.textContent = ':' + s; });
+
+        if (restEl) {
+          const rm = Math.floor(restSec / 60);
+          const rs = String(restSec % 60).padStart(2, '0');
+          restEl.textContent = rm + ':' + rs;
+        }
+      }
+
+      if (!reducedMotion) {
+        setInterval(() => {
+          elapsedSec += 1;
+          restSec = restSec > 0 ? restSec - 1 : 90;
+          renderClocks();
+        }, 1000);
+      }
+
+      // 2. Interactive Set Ticks on Screen 1
+      document.querySelectorAll('.set-row .tick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const row = btn.closest('.set-row');
+          const isDone = row.classList.toggle('done');
+          btn.setAttribute('aria-pressed', String(isDone));
+          if (isDone) {
+            row.querySelectorAll('.set-input').forEach(inp => {
+              if (!inp.value && inp.placeholder) inp.value = inp.placeholder;
+            });
+          }
+        });
+      });
+
+      // 3. Interactive Today Sheet Rows on Screen 2
+      const routineRows = document.querySelectorAll('[data-routine-toggle]');
+      const todayCountEl = document.querySelector('[data-today-count]');
+      const todayPillEl = document.querySelector('[data-today-pill]');
+      const todayProgressEl = document.querySelector('[data-today-progress]');
+
+      function updateTodayProgress() {
+        const total = 5;
+        const checked = document.querySelectorAll('.today-sheet .routine-row.checked').length;
+        if (todayCountEl) todayCountEl.textContent = checked + '/' + total;
+        if (todayPillEl) todayPillEl.textContent = checked + '/' + total;
+        if (todayProgressEl) todayProgressEl.style.width = (checked / total * 100) + '%';
+      }
+
+      routineRows.forEach(row => {
+        row.addEventListener('click', () => {
+          row.classList.toggle('checked');
+          updateTodayProgress();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

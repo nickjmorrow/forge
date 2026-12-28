@@ -117,4 +117,23 @@ import Testing
         #expect(ExerciseProgress.points(sessions, metric: .longest).isEmpty)
         #expect(ExerciseProgress.Metric.available(for: .repsOnly) == [.reps])
     }
+
+    @Test func anInputCarriesLastTimeWithAnArrowForAStepUpASealOnceMetAndARampSetsShare() {
+        let last = SetEntry(weightKg: 60, reps: 5, completed: true)
+        var set = SetEntry()
+        set.target = SetTarget(weightKg: 60, reps: 6)
+        let weight = SetFieldHint.make(column: .weight, entry: set, previous: last, unit: .kg)
+        let reps = SetFieldHint.make(column: .reps, entry: set, previous: last, unit: .kg)
+        #expect(weight.mark(entry: set, isFirst: true) == FieldMark(text: "60"))                    // the same weight: no arrow
+        #expect(reps.mark(entry: set, isFirst: false) == FieldMark(text: "5", kind: .stepUp))       // one more rep: an arrow
+        set.weightKg = 60; set.reps = 6; set.completed = true
+        #expect(weight.mark(entry: set, isFirst: true) == FieldMark(text: "60", kind: .met))        // the seal, once, on the first input
+        #expect(reps.mark(entry: set, isFirst: false) == FieldMark(text: "5"))
+        #expect(SetFieldHint.make(column: .weight, entry: SetEntry(), previous: nil, unit: .kg).mark(entry: SetEntry(), isFirst: true) == nil)
+        var ramp = SetEntry(type: .warmup)
+        ramp.rampPercent = 0.7
+        let rampHint = SetFieldHint.make(column: .weight, entry: ramp, previous: last, unit: .kg)
+        #expect(rampHint.mark(entry: ramp, isFirst: true) == FieldMark(text: "70%"))
+        #expect(rampHint.mark(entry: ramp, isFirst: false) == nil)
+    }
 }

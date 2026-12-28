@@ -32,11 +32,15 @@ struct ValueField: View {
     /// Compact fields sit inside a set chip on the Mac routine editor: no box of their own, a raised fill while typing.
     let compact: Bool
     let alignment: TextAlignment
+    /// A small note inside the box at its trailing edge (what the set was last time); the number then sits at the leading edge.
+    let mark: FieldMark?
     let onChange: (String) -> Void
     @State private var text: String
     @FocusState private var focused: Bool
 
-    init(placeholder: String = "", initial: String, alignment: TextAlignment = .center, compact: Bool = false, onChange: @escaping (String) -> Void) {
+    init(placeholder: String = "", initial: String, alignment: TextAlignment = .center, compact: Bool = false, mark: FieldMark? = nil,
+         onChange: @escaping (String) -> Void) {
+        self.mark = mark
         self.placeholder = placeholder
         self.initial = initial
         self.alignment = alignment
@@ -63,6 +67,12 @@ struct ValueField: View {
                 .frame(height: 22)
                 .padding(.horizontal, Space.xs)
                 .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.raised.opacity(focused ? 1 : 0)))
+        } else if alignment == .leading {
+            HStack(spacing: Space.xs) {
+                field.textRole(.figure)
+                if let mark { FieldMarkView(mark: mark) }
+            }
+            .fieldSurface(isFocused: focused)
         } else {
             field
                 .textRole(.figure)
@@ -75,6 +85,50 @@ struct ValueField: View {
         #if os(iOS)
         DispatchQueue.main.async { UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }
         #endif
+    }
+}
+
+/// The note inside a set input: last time's number, with an arrow when today's is a step up from it, a seal when the
+/// target was met, or plain text (a ramp set's share).
+struct FieldMark: Equatable {
+    enum Kind { case plain, stepUp, met }
+
+    var text: String
+    var kind: Kind = .plain
+}
+
+struct FieldMarkView: View {
+    let mark: FieldMark
+
+    var body: some View {
+        HStack(spacing: Space.xxs) {
+            switch mark.kind {
+            case .plain: EmptyView()
+            case .stepUp: Image(systemName: "arrow.up").fontWeight(.bold).imageScale(.small).foregroundStyle(ThemeColor.accent)
+            case .met: Image(systemName: "checkmark.seal.fill").imageScale(.small).foregroundStyle(ThemeColor.done)
+            }
+            Text(mark.text)
+        }
+        .textRole(.figureSmall)
+        .foregroundStyle(ThemeColor.dim)
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityHidden(true)   // the field's own label says it
+    }
+}
+
+/// A quiet full-width "add one more" button: a dashed outline, as the workout designs draw Add Set and Add Section.
+struct DashedAddButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+        configuration.label
+            .textRole(.secondary)
+            .fontWeight(.medium)
+            .foregroundStyle(ThemeColor.dim)
+            .frame(maxWidth: .infinity, minHeight: Target.minimum)
+            .background(shape.fill(ThemeColor.field.opacity(configuration.isPressed ? 1 : 0.5)))
+            .overlay(shape.strokeBorder(ThemeColor.line, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+            .contentShape(shape)
     }
 }
 

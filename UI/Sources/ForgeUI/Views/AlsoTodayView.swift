@@ -7,27 +7,39 @@ import SwiftUI
 /// timed. A bodyweight list is a row that opens it, since it is done by logging sets. Like the before and after parts
 /// it is an invitation: nothing here marks a routine as skipped.
 struct AlsoTodayView: View {
+    /// At the foot of the workout it is a tinted card under its own heading; in the sheet the top bar's count opens,
+    /// the sheet gives the heading and the rows sit bare between hairlines.
+    enum Style { case card, sheet }
+
     @Environment(AppModel.self) private var model
+    var style: Style = .card
 
     var body: some View {
         let items = model.alsoToday()
         if !items.isEmpty {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Label("Also today", systemImage: "checklist")
-                    .textRole(.secondary)
-                    .foregroundStyle(ThemeColor.dim)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(items) { item in
-                    switch item.source {
-                    case let .guide(guide): GuideBlock(guide: guide)
-                    case let .routine(routine):
-                        if item.kind == .bodyweight { BodyweightOpen(routine: routine, label: item.label, isDone: item.isDone) } else { CardioCheck(routine: routine) }
-                    }
+            VStack(alignment: .leading, spacing: style == .card ? Space.xs : 0) {
+                if style == .card {
+                    Label("Also today", systemImage: "checklist")
+                        .textRole(.secondary)
+                        .foregroundStyle(ThemeColor.dim)
+                        .accessibilityAddTraits(.isHeader)
                 }
+                ForEach(items) { item in
+                    if style == .sheet { Rectangle().fill(ThemeColor.line).frame(height: 1) }
+                    Group {
+                        switch item.source {
+                        case let .guide(guide): GuideBlock(guide: guide)
+                        case let .routine(routine):
+                            if item.kind == .bodyweight { BodyweightOpen(routine: routine, label: item.label, isDone: item.isDone) } else { CardioCheck(routine: routine) }
+                        }
+                    }
+                    .padding(.vertical, style == .sheet ? Space.xs : 0)
+                }
+                if style == .sheet { Rectangle().fill(ThemeColor.line).frame(height: 1) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Space.m).padding(.vertical, Space.s)
-            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(ThemeColor.accent.soft()))
+            .padding(.horizontal, style == .card ? Space.m : 0).padding(.vertical, style == .card ? Space.s : 0)
+            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(style == .card ? AnyShapeStyle(ThemeColor.accent.soft()) : AnyShapeStyle(Color.clear)))
         }
     }
 }
@@ -102,8 +114,12 @@ private struct CardioCheck: View {
             // An indoor run can be typed in with its distance and time while the workout carries on.
             if routine.place == .indoor {
                 Button { typingRun = true } label: {
-                    Image(systemName: "square.and.pencil").foregroundStyle(ThemeColor.accent)
-                        .frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle())
+                    // A small quiet pill, with the full tap height around it.
+                    Label("Edit", systemImage: "pencil").textRole(.caption).fontWeight(.medium).foregroundStyle(ThemeColor.dim)
+                        .padding(.horizontal, Space.s).padding(.vertical, Space.xs)
+                        .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.field))
+                        .overlay(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).strokeBorder(ThemeColor.line, lineWidth: 1))
+                        .frame(minHeight: Target.minimum).contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel("Type in \(model.entryName(routine))")
@@ -131,25 +147,35 @@ struct AlsoTodayPill: View {
             Button { isOpen = true } label: {
                 // Built by hand: a toolbar draws a Label as its icon alone, and the count is the point.
                 HStack(spacing: Space.xs) {
-                    Image(systemName: done == items.count ? "checkmark.circle.fill" : "checklist")
-                    Text(Self.count(items)).monospacedDigit()
+                    Circle().fill(done == items.count ? ThemeColor.done : ThemeColor.accent).frame(width: Space.s, height: Space.s)
+                    Text(Self.count(items)).textRole(.figureSecondary).fontWeight(.semibold).foregroundStyle(ThemeColor.text)
                 }
             }
             .accessibilityLabel("Also today")
             .accessibilityValue("\(done) of \(items.count) done")
             .accessibilityHint("Opens the day's other routines to tick off")
             .sheet(isPresented: $isOpen) {
-                NavigationStack {
-                    ScrollView { AlsoTodayView().padding(Space.l) }
-                        .screenSurface()
-                        .navigationTitle("Today")
-                        .inlineTitle()
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { isOpen = false } } }
+                // The sheet's own head, as designed: the title with the count beside it, Done at the trailing edge, and
+                // a line under them that fills as the day's routines are ticked.
+                VStack(alignment: .leading, spacing: Space.m) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                        Text("Today").textRole(.title).foregroundStyle(ThemeColor.text).accessibilityAddTraits(.isHeader)
+                        Text(Self.count(items)).textRole(.figureSecondary).foregroundStyle(ThemeColor.dim).accessibilityHidden(true)
+                        Spacer()
+                        Button("Done") { isOpen = false }.buttonStyle(.primary(compact: true, capsule: true)).fixedSize()
+                    }
+                    ProgressLine(items.isEmpty ? 0 : Double(done) / Double(items.count), thickness: 3)
+                    ScrollView { AlsoTodayView(style: .sheet) }
                 }
+                .padding(.horizontal, Space.l).padding(.top, Space.l)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .screenSurface()
                 .environment(model)
                 .sharedTheme(.forge)
                 #if os(iOS)
-                .presentationDetents([.medium, .large])
+                // Short of the top, so the workout's clock stays in view above it, still counting.
+                .presentationDetents([.fraction(0.8), .large])
+                .presentationDragIndicator(.visible)
                 #endif
             }
         }
