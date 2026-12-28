@@ -116,9 +116,10 @@ extension AppModel {
     /// Library's order; the routine alone when it has none. They show as one entry, and the choice of where is made on
     /// opening it.
     func cardioGroup(_ routine: Routine) -> [Routine] {
-        let ids = routine.slot(in: routines)
-        let group = routines(.cardio).filter { ids.contains($0.id) }
-        return group.count > 1 ? group : [routine]
+        // Only versions of the same thing: another cardio in the slot (cycling beside running) stays its own entry.
+        let ids = routine.slot(in: routines), base = Self.sharedTitle([routine.title])
+        let group = routines(.cardio).filter { ids.contains($0.id) && $0.place != nil && Self.sharedTitle([$0.title]) == base }
+        return group.count > 1 && routine.place != nil ? group : [routine]
     }
 
     /// The version of this cardio done indoors or outdoors; the routine itself when it has no such version.

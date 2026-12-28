@@ -477,6 +477,20 @@ final class Gate: @unchecked Sendable {
         #expect(m.summary(of: []) == "Nothing tagged yet")
     }
 
+    /// Another cardio in the same slot (cycling beside running) is its own entry, and one of them done fills the day.
+    @Test func aDifferentCardioInTheSameSlotStaysItsOwnEntry() async throws {
+        let m = try model()
+        let (day, c) = friday()
+        await m.saveRoutine(Routine(id: "legs", title: "Lower A", position: 0, kind: .strength, days: [1]))
+        await m.saveRoutine(Routine(id: "out", title: "Run (Outdoor)", position: 1, kind: .cardio, place: .outdoor))
+        await m.saveRoutine(Routine(id: "in", title: "Run (Indoor)", position: 2, kind: .cardio, place: .indoor, alternatives: ["out"]))
+        await m.saveRoutine(Routine(id: "bike", title: "Cycling", position: 3, kind: .cardio, alternatives: ["out", "in"]))
+        #expect(m.today(now: day, calendar: c).items.map(\.label) == ["Cardio: Run", "Cardio: Cycling"])
+        await m.toggleCardioDone(m.routines.first { $0.id == "bike" }!, on: day)
+        #expect(m.today(now: day, calendar: c).items.map(\.label) == ["Cardio: Cycling"])
+        #expect(m.today(now: day, calendar: c).allDone)
+    }
+
     /// An indoor and an outdoor version of one cardio are one entry under their shared name; a tick on either is the entry done.
     @Test func cardioVersionsShowAsOneEntryAndATickOnEitherIsTheEntryDone() async throws {
         let m = try model()
