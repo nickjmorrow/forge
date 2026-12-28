@@ -8,6 +8,8 @@ struct TargetWhyView: View {
     let name: String
     let guidance: Guidance
     let range: ClosedRange<Int>?
+    /// Asks for more weight today whatever the rules said, or takes that back; nil where it can't be asked.
+    var onStepUp: (() -> Void)?
     let onClose: () -> Void
 
     var body: some View {
@@ -24,6 +26,18 @@ struct TargetWhyView: View {
                             if let today = guidance.suggested { line("Today", guidance.change.map { "\(today)  (\($0))" } ?? today) }
                         }
                         .cardSurface()
+                    }
+                    if let onStepUp {
+                        VStack(alignment: .leading, spacing: Space.xs) {
+                            if guidance.isChosen {
+                                Button(action: onStepUp) { Label("Back to Suggested", systemImage: "arrow.uturn.backward") }.buttonStyle(.secondary)
+                            } else {
+                                Button(action: onStepUp) { Label("Step Up Today", systemImage: "arrow.up.circle.fill") }.buttonStyle(.primary)
+                            }
+                            if !guidance.isChosen {
+                                Text("One step more weight on every open set, whatever the rules say.").textRole(.footnote).foregroundStyle(ThemeColor.dim)
+                            }
+                        }
                     }
                     if let top = guidance.repsToStep, !guidance.setChecks.isEmpty {
                         VStack(alignment: .leading, spacing: Space.s) {

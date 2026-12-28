@@ -352,6 +352,51 @@ public final class WorkoutSession {
         guard workout.exercises.indices.contains(index), workout.exercises[index].repRange != range else { return }
         workout.exercises[index].repsMin = range?.lowerBound
         workout.exercises[index].repsMax = range?.upperBound
+        steppedUp.remove(blockIDs[index])
+        retarget(index)
+    }
+
+    /// The exercises whose weight he chose to raise today himself, whatever the rules said.
+    public private(set) var steppedUp: Set<UUID> = []
+
+    /// Whether a step up can be asked for: a weighted exercise done before, with a working set still open.
+    public func canStepUp(exercise index: Int) -> Bool {
+        guard workout.exercises.indices.contains(index) else { return false }
+        let sets = workout.exercises[index].sets
+        let last = Self.matching(previous[workout.exercises[index].exerciseID] ?? [], to: sets)
+        return sets.indices.contains { sets[$0].type != .warmup && !sets[$0].isRamp && !sets[$0].completed && (last[$0]?.weightKg ?? 0) > 0 }
+    }
+
+    /// A step up asked for by hand: every open working set aims one step above last time's weight, at last time's reps
+    /// or the bottom of the rep range, whichever is fewer. Asked again it changes nothing; off, the rules decide again.
+    public func setStepUp(exercise index: Int, _ isOn: Bool) {
+        guard workout.exercises.indices.contains(index) else { return }
+        guard isOn else {
+            steppedUp.remove(blockIDs[index])
+            retarget(index)
+            return
+        }
+        guard canStepUp(exercise: index) else { return }
+        let block = workout.exercises[index]
+        if learnedSteps == nil { learnedSteps = (try? forge.learnedSteps()) ?? [:] }
+        let equipment = (try? forge.exercise(id: block.exerciseID))?.equipment ?? "none"
+        let step = Overload.step(block: block.stepKg, learned: learnedSteps?[equipment], fallback: weightStepKg)
+        let last = Self.matching(previous[block.exerciseID] ?? [], to: block.sets)
+        for j in block.sets.indices where block.sets[j].type != .warmup && !block.sets[j].isRamp && !block.sets[j].completed {
+            guard let was = last[j], let weight = was.weightKg, weight > 0 else { continue }
+            let reps = min(was.reps ?? block.repRange?.lowerBound ?? 1, block.repRange?.lowerBound ?? Int.max)
+            workout.exercises[index].sets[j].target = SetTarget(weightKg: weight + step, reps: max(1, reps))
+            workout.exercises[index].sets[j].weightKg = nil
+            workout.exercises[index].sets[j].reps = nil
+        }
+        steppedUp.insert(blockIDs[index])
+        rampUp(index)
+        revision += 1
+        persist()
+    }
+
+    /// Works out the open working sets' targets again from the rules.
+    private func retarget(_ index: Int) {
         var target: Overload.Target?
         if targetsOn, !workout.isOffDay {
             if learnedSteps == nil { learnedSteps = (try? forge.learnedSteps()) ?? [:] }

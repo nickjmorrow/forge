@@ -134,12 +134,19 @@ public struct ActiveWorkoutView: View {
         let block = row.block
         let exercise = model.exercise(for: block.exerciseID)
         let target = session.blockIndex(row.id).flatMap { session.target(exercise: $0) }
+        let tracking = exercise?.tracking ?? .weightReps
+        let previous = session.previous[block.exerciseID] ?? []
+        let rules = Guidance.make(block: block, previous: previous, target: target, tracking: tracking, unit: model.unit,
+                                  offDay: session.workout.isOffDay, targetsOn: model.targetsOn)
+        // A step up he asked for shows as today's numbers, with what the rules said kept beside it.
+        let guidance = session.steppedUp.contains(row.id)
+            ? rules?.steppingUp(to: block.sets.filter { $0.type != .warmup && !$0.isRamp }.compactMap(\.target), previous: previous, tracking: tracking, unit: model.unit)
+            : rules
+        let canStepUp = session.blockIndex(row.id).map { session.canStepUp(exercise: $0) } ?? false
         ExerciseCard(session: session, blockID: row.id, block: block,
                      setIDs: row.setIDs, previous: session.previous[block.exerciseID] ?? [],
                      alternatives: (block.alternatives ?? []).compactMap { id in model.exercise(for: id).map { Alternative(id: id, name: $0.name) } },
-                     guidance: Guidance.make(block: block, previous: session.previous[block.exerciseID] ?? [], target: target,
-                                             tracking: exercise?.tracking ?? .weightReps, unit: model.unit,
-                                             offDay: session.workout.isOffDay, targetsOn: model.targetsOn),
+                     guidance: guidance, canStepUp: canStepUp,
                      stopwatch: session.stopwatch?.blockID == row.id ? session.stopwatch : nil,
                      name: model.name(for: block.exerciseID), isMainLift: model.isMainLift(block.exerciseID),
                      caption: [exercise?.primaryMuscle.map(Muscles.title), exercise?.equipment.map(Muscles.title)].compactMap { $0 }.joined(separator: " · "),
@@ -260,6 +267,8 @@ struct ExerciseCard: View, Equatable {
     let alternatives: [Alternative]
     /// Last time, today's suggestion and why; nil when there is neither.
     let guidance: Guidance?
+    /// A step up in weight can be asked for by hand (a weighted exercise done before, with a set still open).
+    var canStepUp = false
     /// This exercise's stopwatch, running or paused; nil when it has none going.
     let stopwatch: ExerciseStopwatch?
     let name: String
@@ -280,7 +289,12 @@ struct ExerciseCard: View, Equatable {
     /// Everything the card shows; the session and the closure are how it acts, not what it displays.
     static func == (a: ExerciseCard, b: ExerciseCard) -> Bool {
         a.blockID == b.blockID && (a.onReorder == nil) == (b.onReorder == nil) && a.block == b.block && a.setIDs == b.setIDs && a.previous == b.previous
-            && a.alternatives == b.alternatives && a.guidance == b.guidance && a.stopwatch == b.stopwatch && a.name == b.name && a.isMainLift == b.isMainLift && a.caption == b.caption && a.tracking == b.tracking && a.unit == b.unit && a.defaultRest == b.defaultRest
+            && a.alternatives == b.alternatives && a.guidance == b.guidance && a.canStepUp == b.canStepUp && a.stopwatch == b.stopwatch && a.name == b.name && a.isMainLift == b.isMainLift && a.caption == b.caption && a.tracking == b.tracking && a.unit == b.unit && a.defaultRest == b.defaultRest
+    }
+
+    private func stepUp(_ isOn: Bool) {
+        guard let i = session.blockIndex(blockID) else { return }
+        withAnimation { session.setStepUp(exercise: i, isOn) }
     }
 
     var body: some View {
@@ -307,6 +321,12 @@ struct ExerciseCard: View, Equatable {
                 Menu {
                     Button("Progress", systemImage: "chart.line.uptrend.xyaxis") { showProgress = true }
                     // Why today's numbers are what they are, or why there are none.
+                    // One tap asks for more weight today whatever the rules said; the same place takes it back.
+                    if guidance?.isChosen == true {
+                        Button("Back to Suggested", systemImage: "arrow.uturn.backward") { stepUp(false) }
+                    } else if canStepUp, guidance?.stepsUp != true {
+                        Button("Step Up Today", systemImage: "arrow.up.circle") { stepUp(true) }
+                    }
                     if guidance != nil { Button(guidance?.suggested == nil ? "Why No Target" : "Why This Target", systemImage: "questionmark.circle") { showWhy = true } }
                     if Overload.applies(to: tracking) {
                         // The range the targets climb in, changeable here as in the routine; it is kept for next time.
@@ -360,7 +380,8 @@ struct ExerciseCard: View, Equatable {
         .cardSurface()
         .sheet(isPresented: $showWhy) {
             if let guidance {
-                TargetWhyView(name: name, guidance: guidance, range: block.repRange) { showWhy = false }
+                TargetWhyView(name: name, guidance: guidance, range: block.repRange,
+                              onStepUp: guidance.isChosen || (canStepUp && !guidance.stepsUp) ? { stepUp(!guidance.isChosen) } : nil) { showWhy = false }
                     .sharedTheme(.forge)
                     #if os(iOS)
                     .presentationDetents([.medium, .large])

@@ -20,6 +20,22 @@ struct Guidance: Equatable {
     /// The reps every working set must reach before the weight goes up.
     var repsToStep: Int?
 
+    /// The step up was asked for by hand, not decided by the rules.
+    var isChosen = false
+
+    /// This guidance with a step up he asked for: today's line shows the raised sets, and the note keeps what the rules
+    /// said, so both are in view.
+    func steppingUp(to sets: [SetTarget], previous: [SetEntry], tracking: TrackingType, unit: WeightUnit) -> Guidance {
+        guard !sets.isEmpty else { return self }
+        var next = self
+        next.suggested = Self.describe(sets.map { SetEntry(weightKg: $0.weightKg, reps: $0.reps) }, tracking: tracking, unit: unit)
+        next.change = Self.change(from: Self.working(previous), to: sets, unit: unit)
+        next.note = "Stepping up today because you chose to. The rules said: \(note)"
+        next.stepsUp = true
+        next.isChosen = true
+        return next
+    }
+
     /// One of last time's sets: what it was, and how many reps short of the step it is (0: there).
     struct SetCheck: Equatable {
         var text: String

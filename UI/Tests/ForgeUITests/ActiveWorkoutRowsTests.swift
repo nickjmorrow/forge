@@ -152,6 +152,33 @@ import Testing
     }
 
     /// The range set from the exercise card: targets follow it at once, ticked sets are left alone, and the routine keeps it.
+    /// A step up can be asked for by hand when the rules only added a rep: one step above last time on every open set.
+    @MainActor @Test func aStepUpAskedForByHandRaisesEveryOpenSetAndCanBeTakenBack() throws {
+        let forge = try Forge.inMemory()
+        let day: Int64 = 86_400_000, now = Date(timeIntervalSince1970: 1_800_000_000), ms = Int64(1_800_000_000) * 1000
+        let done = [SetEntry(weightKg: 60, reps: 8, completed: true), SetEntry(weightKg: 50, reps: 4, completed: true)]
+        let block = ExerciseBlock(exerciseID: "bench", repsMin: 6, repsMax: 10, sets: [SetEntry(weightKg: 60, reps: 8), SetEntry(weightKg: 50, reps: 4)])
+        let routine = Routine(id: "r", title: "Push", exercises: [block], createdAt: 1, updatedAt: 1)
+        try forge.perform([.putExercise(Exercise(id: "bench", name: "Bench Press (Barbell)", equipment: "barbell", primaryMuscle: "chest")),
+                           .putWorkout(Workout(title: "Push", startedAt: ms - 3 * day, endedAt: ms - 3 * day + 3_000_000, exercises: [ExerciseBlock(exerciseID: "bench", sets: done)])),
+                           .putRoutine(routine)], author: .me)
+        let session = try WorkoutSession.start(routine: routine, forge: forge, store: nil, now: now, weightStepKg: 2.5)
+        #expect(session.workout.exercises[0].sets.map(\.target) == [SetTarget(weightKg: 60, reps: 9), SetTarget(weightKg: 50, reps: 5)])   // the rules: a rep more
+        #expect(session.canStepUp(exercise: 0))
+        session.setStepUp(exercise: 0, true)
+        // One step over last time; reps at the bottom of the range, or last time's when that was fewer.
+        #expect(session.workout.exercises[0].sets.map(\.target) == [SetTarget(weightKg: 62.5, reps: 6), SetTarget(weightKg: 52.5, reps: 4)])
+        #expect(session.steppedUp == [session.blockIDs[0]])
+        session.setStepUp(exercise: 0, true)                                                  // asked twice: still one step
+        #expect(session.workout.exercises[0].sets[0].target == SetTarget(weightKg: 62.5, reps: 6))
+        let said = Guidance(lastTime: "x", suggested: "y", change: "+1 rep", note: "One more rep.", stepsUp: false)
+            .steppingUp(to: [SetTarget(weightKg: 62.5, reps: 6)], previous: done, tracking: .weightReps, unit: .kg)
+        #expect(said.isChosen && said.stepsUp && said.note == "Stepping up today because you chose to. The rules said: One more rep.")
+        session.setStepUp(exercise: 0, false)
+        #expect(session.workout.exercises[0].sets.map(\.target) == [SetTarget(weightKg: 60, reps: 9), SetTarget(weightKg: 50, reps: 5)])
+        #expect(session.steppedUp.isEmpty)
+    }
+
     @MainActor @Test func aRepRangeChangedInAWorkoutRetargetsTheOpenSetsAndIsKeptByTheRoutine() throws {
         let forge = try Forge.inMemory()
         let day: Int64 = 86_400_000, now = Date(timeIntervalSince1970: 1_800_000_000), ms = Int64(1_800_000_000) * 1000
