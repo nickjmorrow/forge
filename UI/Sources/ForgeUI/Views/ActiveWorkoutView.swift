@@ -315,12 +315,9 @@ struct ExerciseCard: View, Equatable {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(alignment: .top, spacing: Space.xs) {
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    ExerciseTitle(name: name, isMainLift: isMainLift)
-                    if !caption.isEmpty { captionLine.textRole(.caption).foregroundStyle(ThemeColor.dim).accessibilityLabel(caption) }
-                }
-                .longPressDims { onReorder?() }
+            HStack(alignment: .center, spacing: Space.xs) {
+                ExerciseTitle(name: name, isMainLift: isMainLift)
+                    .longPressDims { onReorder?() }
                 GoalTags(ids: block.goals)
                 Spacer(minLength: 4)
                 restChip
@@ -362,12 +359,22 @@ struct ExerciseCard: View, Equatable {
                 }
                 .accessibilityLabel("Exercise options")
             }
+            // On its own line under the header, so the equipment is never cut short by the chips beside the name.
+            if !caption.isEmpty {
+                captionLine.textRole(.caption).foregroundStyle(ThemeColor.dim).lineLimit(2).accessibilityLabel(caption)
+                    .padding(.top, -Space.s)
+            }
             if !alternatives.isEmpty, !block.sets.contains(where: \.completed) { alternativesRow }
             // The whole note shows, on as many lines as it needs: it holds the cues read between sets.
             TextField("", text: Binding(get: { block.notes ?? "" }, set: { text in if let i = session.blockIndex(blockID) { session.setNotes(exercise: i, text) } }),
                       prompt: Text("Notes").foregroundStyle(ThemeColor.dim), axis: .vertical)
                 .lineLimit(1...20)
                 .textRole(.secondary)
+                // A written note carries a rule down its side, so it reads as the exercise's cue and not as a field.
+                .padding(.leading, (block.notes ?? "").isEmpty ? 0 : Space.s)
+                .overlay(alignment: .leading) {
+                    if !(block.notes ?? "").isEmpty { Rectangle().fill(ThemeColor.accent.opacity(0.6)).frame(width: 2).accessibilityHidden(true) }
+                }
                 .padding(.bottom, Space.s)
             // Column names sit over the leading edge of their inputs, as the inputs' numbers do.
             HStack(spacing: Space.s) {
@@ -425,13 +432,30 @@ struct ExerciseCard: View, Equatable {
     }
 
     private var alternativesRow: some View {
-        FilterBar {
-            Text("or").textRole(.columnHeader).foregroundStyle(ThemeColor.dim)
-            ForEach(alternatives) { choice in
-                FilterChip(choice.name, isOn: false) { if let i = session.blockIndex(blockID) { session.chooseAlternative(exercise: i, choice.id) } }
+        // One inset bar (design/juice/exercise-card): "Swap" names what a tap does, then each exercise that can be
+        // done instead; a tap switches to it.
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Space.xs) {
+                Label("Swap", systemImage: "arrow.left.arrow.right").textRole(.caption).fontWeight(.semibold).foregroundStyle(ThemeColor.accent)
+                    .padding(.horizontal, Space.xs)
+                    .accessibilityHidden(true)
+                ForEach(alternatives) { choice in
+                    Button { if let i = session.blockIndex(blockID) { session.chooseAlternative(exercise: i, choice.id) } } label: {
+                        Text(choice.name).textRole(.footnote).fontWeight(.medium).foregroundStyle(ThemeColor.text).lineLimit(1)
+                            .padding(.horizontal, Space.s)
+                            .frame(minHeight: Target.minimum - Space.s)
+                            .background(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).fill(ThemeColor.raised))
+                            .overlay(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).strokeBorder(ThemeColor.line, lineWidth: 1))
+                            .frame(minHeight: Target.minimum).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressable)
                     .accessibilityLabel("Do \(choice.name) instead")
+                }
             }
+            .padding(.horizontal, Space.xs)
         }
+        .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ThemeColor.field))
+        .padding(.bottom, Space.xs)
     }
 
     /// Timed exercises (a run, a hold) get a stopwatch; stopping it writes the time into the next set that isn't done.

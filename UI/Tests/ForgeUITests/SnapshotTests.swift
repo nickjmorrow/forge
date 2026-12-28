@@ -172,6 +172,15 @@ import Testing
                                 stopwatch: nil, name: "Bench Press (Barbell)", isMainLift: true, caption: "Chest · Barbell",
                                 tracking: .weightReps, unit: .kg, defaultRest: 90, onSwap: {}, onReorder: nil)
         try png(card.padding(16).frame(maxHeight: .infinity, alignment: .top), width: 402, height: 560, name: "targets.png")
+        // The same card with exercises that can be done instead, and a note of several lines.
+        session.setNotes(exercise: 0, "Slight bend in the elbows. Squeeze for one second at the middle. Let the arms open slowly, no further than the chest allows.")
+        let swap = ExerciseCard(session: session, blockID: session.blockIDs[0], block: session.workout.exercises[0], setIDs: session.setIDs[0],
+                                previous: session.previous["bench"] ?? [],
+                                alternatives: [Alternative(id: "a", name: "Cable Crossover"), Alternative(id: "b", name: "Push-Up")],
+                                guidance: nil, stopwatch: nil, name: "Bench Press", isMainLift: true, caption: "Chest · Barbell",
+                                equipmentSymbol: "figure.strengthtraining.traditional",
+                                tracking: .weightReps, unit: .kg, defaultRest: 90, onSwap: {}, onReorder: nil)
+        try png(swap.padding(16).frame(maxHeight: .infinity, alignment: .top), width: 402, height: 560, name: "swap.png")
     }
 
     @Test func guideRendersToAnImage() throws {
