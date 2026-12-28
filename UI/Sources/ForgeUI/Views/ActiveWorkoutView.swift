@@ -97,6 +97,7 @@ public struct ActiveWorkoutView: View {
                         .buttonStyle(.secondary)
                         .padding(.top, Space.xs)
                     part(.after, BlockRowItem.items(workout: session.workout, ids: session.blockIDs, setIDs: session.setIDs))
+                    AlsoTodayView().padding(.top, Space.l)
                     // Finishing is also here, where the thumb already is after the last set; it lights up once every set is ticked.
                     if loggedCount > 0 {
                         if loggedCount == allSets.count {

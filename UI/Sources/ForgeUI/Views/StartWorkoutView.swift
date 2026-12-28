@@ -127,8 +127,21 @@ public struct StartWorkoutView: View {
         .accessibilityLabel(done ? "\(r.title), done today" : r.title)
         .accessibilityHint("Starts this session")
         .contextMenu {
+            cardioDoneButton(r)
             Button("Edit", systemImage: "pencil") { editing = EditTarget(routine: r) }
             Button("Duplicate", systemImage: "plus.square.on.square") { Task { await model.duplicateRoutine(id: r.id) } }
+        }
+    }
+
+    /// For a cardio routine: tick it done today without starting a session, or take that tick away. Not offered once a
+    /// session from it was finished today, which is its own entry in History.
+    @ViewBuilder private func cardioDoneButton(_ r: Routine) -> some View {
+        if model.kind(of: r) == .cardio {
+            if model.isGuideDone(r.id) {
+                Button("Unmark Done Today", systemImage: "circle") { Task { await model.toggleCardioDone(r) } }
+            } else if !model.isCardioDone(r) {
+                Button("Mark Done Today", systemImage: "checkmark.circle") { Task { await model.toggleCardioDone(r) } }
+            }
         }
     }
 
@@ -153,6 +166,7 @@ public struct StartWorkoutView: View {
                 .accessibilityHidden(true)
         }
         .contextMenu {
+            cardioDoneButton(r)
             Button("Edit", systemImage: "pencil") { editing = EditTarget(routine: r) }
             Button("Duplicate", systemImage: "plus.square.on.square") { Task { await model.duplicateRoutine(id: r.id) } }
             Button("Delete", systemImage: "trash", role: .destructive) { deleting = r }

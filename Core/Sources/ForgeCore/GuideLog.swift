@@ -35,9 +35,19 @@ extension Forge {
 
     /// Marks a guide done on a day (yyyy-MM-dd), or takes the mark away. Marking a day already marked, or unmarking one that
     /// isn't, changes nothing and returns nil; otherwise returns the change id.
+    ///
+    /// `guideID` may also be a cardio routine's id: a session simply done, saved with the time it was marked and nothing
+    /// else. A session that is started is a workout instead, with its start and end. Strength and bodyweight routines are
+    /// refused: they are logged by their sets.
     @discardableResult
     public func setGuideDone(guideID: String, date: String, done: Bool, author: Author) throws -> Int64? {
-        guard try guide(id: guideID) != nil else { throw ForgeError.notFound("guide \(guideID)") }
+        if try guide(id: guideID) == nil {
+            guard let routine = try routine(id: guideID) else { throw ForgeError.notFound("guide or cardio routine \(guideID)") }
+            let tracking = Dictionary(try exercises().map { ($0.id, $0.tracking) }, uniquingKeysWith: { first, _ in first })
+            guard routine.shownKind(tracking: { tracking[$0] }) == .cardio else {
+                throw ForgeError.invalid("\(routine.title) is logged by its sets: only a guide or a cardio routine can be marked done")
+            }
+        }
         guard Self.isDay(date) else { throw ForgeError.invalid("date must be a day like 2026-12-07") }
         let marked = try db.read { try Store.guideDone(guideID, date, $0) } != nil
         guard marked != done else { return nil }

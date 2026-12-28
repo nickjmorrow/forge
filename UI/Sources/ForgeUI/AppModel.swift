@@ -12,7 +12,7 @@ public final class AppModel {
     public private(set) var exercises: [Exercise] = []
     public private(set) var routines: [Routine] = []
     public private(set) var guides: [Guide] = []
-    /// Guides marked done in the last five weeks, newest first.
+    /// Every done mark, newest first: a guide, or a cardio routine ticked off without being started.
     public private(set) var guideDays: [GuideDone] = []
     public private(set) var workouts: [Workout] = []
     public private(set) var bodyweights: [BodyweightEntry] = []
@@ -218,7 +218,7 @@ public final class AppModel {
     }
 
     /// What the Today section shows: today's sessions, then any other routine done today (so a swap reads as done, in
-    /// place), each marked done when a workout from it was finished today; and whether a workout done today belongs to
+    /// place), each marked done when a workout from it was finished today or it was ticked done; and whether a workout done today belongs to
     /// no routine at all (shown as a quiet Done today on the section).
     struct Today {
         var routines: [Routine]
@@ -228,7 +228,9 @@ public final class AppModel {
 
     func today(now: Date = Date(), calendar: Calendar = .current) -> Today {
         let done = workouts.filter { $0.endedAt != nil && calendar.isDate(Format.date($0.startedAt), inSameDayAs: now) && kind(of: $0) != .bodyweight }
-        let doneIDs = Set(done.compactMap(\.routineID))
+        let day = Forge.dayString(now, calendar: calendar)
+        // A cardio routine ticked done counts like a session from it.
+        let doneIDs = Set(done.compactMap(\.routineID)).union(guideDays.filter { $0.date == day }.map(\.guideID))
         let planned = Self.todaysRoutines(strength: routines(.strength), cardio: routines(.cardio), weekday: Self.weekday(of: now, calendar: calendar))
         let swapped = routines.filter { doneIDs.contains($0.id) && !planned.contains($0) && kind(of: $0) != .bodyweight }
         return Today(routines: planned + swapped, doneIDs: doneIDs,
@@ -549,6 +551,29 @@ public final class AppModel {
             guideDays.removeAll { $0.guideID == id && $0.date == day }
             if done { guideDays.insert(GuideDone(guideID: id, date: day), at: 0) }
         }
+    }
+
+    // MARK: cardio done without a session
+
+    /// Whether a cardio routine is done on a day: ticked off, or a session from it was finished.
+    public func isCardioDone(_ routine: Routine, on date: Date = Date(), calendar: Calendar = .current) -> Bool {
+        isGuideDone(routine.id, on: date) || hasFinishedSession(of: routine, on: date, calendar: calendar)
+    }
+
+    /// One tap ticks a cardio routine done today: saved with the time of the tap and nothing else, no session started.
+    /// Another tap takes the tick away. A session finished today is not a tick: it stays, and is deleted from History.
+    public func toggleCardioDone(_ routine: Routine, on date: Date = Date()) async {
+        guard isGuideDone(routine.id, on: date) || !hasFinishedSession(of: routine, on: date, calendar: .current) else { return }
+        await toggleGuideDone(routine.id, on: date)
+    }
+
+    private func hasFinishedSession(of routine: Routine, on date: Date, calendar: Calendar) -> Bool {
+        workouts.contains { $0.routineID == routine.id && $0.endedAt != nil && calendar.isDate(Format.date($0.startedAt), inSameDayAs: date) }
+    }
+
+    /// The name of what a done mark is for (a guide or a cardio routine); nil once that has been deleted.
+    public func title(ofMarked id: String) -> String? {
+        guides.first { $0.id == id }?.title ?? routines.first { $0.id == id }?.title
     }
 
     // MARK: Sync

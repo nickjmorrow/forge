@@ -297,7 +297,7 @@ struct GuideGroup: ParsableCommand {
     }
 
     struct Done: ParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Mark a guide done on a day (today unless --date). Marking it again changes nothing.")
+        static let configuration = CommandConfiguration(abstract: "Mark a guide done on a day (today unless --date). Marking it again changes nothing. Also takes a cardio routine's id: a session simply done, saved with the time it was marked, where a started session is a workout.")
         @OptionGroup var global: GlobalOptions
         @Argument var id: String
         @Option(help: "The day, like 2026-12-07. Default: today.") var date: String?
@@ -309,7 +309,7 @@ struct GuideGroup: ParsableCommand {
     }
 
     struct Undone: ParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Take away a guide's done mark for a day (today unless --date).")
+        static let configuration = CommandConfiguration(abstract: "Take away a guide's (or cardio routine's) done mark for a day (today unless --date).")
         @OptionGroup var global: GlobalOptions
         @Argument var id: String
         @Option(help: "The day, like 2026-12-07. Default: today.") var date: String?
@@ -321,7 +321,7 @@ struct GuideGroup: ParsableCommand {
     }
 
     struct Days: ParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Days guides were done, newest first.")
+        static let configuration = CommandConfiguration(abstract: "Days guides were done, newest first. A cardio routine marked done is listed the same way, its id as guideID.")
         @OptionGroup var global: GlobalOptions
         @Option(help: "First day, like 2026-11-01.") var since: String?
         func run() throws { try Output.json(try global.open().guideDays(since: since)) }

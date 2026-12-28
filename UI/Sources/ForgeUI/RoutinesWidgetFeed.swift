@@ -13,15 +13,16 @@ public extension AppModel {
         }
         let day = RoutinesWidget.dayString(now, calendar: calendar)
         let checksDone = guideDays.filter { $0.date == day }.map(\.guideID)
-        return RoutinesSnapshot(sessions: sessions, checks: listedGuides.map { .init(id: $0.id, title: $0.title, icon: $0.shownIcon) },
-                                day: day, done: today(now: now, calendar: calendar).doneIDs.union(checksDone))
+        let checks = listedGuides.map { RoutinesSnapshot.Check(id: $0.id, title: $0.title, icon: $0.shownIcon) }
+            + routines(.cardio).map { RoutinesSnapshot.Check(id: $0.id, title: $0.title, icon: $0.shownIcon, showsOnlyWhenDone: true) }
+        return RoutinesSnapshot(sessions: sessions, checks: checks, day: day, done: today(now: now, calendar: calendar).doneIDs.union(checksDone))
     }
 
     /// Saves check-offs tapped in the widget, each for the day it was tapped. Returns the marks dealt with, including
     /// any for a routine deleted since, so they can be cleared.
     func applyWidgetMarks(_ marks: [PendingMark]) async -> [PendingMark] {
         guard !marks.isEmpty else { return [] }
-        let known = Set(guides.map(\.id))
+        let known = Set(guides.map(\.id)).union(routines(.cardio).map(\.id))
         await act {
             for mark in marks where known.contains(mark.id) {
                 try forge.setGuideDone(guideID: mark.id, date: mark.day, done: mark.done, author: .me)

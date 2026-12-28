@@ -104,10 +104,10 @@ TOOLS = {
                                       lambda a: ["routine", "remove-exercise", "--"] + list(a["names"])),
     "guide_stats": (*S("How often each guide (routine) has been done: thisWeek (days, weeks start Monday), last4Weeks (days in the last 28), lastDone (yyyy-MM-dd) and doneToday."),
                     lambda a: ["guide", "stats"]),
-    "list_guide_days": (*S("Days guides were marked done, newest first.", since=("string", "First day YYYY-MM-DD", "opt")),
+    "list_guide_days": (*S("Days guides were marked done, newest first (loggedAt is when: the completion time). A cardio routine marked done without a session is listed too, its routine id as guideID.", since=("string", "First day YYYY-MM-DD", "opt")),
                         lambda a: opt(["guide", "days"], "--since", a.get("since"))),
-    "mark_guide_done": (*S("Mark a guide (routine) done for a day, or take the mark away with done=false. Marking twice is the same as once.",
-                           id=("string", "Guide id"), date=("string", "Day YYYY-MM-DD (default today)", "opt"), done=("boolean", "false to unmark (default true)", "opt")),
+    "mark_guide_done": (*S("Mark a guide (routine) done for a day, or take the mark away with done=false. Marking twice is the same as once. Also takes a cardio routine's id, for a session that was simply done with no start or end time (it counts toward the plan like a workout from it); a session with times is a workout: put_workout. Strength and bodyweight routines are refused.",
+                           id=("string", "Guide id, or a cardio routine's id"), date=("string", "Day YYYY-MM-DD (default today)", "opt"), done=("boolean", "false to unmark (default true)", "opt")),
                         lambda a: opt(["guide", "done" if a.get("done", True) is not False else "undone", a["id"]], "--date", a.get("date"))),
     "list_plan": (*S("The plan: each line's cadence (how many days a week, which days, part of day), the routines and guides it covers, and this week so far (weeks start Monday): "
                      "week.status is done (the week's count reached), open (not yet) or notTracked (a line with no workouts or guides); the plan is a habit, so describe it by what was done, never as behind or missed; guides count on days they were marked done; week.doneDays; forToday says whether it is meant for today."), lambda a: ["plan", "list"]),

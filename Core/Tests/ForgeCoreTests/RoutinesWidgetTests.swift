@@ -60,6 +60,21 @@ import Testing
         #expect(!state.sessionDone)
     }
 
+    /// A cardio routine ticked off shows as a done row; before that, and the next day, it isn't listed at all. One that
+    /// is the day's session keeps to its own line.
+    @Test func aCheckThatShowsOnlyWhenDoneAppearsOnceTicked() throws {
+        let run = RoutinesSnapshot.Check(id: "run", title: "Easy run", icon: "figure.run", showsOnlyWhenDone: true)
+        var s = RoutinesSnapshot(sessions: [1: upper, 2: .init(id: "run", title: "Easy run", detail: "Cardio")], checks: [stretch, run], day: "2030-01-07", done: [])
+        let monday = date("2030-01-07T09:00:00")
+        #expect(try #require(RoutinesWidget.state(s, pending: [], at: monday, calendar: calendar)).rows.map(\.check.id) == ["stretch"])
+        let tapped = [PendingMark(id: "run", day: "2030-01-07", done: true)]
+        #expect(try #require(RoutinesWidget.state(s, pending: tapped, at: monday, calendar: calendar)).rows.map(\.done) == [false, true])
+        s.done = ["run"]
+        #expect(try #require(RoutinesWidget.state(s, pending: [], at: monday, calendar: calendar)).rows.map(\.check.id) == ["stretch", "run"])
+        let tuesday = try #require(RoutinesWidget.state(s, pending: [PendingMark(id: "run", day: "2030-01-08", done: true)], at: date("2030-01-08T09:00:00"), calendar: calendar))
+        #expect(tuesday.session?.id == "run" && tuesday.sessionDone && tuesday.rows.map(\.check.id) == ["stretch"])
+    }
+
     @Test func aSessionFinishedTodayReadsAsDone() throws {
         var s = snapshot
         s.done.insert("upper")

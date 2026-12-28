@@ -37,16 +37,24 @@ public enum TrainingKind: String, CaseIterable, Sendable, Hashable {
 public struct MonthActivity: Sendable {
     /// Each day (start of day) and the kinds done on it.
     public let days: [Date: Set<TrainingKind>]
+    /// Days with any done mark, of a kind or not, so History can open a day that has only those.
+    public let markedDays: Set<Date>
     private let sessions: [Date: [TrainingKind: Int]]
 
-    public init(workouts: [Workout], kind: (Workout) -> RoutineKind, guideDays: [GuideDone], guides: [Guide], calendar: Calendar) {
+    /// `cardioRoutineIDs`: a done mark for one of these is a cardio session simply ticked off. It counts as a session,
+    /// unless a session from the same routine was also logged that day (then that one already counts).
+    public init(workouts: [Workout], kind: (Workout) -> RoutineKind, guideDays: [GuideDone], guides: [Guide],
+                cardioRoutineIDs: Set<String> = [], calendar: Calendar) {
         var days: [Date: Set<TrainingKind>] = [:]
         var sessions: [Date: [TrainingKind: Int]] = [:]
+        var markedDays = Set<Date>()
+        var loggedRoutines: [Date: Set<String>] = [:]
         for w in workouts {
             let day = calendar.startOfDay(for: Date(timeIntervalSince1970: Double(w.startedAt) / 1000))
             let activity = TrainingKind(kind(w))
             days[day, default: []].insert(activity)
             sessions[day, default: [:]][activity, default: 0] += 1
+            if let routine = w.routineID { loggedRoutines[day, default: []].insert(routine) }
         }
         let guideKinds = Dictionary(guides.compactMap { g in TrainingKind.of(guide: g).map { (g.id, $0) } }, uniquingKeysWith: { a, _ in a })
         let parse = DateFormatter()
@@ -55,10 +63,17 @@ public struct MonthActivity: Sendable {
         parse.locale = Locale(identifier: "en_US_POSIX")
         parse.dateFormat = "yyyy-MM-dd"
         for done in guideDays {
-            guard let activity = guideKinds[done.guideID], let date = parse.date(from: done.date) else { continue }
-            days[calendar.startOfDay(for: date), default: []].insert(activity)
+            guard let day = parse.date(from: done.date).map(calendar.startOfDay(for:)) else { continue }
+            markedDays.insert(day)
+            if cardioRoutineIDs.contains(done.guideID) {
+                days[day, default: []].insert(.cardio)
+                if loggedRoutines[day]?.contains(done.guideID) != true { sessions[day, default: [:]][.cardio, default: 0] += 1 }
+            } else if let activity = guideKinds[done.guideID] {
+                days[day, default: []].insert(activity)
+            }
         }
         self.days = days
+        self.markedDays = markedDays
         self.sessions = sessions
     }
 

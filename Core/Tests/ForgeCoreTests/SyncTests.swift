@@ -52,6 +52,15 @@ private func routine(_ id: String, _ title: String) -> Routine { Routine(id: id,
         #expect(try w.a.guideDays().isEmpty && w.b.guideDays().isEmpty)
     }
 
+    @Test func aCardioRoutineMarkedDoneReachesTheOtherDeviceAsAMarkNotAWorkout() async throws {
+        let w = try World()
+        try w.a.perform([.putRoutine(Routine(id: "run", title: "Treadmill", createdAt: 1, updatedAt: 1, kind: .cardio, place: .indoor))], author: .me)
+        w.clockA.tick(); try w.a.setGuideDone(guideID: "run", date: "2026-12-09", done: true, author: .me)
+        try await w.sync(w.a); try await w.sync(w.b)
+        #expect(try w.b.guideDays() == w.a.guideDays() && w.b.guideDays().map(\.guideID) == ["run"])
+        #expect(try w.b.workouts().isEmpty && w.hub.forge.guideDays().map(\.guideID) == ["run"])
+    }
+
     @Test func aPlanLineSyncsAndTheLaterEditWins() async throws {
         let w = try World()
         func line(_ days: Int) -> PlanItem { PlanItem(id: "p", title: "Strength", daysPerWeek: days, createdAt: 1, updatedAt: 1) }

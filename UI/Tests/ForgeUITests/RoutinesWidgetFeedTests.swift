@@ -23,7 +23,8 @@ import Testing
         #expect(s.sessions[1] == .init(id: "upper", title: "Upper A", detail: "2 exercises"))
         #expect(s.sessions[2]?.id == "run")
         #expect(s.sessions[2]?.detail == "Cardio")
-        #expect(s.checks.map(\.id) == ["stretch"])
+        #expect(s.checks.map(\.id) == ["stretch", "run"])
+        #expect(s.checks.map(\.showsOnlyWhenDone) == [nil, true])   // cardio shows in the widget only once ticked
         #expect(s.done == ["stretch"])
         #expect(s.day == RoutinesWidget.dayString(Date()))
     }
@@ -52,6 +53,37 @@ import Testing
         #expect(m.lastError == nil)
         _ = await m.applyWidgetMarks([PendingMark(id: "stretch", day: today, done: false)])
         #expect(!m.isGuideDone("stretch"))
+    }
+
+    @Test func aCardioRoutineTickedDoneIsDoneTodayWithNoWorkoutSaved() async throws {
+        let m = try await model()
+        let run = try #require(m.routines.first { $0.id == "run" })
+        await m.toggleCardioDone(run)
+        #expect(m.isCardioDone(run) && m.workouts.isEmpty)
+        #expect(m.today().doneIDs.contains("run") && m.today().routines.contains(run))   // reads as done in Today
+        #expect(m.routinesWidgetSnapshot().done.contains("run"))
+        #expect(m.lastError == nil)
+        await m.toggleCardioDone(run)
+        #expect(!m.isCardioDone(run) && m.guideDays.isEmpty)
+    }
+
+    @Test func aSessionFinishedTodayIsDoneAndATapLeavesItAlone() async throws {
+        let m = try await model()
+        let run = try #require(m.routines.first { $0.id == "run" })
+        let now = Forge.nowMillis()
+        await m.saveCardio(Workout(title: "Easy run", startedAt: now - 60_000, endedAt: now, routineID: "run", kind: .cardio))
+        #expect(m.isCardioDone(run))
+        await m.toggleCardioDone(run)
+        #expect(m.isCardioDone(run) && m.guideDays.isEmpty && m.workouts.count == 1)   // no mark added beside the session
+    }
+
+    @Test func aCardioTickFromTheWidgetIsSavedAndAStrengthOneIsNot() async throws {
+        let m = try await model()
+        let today = RoutinesWidget.dayString(Date())
+        _ = await m.applyWidgetMarks([PendingMark(id: "upper", day: today, done: true), PendingMark(id: "run", day: today, done: false)])
+        #expect(m.guideDays.isEmpty && m.lastError == nil)
+        _ = await m.applyWidgetMarks([PendingMark(id: "run", day: today, done: true)])
+        #expect(m.guideDays.map(\.guideID) == ["run"])
     }
 
     @Test func aWidgetTapStartsTheRoutineButNeverInterruptsOne() async throws {

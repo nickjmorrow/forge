@@ -286,9 +286,11 @@ public struct PlanItem: Codable, Sendable, Equatable, Identifiable {
 
 /// A guide done on a day: one per guide per day, so marking it twice is the same as once.
 public struct GuideDone: Codable, Sendable, Equatable, Hashable {
+    /// The guide, or a cardio routine marked done without being started (see `Forge.setGuideDone`).
     public var guideID: String
     /// The day, yyyy-MM-dd, in the time zone of the device that marked it.
     public var date: String
+    /// When it was marked: the completion time, the only time a mark has.
     public var loggedAt: Int64
 
     public init(guideID: String, date: String, loggedAt: Int64 = Forge.nowMillis()) {

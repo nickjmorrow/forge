@@ -63,13 +63,32 @@ public struct HistoryView: View {
         return model.workouts.filter { $0.startedAt >= from && $0.startedAt < to }.sorted { $0.startedAt > $1.startedAt }
     }
 
+    /// The selected day's done marks: what was ticked off, with the time it was. The month list stays workouts only.
+    private var marks: [GuideDone] {
+        guard let day = selectedDay else { return [] }
+        return HistoryCalendar.marks(on: day, in: model.guideDays, calendar: calendar).filter { model.title(ofMarked: $0.guideID) != nil }
+    }
+
+    private func markRow(_ mark: GuideDone) -> some View {
+        let time = HistoryCalendar.completionTime(of: mark, calendar: calendar)
+        return ListRow(model.title(ofMarked: mark.guideID) ?? "", subtitle: time.map { "Done at " + $0.formatted(date: .omitted, time: .shortened) } ?? "Done")
+            .rowsInList()
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button("Unmark") {
+                    guard let day = selectedDay else { return }
+                    Task { await model.toggleGuideDone(mark.guideID, on: day) }
+                }.tint(ThemeColor.warning)
+            }
+    }
+
     private var rowsTitle: String {
         selectedDay.map { $0.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()) } ?? shownMonth.formatted(.dateTime.month(.wide).year())
     }
 
     private var calendarCard: some View {
         CalendarCard(month: shownMonth, counts: HistoryCalendar.counts(workouts: model.workouts, calendar: calendar),
-                     activity: MonthActivity(workouts: model.workouts, kind: model.kind(of:), guideDays: model.guideDays, guides: model.guides, calendar: calendar),
+                     activity: MonthActivity(workouts: model.workouts, kind: model.kind(of:), guideDays: model.guideDays, guides: model.guides,
+                                            cardioRoutineIDs: Set(model.routines(.cardio).map(\.id)), calendar: calendar),
                      calendar: calendar,
                      selectedDay: Binding(get: { selectedDay }, set: { selectedDay = $0 }), onShift: { delta in
             month = HistoryCalendar.month(shownMonth, shiftedBy: delta, calendar: calendar)
@@ -92,7 +111,8 @@ public struct HistoryView: View {
                                 Button("Delete", systemImage: "trash", role: .destructive) { deleting = w }
                             }
                     }
-                    if rows.isEmpty {
+                    ForEach(marks, id: \.self) { markRow($0) }
+                    if rows.isEmpty, marks.isEmpty {
                         Text(selectedDay == nil ? "No workouts this month." : "No workouts that day.").foregroundStyle(ThemeColor.dim)
                     }
                 } header: {
@@ -152,7 +172,7 @@ public struct HistoryView: View {
 extension Workout: @retroactive Identifiable {}
 
 /// A month of days with a dot in each kind's colour for what was done that day, the month's count of each kind below,
-/// and a tap on a workout day showing just that day.
+/// and a tap on a day with anything logged showing just that day.
 private struct CalendarCard: View {
     let month: Date
     let counts: [Date: Int]
@@ -220,8 +240,9 @@ private struct CalendarCard: View {
         let kinds = TrainingKind.allCases.filter { activity.days[day]?.contains($0) == true }
         let selected = selectedDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
         let today = calendar.isDateInToday(day)
+        let hasEntries = count > 0 || activity.markedDays.contains(day)
         return Button {
-            guard count > 0 else { return }
+            guard hasEntries else { return }
             selectedDay = selected ? nil : day
         } label: {
             VStack(spacing: 3) {
@@ -238,7 +259,7 @@ private struct CalendarCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
-        .disabled(count == 0)
+        .disabled(!hasEntries)
         .accessibilityLabel(day.formatted(date: .abbreviated, time: .omitted) + (kinds.isEmpty ? "" : ", " + kinds.map(\.title).joined(separator: ", ")))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

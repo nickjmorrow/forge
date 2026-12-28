@@ -38,8 +38,26 @@ private let wednesday = calendar.date(from: DateComponents(year: 2026, month: 12
 
     @Test func badInputIsRefused() throws {
         let f = try forge()
-        #expect(throws: ForgeError.notFound("guide nope")) { try f.setGuideDone(guideID: "nope", date: "2026-12-09", done: true, author: .me) }
+        #expect(throws: ForgeError.notFound("guide or cardio routine nope")) { try f.setGuideDone(guideID: "nope", date: "2026-12-09", done: true, author: .me) }
         #expect(throws: ForgeError.invalid("date must be a day like 2026-12-07")) { try f.setGuideDone(guideID: "g", date: "12/9", done: true, author: .me) }
+    }
+
+    @Test func aCardioRoutineIsMarkedDoneWithOnlyACompletionTime() throws {
+        let f = try Forge.inMemory(clock: { 1_800_000_000_000 })
+        try f.perform([.putRoutine(Routine(id: "run", title: "Treadmill", kind: .cardio, place: .indoor))], author: .me)
+        #expect(try f.setGuideDone(guideID: "run", date: "2026-12-09", done: true, author: .me) != nil)
+        #expect(try f.guideDays() == [GuideDone(guideID: "run", date: "2026-12-09", loggedAt: 1_800_000_000_000)])
+        #expect(try f.workouts().isEmpty)   // nothing with a start or a length is invented
+        #expect(try f.setGuideDone(guideID: "run", date: "2026-12-09", done: false, author: .me) != nil)
+        #expect(try f.guideDays().isEmpty)
+    }
+
+    @Test func aStrengthRoutineCannotBeMarkedDone() throws {
+        let f = try forge()
+        try f.perform([.putRoutine(Routine(id: "push", title: "Push", kind: .strength))], author: .me)
+        #expect(throws: ForgeError.invalid("Push is logged by its sets: only a guide or a cardio routine can be marked done")) {
+            try f.setGuideDone(guideID: "push", date: "2026-12-09", done: true, author: .me)
+        }
     }
 
     @Test func statsCountThisWeekTheLast28DaysAndTheLatestDay() throws {

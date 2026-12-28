@@ -82,7 +82,7 @@ public struct PlanProgress: Codable, Sendable, Equatable {
 
     public var itemID: String
     public var status: Status
-    /// Days this week with a workout that counts or one of the line's guides marked done, as yyyy-MM-dd.
+    /// Days this week with a workout that counts, or one of the line's guides or routines marked done, as yyyy-MM-dd.
     public var doneDays: [String]
     public var target: Int
     public var doneToday: Bool
@@ -102,8 +102,8 @@ public struct PlanProgress: Codable, Sendable, Equatable {
 }
 
 extension PlanItem {
-    /// This week's standing, from logged workouts and guides marked done. Weeks start on Monday; a workout counts on the
-    /// day it started, a guide on the day it was marked for.
+    /// This week's standing, from logged workouts and done marks. Weeks start on Monday; a workout counts on the
+    /// day it started, a mark (a guide, or a routine simply done) on the day it was marked for.
     public func progress(workouts: [Workout], guideDays: [GuideDone] = [], now: Date, calendar base: Calendar = .current) -> PlanProgress {
         var calendar = base
         calendar.firstWeekday = 2
@@ -125,8 +125,9 @@ extension PlanItem {
         formatter.timeZone = calendar.timeZone
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        let guides = Set(guideIDs)
-        for d in guideDays where guides.contains(d.guideID) {
+        // A cardio routine marked done counts like a workout from it.
+        let marked = Set(guideIDs).union(routineIDs)
+        for d in guideDays where marked.contains(d.guideID) {
             guard let day = formatter.date(from: d.date).map(calendar.startOfDay(for:)), day >= weekStart, day < weekEnd else { continue }
             days.insert(day)
         }

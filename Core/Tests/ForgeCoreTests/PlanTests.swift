@@ -124,6 +124,12 @@ private func workout(_ routine: String, on date: Date) -> Workout {
         #expect(marked.doneToday && !marked.dueToday && marked.doneCount == 2)
     }
 
+    @Test func aCardioRoutineMarkedDoneCountsLikeAWorkoutFromIt() {
+        let item = PlanItem(title: "Cardio", daysPerWeek: 1, weekdays: [6, 7], routineIDs: ["run"])
+        let p = item.progress(workouts: [], guideDays: [GuideDone(guideID: "run", date: "2026-12-12")], now: day(12), calendar: calendar)
+        #expect(p.doneDays == ["2026-12-12"] && p.doneToday && p.status == .done)
+    }
+
     @Test func aLineWithWorkoutsAndGuidesCountsEitherOnce() {
         let item = PlanItem(title: "Bodyweight", daysPerWeek: 7, routineIDs: ["bw"], guideIDs: ["g"])
         let p = item.progress(workouts: [workout("bw", on: day(7))], guideDays: [GuideDone(guideID: "g", date: "2026-12-07"), GuideDone(guideID: "g", date: "2026-12-08")],

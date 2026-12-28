@@ -179,6 +179,28 @@ private func json(_ s: String) throws -> [String: Any] {
         #expect(bad.code == 1)
     }
 
+    @Test func aCardioRoutineIsMarkedDoneLikeAGuideAndAStrengthOneIsRefused() async throws {
+        let path = tempDB()
+        _ = try seed(path)
+        func put(_ body: String) async throws -> String {
+            try #require(try json(await Runner.run(["routine", "put", "--json", body, "--db", path]).out)["id"] as? String)
+        }
+        let run = try await put(#"{"title":"Treadmill","kind":"cardio","place":"indoor","exercises":[]}"#)
+        let push = try await put(#"{"title":"Push","kind":"strength","exercises":[]}"#)
+        func workoutCount() async throws -> Int {
+            try #require(JSONSerialization.jsonObject(with: Data(await Runner.run(["workout", "list", "--db", path]).out.utf8)) as? [Any]).count
+        }
+        let before = try await workoutCount()
+        #expect(await Runner.run(["guide", "done", run, "--date", "2026-11-02", "--db", path]).code == 0)
+        let days = try #require(JSONSerialization.jsonObject(with: Data(await Runner.run(["guide", "days", "--db", path]).out.utf8)) as? [[String: Any]])
+        #expect(days.map { $0["guideID"] as? String } == [run] && days.first?["loggedAt"] is NSNumber)
+        #expect(try await workoutCount() == before)   // a mark, not a workout
+        let refused = await Runner.run(["guide", "done", push, "--db", path])
+        #expect(refused.code == 1)
+        #expect(try json(refused.err)["error"] as? String == "Push is logged by its sets: only a guide or a cardio routine can be marked done")
+        #expect(await Runner.run(["guide", "undone", run, "--date", "2026-11-02", "--db", path]).code == 0)
+    }
+
     @Test func planPutListShowAndDelete() async throws {
         let path = tempDB()
         let f = try seed(path)

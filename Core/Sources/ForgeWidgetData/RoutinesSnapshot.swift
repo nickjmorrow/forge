@@ -21,8 +21,11 @@ public struct RoutinesSnapshot: Codable, Equatable, Sendable {
         public var title: String
         /// An SF Symbol name.
         public var icon: String
-        public init(id: String, title: String, icon: String) {
-            self.id = id; self.title = title; self.icon = icon
+        /// True for one that shows only once it is done (a cardio session ticked off): the widget lists what is done,
+        /// never a second thing to start. Optional so a snapshot written before this existed still reads.
+        public var showsOnlyWhenDone: Bool?
+        public init(id: String, title: String, icon: String, showsOnlyWhenDone: Bool? = nil) {
+            self.id = id; self.title = title; self.icon = icon; self.showsOnlyWhenDone = showsOnlyWhenDone
         }
     }
 
@@ -89,8 +92,10 @@ public enum RoutinesWidget {
             if mark.done { done.insert(mark.id) } else { done.remove(mark.id) }
         }
         let session = snapshot.sessions[weekday(of: date, calendar: calendar)]
+        // The day's session has its own line, and a check that shows only when done stays out until it is.
+        let checks = snapshot.checks.filter { $0.id != session?.id && ($0.showsOnlyWhenDone != true || done.contains($0.id)) }
         return RoutinesWidgetState(session: session, sessionDone: session.map { done.contains($0.id) } ?? false,
-                                   rows: snapshot.checks.map { .init(check: $0, done: done.contains($0.id)) }, day: day)
+                                   rows: checks.map { .init(check: $0, done: done.contains($0.id)) }, day: day)
     }
 
     /// When the widget redraws on its own: now, and at the next midnight, when the session changes and marks clear.
