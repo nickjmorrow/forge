@@ -1,4 +1,5 @@
 import ForgeUI
+import ForgeWidgetData
 import SharedUI
 import SwiftUI
 
@@ -7,6 +8,7 @@ struct ForgeMacApp: App {
     @State private var model: AppModel
 
     init() {
+        SharedLook.current = SharedLook(appGroup: RoutinesWidget.appGroup)   // the look chosen in Settings
         SharedTheme.appDefault = .forge
         LiveReload.start()
         do { _model = State(initialValue: try AppModel.openDefault()) } catch { fatalError("Can't open the Forge database: \(error)") }

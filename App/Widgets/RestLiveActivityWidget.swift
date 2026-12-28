@@ -1,11 +1,15 @@
 import ActivityKit
+import ForgeWidgetData
 import SharedUI
 import SwiftUI
 import WidgetKit
 
 @main
 struct ForgeWidgets: WidgetBundle {
-    init() { SharedTheme.appDefault = .forge }
+    init() {
+        SharedLook.current = SharedLook(appGroup: RoutinesWidget.appGroup)   // the look chosen in the app's Settings
+        SharedTheme.appDefault = .forge
+    }
 
     var body: some Widget {
         RoutinesHomeWidget()

@@ -23,6 +23,7 @@ public struct SettingsView: View {
         @Bindable var model = model
         NavigationStack {
             Form {
+                LookSection()
                 Section("Units") {
                     PickerRow("Weight", selection: $model.unit, options: [WeightUnit.lb, .kg]) { $0 == .lb ? "Pounds (lb)" : "Kilograms (kg)" }
                 }.listRowBackground(ThemeColor.card.view)

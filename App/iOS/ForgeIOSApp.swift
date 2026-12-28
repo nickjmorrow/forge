@@ -10,6 +10,7 @@ struct ForgeIOSApp: App {
     @State private var watch: PhoneWatchLink
 
     init() {
+        SharedLook.current = SharedLook(appGroup: RoutinesWidget.appGroup)   // the look chosen in Settings
         SharedTheme.appDefault = .forge
         do {
             let model = try AppModel.openDefault(restAlerts: CombinedRestAlerts([LocalNotificationRestAlerts(), RestLiveActivity()]), health: HealthKitBridge())
