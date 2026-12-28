@@ -47,6 +47,12 @@ enum Applier {
             guard let previous = try Store.planItem(id, db) else { throw ForgeError.notFound("plan line \(id)") }
             try db.execute(sql: "DELETE FROM plan_items WHERE id = ?", arguments: [id])
             return .putPlanItem(previous)
+        case let .putGoal(g):
+            let previous = try Store.goal(g.id, db)
+            try Store.writeGoal(g, db)
+            return previous.map(Op.putGoal) ?? .deleteGoal(id: g.id)
+        case let .deleteGoal(id):
+            return try deleteGoal(id, db)
         case .putBodyweight, .deleteBodyweight, .putRecovery, .deleteRecovery, .putGuideDone, .deleteGuideDone:
             return try applyDaily(op, in: db)
         case let .batch(ops):
@@ -117,6 +123,34 @@ enum Applier {
         }
         edits.append(.deleteExercise(id: from))
         return edits
+    }
+
+    /// Deletes a goal and takes it off every routine exercise and guide step that carried it. The inverse puts all back.
+    private static func deleteGoal(_ id: String, _ db: Database) throws -> Op {
+        guard let goal = try Store.goal(id, db) else { throw ForgeError.notFound("goal \(id)") }
+        var restore: [Op] = [.putGoal(goal)]
+        for routineID in try String.fetchAll(db, sql: "SELECT DISTINCT routine_id FROM routine_exercises WHERE goals LIKE ?", arguments: ["%\(id)%"]) {
+            guard var r = try Store.routine(routineID, db) else { continue }
+            restore.append(.putRoutine(r))
+            for i in r.exercises.indices {
+                let kept = r.exercises[i].goals?.filter { $0 != id }
+                r.exercises[i].goals = (kept?.isEmpty ?? true) ? nil : kept
+            }
+            try Store.writeRoutine(r, db)
+        }
+        for guideID in try String.fetchAll(db, sql: "SELECT id FROM guides WHERE sections LIKE ?", arguments: ["%\(id)%"]) {
+            guard var g = try Store.guide(guideID, db) else { continue }
+            restore.append(.putGuide(g))
+            for s in g.sections.indices {
+                for i in g.sections[s].steps.indices {
+                    let kept = g.sections[s].steps[i].goals?.filter { $0 != id }
+                    g.sections[s].steps[i].goals = (kept?.isEmpty ?? true) ? nil : kept
+                }
+            }
+            try Store.writeGuide(g, db)
+        }
+        try db.execute(sql: "DELETE FROM goals WHERE id = ?", arguments: [id])
+        return .batch(restore)
     }
 
     private static func merge(from: String, into: String, in db: Database) throws -> Op {

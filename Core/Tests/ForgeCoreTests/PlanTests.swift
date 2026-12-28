@@ -97,7 +97,7 @@ private func workout(_ routine: String, on date: Date) -> Workout {
         try f.perform([.putRoutine(Routine(id: "treadmill", title: "Treadmill", kind: .cardio)),
                        .putRoutine(Routine(id: "outdoor", title: "Easy Run", kind: .cardio, alternatives: ["treadmill"])),
                        .putRoutine(Routine(id: "lower", title: "Lower A", fixedOrder: true)),
-                       .putGuide(Guide(id: "g", title: "Evening Stretch", sections: [GuideSection(steps: [GuideStep(name: "Hip opener", goal: "Climbing")])], kind: .flexibility))],
+                       .putGuide(Guide(id: "g", title: "Evening Stretch", sections: [GuideSection(steps: [GuideStep(name: "Hip opener")])], kind: .flexibility))],
                       author: .me)
         let all = try f.routines()
         let outdoor = try #require(all.first { $0.id == "outdoor" }), treadmill = try #require(all.first { $0.id == "treadmill" })
@@ -105,11 +105,36 @@ private func workout(_ routine: String, on date: Date) -> Workout {
         #expect(outdoor.slot(in: all) == ["outdoor", "treadmill"] && treadmill.slot(in: all) == ["treadmill", "outdoor"])   // named from either side
         #expect(try f.routine(id: "lower")?.fixedOrder == true)
         let guide = try #require(try f.guide(id: "g"))
-        #expect(guide.kind == .flexibility && guide.sections[0].steps[0].goal == "Climbing")
+        #expect(guide.kind == .flexibility)
         #expect(EntryKind.strength.named("Lower A") == "Strength: Lower A")
         #expect(EntryKind.mobility.named("Mobility") == "Mobility" && EntryKind.other.named("Notes") == "Notes")
         #expect(GuideKind.suggested(title: "Morning Mobility") == .mobility && GuideKind.suggested(title: "Stretching") == .flexibility)
         #expect([EntryKind.flexibility, .cardio, .strength, .mobility, .bodyweight].sorted() == [.mobility, .strength, .bodyweight, .cardio, .flexibility])
+    }
+
+    @Test func goalsAreSavedCarriedByExercisesAndStepsAndComeOffWhenDeleted() throws {
+        let f = try Forge.inMemory()
+        try f.perform([.putExercise(Exercise(id: "bridge", name: "Bridge"))], author: .me)
+        let climbing = try f.putGoal(GoalInput(name: " Climbing ", icon: "trophy.fill", note: "Spring trip"), author: .me)
+        let grip = try f.putGoal(GoalInput(name: "Grip"), author: .me)
+        #expect(climbing.name == "Climbing" && climbing.tooltip == "Climbing: Spring trip" && grip.icon == Goal.symbols[0])
+        #expect(try f.goals().map(\.name) == ["Climbing", "Grip"])
+        #expect(throws: ForgeError.self) { try f.putGoal(GoalInput(name: "climbing"), author: .me) }           // a name already used
+        #expect(throws: ForgeError.self) { try f.putGoal(GoalInput(name: "Reach", icon: "nope"), author: .me) }
+        // By name or id, on an exercise and on a step; an unknown goal is refused.
+        let routine = try f.putRoutine(RoutineInput(title: "Lower", exercises: [BlockInput(exerciseID: "bridge", goals: ["climbing", grip.id, "Grip"])]), author: .me)
+        #expect(try f.routine(id: routine.id)?.exercises[0].goals == [climbing.id, grip.id])
+        let guide = try f.putGuide(GuideInput(title: "Stretch", sections: [.init(steps: [.init(name: "Hang", goals: ["Grip"])])]), author: .me)
+        #expect(try f.guide(id: guide.id)?.sections[0].steps[0].goals == [grip.id])
+        #expect(throws: ForgeError.self) { try f.putRoutine(RoutineInput(title: "X", exercises: [BlockInput(exerciseID: "bridge", goals: ["Nope"])]), author: .me) }
+        // Renamed in one place; deleted, it comes off everything, and undo puts it all back.
+        #expect(try f.putGoal(GoalInput(id: grip.id, note: ""), author: .me).name == "Grip")
+        try f.perform([.deleteGoal(id: grip.id)], author: .claude)
+        #expect(try f.routine(id: routine.id)?.exercises[0].goals == [climbing.id])
+        #expect(try f.guide(id: guide.id)?.sections[0].steps[0].goals == nil)
+        _ = try f.undo(author: .claude)
+        #expect(try f.goals().count == 2 && f.guide(id: guide.id)?.sections[0].steps[0].goals == [grip.id])
+        #expect(try f.routine(id: routine.id)?.exercises[0].goals == [climbing.id, grip.id])
     }
 
     @Test func aWeekThatCanNoLongerReachItsCountIsStillJustOpen() {

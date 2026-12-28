@@ -105,6 +105,7 @@ forge exercise delete <id> --merge-into <other id>  # history moves; --force rem
 forge routine put --json '{"title":"Push","exercises":[{"exercise":"Bench Press (Barbell)","sets":[{"weightLb":135,"reps":8}]}]}'
 forge guide put --json '{"title":"Warm-up","notes":"5 each way","sections":[{"title":"Arms","steps":[{"name":"Wrist circles","cue":"Both directions"}]}]}'
 forge plan put --json '{"title":"Cardio","daysPerWeek":1,"weekdays":[6,7]}'   # once on Sat or Sun; `forge plan list` shows this week
+forge goal put --json '{"name":"Climbing","icon":"trophy.fill"}'   # a goal; an exercise or step that lists it in `goals` shows its icon
 forge stats prs <exercise id>
 forge sql "select name, count(*) from exercises group by 1"   # read-only; `forge schema` lists the tables
 forge undo                                          # reverses the latest change by --author

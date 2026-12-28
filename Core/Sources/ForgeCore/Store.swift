@@ -82,6 +82,19 @@ enum Store {
                                    g.kind?.rawValue])
     }
 
+    static func goal(_ id: String, _ db: Database) throws -> Goal? {
+        try Row.fetchOne(db, sql: "SELECT * FROM goals WHERE id = ?", arguments: [id]).map(decodeGoal)
+    }
+
+    static func decodeGoal(_ r: Row) -> Goal {
+        Goal(id: r["id"], name: r["name"], icon: r["icon"], note: r["note"], position: r["position"], createdAt: r["created_at"], updatedAt: r["updated_at"])
+    }
+
+    static func writeGoal(_ g: Goal, _ db: Database) throws {
+        try db.execute(sql: "INSERT OR REPLACE INTO goals (id, name, icon, note, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       arguments: [g.id, g.name, g.icon, g.note, g.position, g.createdAt, g.updatedAt])
+    }
+
     static func planItem(_ id: String, _ db: Database) throws -> PlanItem? {
         try Row.fetchOne(db, sql: "SELECT * FROM plan_items WHERE id = ?", arguments: [id]).map(decodePlanItem)
     }
@@ -161,7 +174,8 @@ enum Store {
             return ExerciseBlock(exerciseID: r["exercise_id"], notes: r["notes"], restSeconds: r["rest_seconds"],
                                  supersetID: r["superset_id"], repsMin: r["reps_min"], repsMax: r["reps_max"],
                                  alternatives: decodeAlternatives(r["alternatives"]), sets: setsByPosition[position] ?? [],
-                                 phase: (r["phase"] as String?).flatMap(BlockPhase.init(rawValue:)), stepKg: r["step_kg"])
+                                 phase: (r["phase"] as String?).flatMap(BlockPhase.init(rawValue:)), stepKg: r["step_kg"],
+                                 goals: decodeAlternatives(r["goals"]))
         }
     }
 
@@ -219,9 +233,10 @@ enum Store {
 
     static func writeBlocks(_ blocks: [ExerciseBlock], table: String, setTable: String, keyColumn: String, key: String, _ db: Database) throws {
         for (i, b) in blocks.enumerated() {
-            try db.execute(sql: "INSERT INTO \(table) (\(keyColumn), position, exercise_id, notes, rest_seconds, superset_id, reps_min, reps_max, alternatives, phase, step_kg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            try db.execute(sql: "INSERT INTO \(table) (\(keyColumn), position, exercise_id, notes, rest_seconds, superset_id, reps_min, reps_max, alternatives, phase, step_kg, goals) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                            arguments: [key, i, b.exerciseID, b.notes, b.restSeconds, b.supersetID, b.repsMin, b.repsMax,
-                                       try b.alternatives.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }, b.phase?.rawValue, b.stepKg])
+                                       try b.alternatives.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }, b.phase?.rawValue, b.stepKg,
+                                       try b.goals.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }])
             for (j, s) in b.sets.enumerated() {
                 try db.execute(sql: """
                     INSERT INTO \(setTable) (\(keyColumn), exercise_position, position, type, weight_kg, reps, duration_seconds, distance_meters, rpe, completed, ramp_percent, target_kg, target_reps)
@@ -239,6 +254,7 @@ extension Forge {
     public func workout(id: String) throws -> Workout? { try db.read { try Store.workout(id, $0) } }
     public func guide(id: String) throws -> Guide? { try db.read { try Store.guide(id, $0) } }
     public func planItem(id: String) throws -> PlanItem? { try db.read { try Store.planItem(id, $0) } }
+    public func goal(id: String) throws -> Goal? { try db.read { try Store.goal(id, $0) } }
     public func bodyweight(date: String) throws -> Double? {
         try db.read { try Double.fetchOne($0, sql: "SELECT kg FROM bodyweight WHERE date = ?", arguments: [date]) }
     }

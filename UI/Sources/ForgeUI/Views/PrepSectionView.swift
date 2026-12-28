@@ -168,7 +168,7 @@ struct GuideBlock: View {
             .accessibilityHidden(true)
             Text(step.name).textRole(.secondary).foregroundStyle(ThemeColor.text).multilineTextAlignment(.leading)
             Spacer(minLength: Space.s)
-            if step.goal != nil { Image(systemName: "flag.fill").textRole(.caption).foregroundStyle(ThemeColor.accent).accessibilityHidden(true) }
+            GoalTags(ids: step.goals)
             if step.cue != nil {
                 Image(systemName: "chevron.down").textRole(.caption, weight: .semibold).foregroundStyle(ThemeColor.dim)
                     .rotationEffect(.degrees(shows ? 180 : 0))
@@ -182,11 +182,11 @@ struct GuideBlock: View {
             VStack(alignment: .leading, spacing: 0) {
                 Button { shownMove = shows ? nil : index } label: { row }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel(step.goal.map { "\(step.name), for \($0)" } ?? step.name)
+                    .accessibilityLabel(step.name)
                     .accessibilityValue(shows ? cue : "")
                     .accessibilityHint(shows ? "Hides how to do it" : "Shows how to do it")
                 if shows {
-                    Text(GuideEdits.linked(step.goal.map { "For \($0). " + cue } ?? cue)).textRole(.footnote).foregroundStyle(ThemeColor.dim).fixedSize(horizontal: false, vertical: true)
+                    Text(GuideEdits.linked(cue)).textRole(.footnote).foregroundStyle(ThemeColor.dim).fixedSize(horizontal: false, vertical: true)
                         .padding(.leading, Space.m + tileSize + Space.m).padding(.trailing, Space.m).padding(.bottom, Space.s)
                         .accessibilityHidden(true)
                         .transition(.opacity)

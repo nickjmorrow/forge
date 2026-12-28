@@ -201,6 +201,23 @@ private func json(_ s: String) throws -> [String: Any] {
         #expect(await Runner.run(["guide", "undone", run, "--date", "2026-11-02", "--db", path]).code == 0)
     }
 
+    @Test func goalPutListTagAnExerciseAndDelete() async throws {
+        let path = tempDB()
+        _ = try seed(path)
+        let put = await Runner.run(["goal", "put", "--json", #"{"name":"Climbing","icon":"trophy.fill"}"#, "--db", path])
+        #expect(put.code == 0, "\(put.err)")
+        let id = try #require(try json(put.out)["id"] as? String)
+        let listed = try #require(JSONSerialization.jsonObject(with: Data(await Runner.run(["goal", "list", "--db", path]).out.utf8)) as? [[String: Any]])
+        #expect(listed.map { $0["name"] as? String } == ["Climbing"])
+        #expect(await Runner.run(["goal", "put", "--json", #"{"name":"Reach","icon":"nope"}"#, "--db", path]).code == 1)
+        let routine = await Runner.run(["routine", "put", "--json", #"{"title":"Tagged","exercises":[{"exercise":"Bench","goals":["climbing"]}]}"#, "--db", path])
+        #expect(routine.code == 0, "\(routine.err)")
+        let blocks = try #require(try json(routine.out)["exercises"] as? [[String: Any]])
+        #expect(blocks[0]["goals"] as? [String] == [id])
+        #expect(await Runner.run(["goal", "delete", id, "--db", path]).code == 0)
+        #expect(try Forge.open(path: path, device: "test").routines().first { $0.title == "Tagged" }?.exercises[0].goals == nil)
+    }
+
     @Test func planPutListShowAndDelete() async throws {
         let path = tempDB()
         let f = try seed(path)

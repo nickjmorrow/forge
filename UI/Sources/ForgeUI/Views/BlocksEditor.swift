@@ -77,6 +77,7 @@ struct BlocksEditor: View {
                     }
                 }
             }
+            if showsRest { GoalPicker(ids: $blocks[i].goals) }
             if showsRest {
                 ForEach(blocks[i].alternatives ?? [], id: \.self) { id in
                     HStack {

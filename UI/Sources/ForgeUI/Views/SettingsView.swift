@@ -97,6 +97,7 @@ public struct SettingsView: View {
                 } header: { Text("Hevy") } footer: {
                     Text("Create a key at hevy.com → Settings → Developer. It's only used for this import and isn't stored. Running the import again only adds what's new.")
                 }.listRowBackground(ThemeColor.card.view)
+                GoalsSection()
                 Section("Library") {
                     Button("Add starter exercises") { Task { await model.addStarterLibrary() } }
                     Button("Export all data…") {

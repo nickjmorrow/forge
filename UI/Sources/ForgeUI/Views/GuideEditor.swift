@@ -90,8 +90,7 @@ struct GuideEditor: View {
                                 .onSubmit { if i == draft.sections[s].steps.count - 1, !stepName(s, i).wrappedValue.isEmpty { addStep(to: s) } }
                             field("Cue: how to do it (optional)", text: stepCue(s, i), axis: .vertical)
                                 .textRole(.secondary).foregroundStyle(ThemeColor.dim)
-                            field("Tag: what it's for, e.g. a sport (optional)", text: stepGoal(s, i))
-                                .textRole(.secondary).foregroundStyle(ThemeColor.dim)
+                            GoalPicker(ids: stepGoals(s, i)).textRole(.secondary)
                         }
                         #if os(macOS)
                         Button { removeStep(s, i) } label: { Image(systemName: "minus.circle") }
@@ -155,8 +154,8 @@ struct GuideEditor: View {
         Binding(get: { has(s, i) ? draft.sections[s].steps[i].name : "" }, set: { if has(s, i) { draft.sections[s].steps[i].name = $0 } })
     }
 
-    private func stepGoal(_ s: Int, _ i: Int) -> Binding<String> {
-        Binding(get: { has(s, i) ? draft.sections[s].steps[i].goal ?? "" : "" }, set: { if has(s, i) { draft.sections[s].steps[i].goal = $0 } })
+    private func stepGoals(_ s: Int, _ i: Int) -> Binding<[String]?> {
+        Binding(get: { has(s, i) ? draft.sections[s].steps[i].goals : nil }, set: { if has(s, i) { draft.sections[s].steps[i].goals = $0 } })
     }
 
     private func stepCue(_ s: Int, _ i: Int) -> Binding<String> {

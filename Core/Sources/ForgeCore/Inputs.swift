@@ -30,6 +30,8 @@ public struct BlockInput: Codable, Sendable {
     public var stepLb: Double?
     /// Other exercises that can fill this slot instead, by id or exact name.
     public var alternatives: [String]?
+    /// Goals this exercise serves in the routine, by id or exact name.
+    public var goals: [String]?
     public var sets: [SetInput]?
     /// "before" or "after" to put the exercise in "Before you work out" or "After you work out"; left out, it is lifting.
     public var phase: String?
@@ -134,7 +136,7 @@ extension Forge {
                              durationSeconds: s.durationSeconds, distanceMeters: s.distanceMeters, rpe: s.rpe, completed: s.completed ?? setsCompleted,
                              rampPercent: s.rampPercent)
                 },
-                phase: phase, stepKg: b.stepKg ?? b.stepLb.map { $0 / WeightConversion.poundsPerKg })
+                phase: phase, stepKg: b.stepKg ?? b.stepLb.map { $0 / WeightConversion.poundsPerKg }, goals: try resolveGoals(b.goals))
         }
     }
 

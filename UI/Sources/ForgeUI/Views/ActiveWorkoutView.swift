@@ -301,6 +301,7 @@ struct ExerciseCard: View, Equatable {
                     if !caption.isEmpty { Text(caption).textRole(.caption).foregroundStyle(ThemeColor.dim) }
                 }
                 .longPressDims { onReorder?() }
+                GoalTags(ids: block.goals)
                 Spacer(minLength: 4)
                 restChip
                 Menu {

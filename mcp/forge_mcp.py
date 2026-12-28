@@ -46,7 +46,7 @@ ICON_SYMBOLS = ["figure.flexibility", "figure.cooldown", "figure.taichi", "figur
                 "figure.boxing"]
 ICON_TEXT = ("icon? (the SF Symbol shown beside it, one of: " + ", ".join(ICON_SYMBOLS) + "; pick one that fits what it is and differs from the others; "
              "left out keeps the current icon, and a new one gets one suggested by its title; \"\" clears it)")
-ROUTINE_SHAPE = ("A routine object: {title, id?, folder?, position?, " + ICON_TEXT + ", alternatives?: [routine id, ..] (routines that are versions of the same thing, like an indoor and an outdoor run: one done fills the day's slot; omit to keep, [] to clear), fixedOrder?: true (finishing a workout never reorders the exercises), exercises: [{exercise: 'Exact Name' (or exerciseID), notes?, restSeconds?, supersetID?, repsMin? and repsMax? (the rep range the exercise progresses in, e.g. 8 and 12; omit both for no targets), stepKg? or stepLb? (the weight a target adds when it steps up; omit to learn it from history), alternatives?: ['Exact Name' or id, ..] (exercises that can be done instead of this one: 'do this OR this'), phase?: before|after (the exercise sits in 'Before you work out' or 'After you work out' instead of the lifting; send it back as you read it), "
+ROUTINE_SHAPE = ("A routine object: {title, id?, folder?, position?, " + ICON_TEXT + ", alternatives?: [routine id, ..] (routines that are versions of the same thing, like an indoor and an outdoor run: one done fills the day's slot; omit to keep, [] to clear), fixedOrder?: true (finishing a workout never reorders the exercises), exercises: [{exercise: 'Exact Name' (or exerciseID), notes?, restSeconds?, supersetID?, repsMin? and repsMax? (the rep range the exercise progresses in, e.g. 8 and 12; omit both for no targets), stepKg? or stepLb? (the weight a target adds when it steps up; omit to learn it from history), goals?: [goal id or exact name] (what the exercise is there for in this routine: list_goals; send them back as you read them), alternatives?: ['Exact Name' or id, ..] (exercises that can be done instead of this one: 'do this OR this'), phase?: before|after (the exercise sits in 'Before you work out' or 'After you work out' instead of the lifting; send it back as you read it), "
                  "sets: [{weightLb or weightKg, reps, type?: normal|warmup|failure|drop, durationSeconds?, distanceMeters?, rpe?, rampPercent? (a ramp-up set: this share, e.g. 0.5, of the first working weight, filled in when the workout starts; always a warm-up)}]}]}. "
                  "before? and after?: {steps: [{text (one short line, e.g. 'Mobility, 3 min'), guideID? (a guide the step opens)}], note? (one short caveat line)}: "
                  "the 'Before you work out' section shown above the lifting and the 'After you work out' section below it (always shown as optional). "
@@ -60,7 +60,7 @@ ROUTINE_SHAPE = ("A routine object: {title, id?, folder?, position?, " + ICON_TE
 WORKOUT_SHAPE = ("A workout object: {title, startedAt (ISO-8601, required), endedAt?, notes?, routineID?, offDay?: true for a deliberately lighter session (kept in history, never used as 'last time'), kind?: strength|cardio|bodyweight, place?: indoor|outdoor (cardio; both left out keep what the workout had), id?, exercises: same shape as routines}. "
                  "Reads of an outdoor run also give routePoints, mileSplits and kmSplits ([{meters, seconds}]); the route itself is kept as it was on any write. "
                  "Sets default to completed. With an existing id it replaces that workout.")
-GUIDE_SHAPE = ("A guide object: {title, id?, notes? (one line for the whole guide, e.g. reps or hold time), position?, " + ICON_TEXT + ", sections: [{title?, steps: [{name, cue? (how to do it), figure? (a looping line drawing of the movement: send it back exactly as you read it, because leaving it out removes it), goal? (what the step is there for, in the user's words, shown as a small tag: send it back as you read it)}]}], kind?: mobility|flexibility|other (omit to keep)}. "
+GUIDE_SHAPE = ("A guide object: {title, id?, notes? (one line for the whole guide, e.g. reps or hold time), position?, " + ICON_TEXT + ", sections: [{title?, steps: [{name, cue? (how to do it), figure? (a looping line drawing of the movement: send it back exactly as you read it, because leaving it out removes it), goals?: [goal id or exact name] (what the step is there for: list_goals; send them back as you read them)}]}], kind?: mobility|flexibility|other (omit to keep)}. "
                "With an existing id it replaces that guide, so send the whole guide.")
 PLAN_SHAPE = ("A plan line: {title, daysPerWeek (1-7; 7 is every day), weekdays? ([1-7], 1 is Monday: the days it may fall on; omit for any day), partOfDay?: morning|afternoon|evening, "
               "routineIDs? (routines whose logged workouts count toward it), guideIDs? (guides whose days marked done count toward it), notes?, position?, id?}. "
@@ -113,6 +113,12 @@ TOOLS = {
                      "week.status is done (the week's count reached), open (not yet) or notTracked (a line with no workouts or guides); the plan is a habit, so describe it by what was done, never as behind or missed; guides count on days they were marked done; week.doneDays; forToday says whether it is meant for today."), lambda a: ["plan", "list"]),
     "put_plan_item": (*S("Create a plan line or replace one (change its cadence, days, part of day or what counts toward it).", item=("object", PLAN_SHAPE)),
                       lambda a: put_json(["plan", "put"], a, "item")),
+    "list_goals": (*S("The goals: what the training is for, in the user's words. Each has a name, an icon and an optional note; routine exercises and guide steps carry goal ids in their goals field, and the app shows each as its icon with the name as a tooltip."),
+                   lambda a: ["goal", "list"]),
+    "put_goal": (*S("Create a goal or replace one by id. On a replace, a field left out keeps its value.",
+                    goal=("object", "A goal: {name, id?, icon? (an SF Symbol the CLI lists in its error when wrong; default flag.fill), note? (one line said with the name; \"\" clears it), position?}")),
+                 lambda a: put_json(["goal", "put"], a, "goal")),
+    "delete_goal": (*S("Delete a goal and take it off every exercise and step that carried it.", id=("string", "Goal id")), lambda a: ["goal", "delete", a["id"]]),
     "delete_plan_item": (*S("Delete a plan line.", id=("string", "Plan line id")), lambda a: ["plan", "delete", a["id"]]),
     "list_workouts": (*S("Recent workouts, newest first, with exercise names and sets.", limit=("integer", "How many (default 20)", "opt")),
                       lambda a: opt(["workout", "list"], "--limit", a.get("limit"))),
@@ -141,7 +147,7 @@ TOOLS = {
 }
 
 
-READ_ONLY = {"list_exercises", "get_exercise", "list_routines", "get_routine", "list_guides", "get_guide", "guide_stats", "list_guide_days", "list_plan", "list_workouts", "get_workout", "exercise_prs", "exercise_history",
+READ_ONLY = {"list_goals", "list_exercises", "get_exercise", "list_routines", "get_routine", "list_guides", "get_guide", "guide_stats", "list_guide_days", "list_plan", "list_workouts", "get_workout", "exercise_prs", "exercise_history",
              "weekly_sets", "list_bodyweight", "list_recovery", "schema", "sql", "changes", "preview_remove_exercise"}
 AUTOSYNC = os.environ.get("FORGE_AUTOSYNC", "1") != "0"
 

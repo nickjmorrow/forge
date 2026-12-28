@@ -23,8 +23,8 @@ public struct GuideInput: Codable, Sendable {
         public var name: String
         public var cue: String?
         public var figure: Figure?
-        /// What the step is there for (a sport, a goal), shown as a small tag.
-        public var goal: String?
+        /// Goals the step serves, by id or exact name.
+        public var goals: [String]?
     }
 }
 
@@ -43,7 +43,7 @@ extension Guide {
                 let name = trimmed(step.name)
                 guard !name.isEmpty else { throw ForgeError.invalid("every step in a guide needs a name") }
                 try step.figure?.validate()
-                return GuideStep(name: name, cue: optional(step.cue), figure: step.figure, goal: optional(step.goal))
+                return GuideStep(name: name, cue: optional(step.cue), figure: step.figure, goals: step.goals)
             })
         }
         return g
@@ -65,7 +65,7 @@ extension Forge {
         } ?? existing?.kind
         let guide = try Guide(id: input.id ?? UUID().uuidString, title: input.title, notes: input.notes,
                               position: try input.position ?? existing?.position ?? guides().count,
-                              sections: input.sections.map { s in GuideSection(title: s.title ?? "", steps: s.steps.map { GuideStep(name: $0.name, cue: $0.cue, figure: $0.figure, goal: $0.goal) }) },
+                              sections: try input.sections.map { s in try GuideSection(title: s.title ?? "", steps: s.steps.map { try GuideStep(name: $0.name, cue: $0.cue, figure: $0.figure, goals: try resolveGoals($0.goals)) }) },
                               createdAt: existing?.createdAt ?? now, updatedAt: now, icon: icon, kind: kind).normalized()
         try perform([.putGuide(guide)], author: author)
         return guide

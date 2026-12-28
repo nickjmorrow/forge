@@ -38,9 +38,9 @@ struct GuideContent: View {
                                     }
                                 }
                                 .accessibilityElement(children: .combine)
-                                if let goal = step.goal {
+                                if step.goals != nil {
                                     Spacer(minLength: 0)
-                                    GoalTag(goal: goal)
+                                    GoalTags(ids: step.goals)
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)

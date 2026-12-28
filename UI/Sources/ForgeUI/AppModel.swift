@@ -12,6 +12,8 @@ public final class AppModel {
     public private(set) var exercises: [Exercise] = []
     public private(set) var routines: [Routine] = []
     public private(set) var guides: [Guide] = []
+    /// What the training is for; exercises and steps carry their ids.
+    public private(set) var goals: [Goal] = []
     /// Every done mark, newest first: a guide, or a cardio routine ticked off without being started.
     public private(set) var guideDays: [GuideDone] = []
     public private(set) var workouts: [Workout] = []
@@ -91,10 +93,10 @@ public final class AppModel {
 
     /// Everything `reload` reads, taken off the main thread in one go and handed back to be shown.
     struct Snapshot: Sendable {
-        var exercises: [Exercise], routines: [Routine], guides: [Guide], guideDays: [GuideDone], workouts: [Workout], bodyweights: [BodyweightEntry]
+        var exercises: [Exercise], routines: [Routine], guides: [Guide], goals: [Goal], guideDays: [GuideDone], workouts: [Workout], bodyweights: [BodyweightEntry]
 
         nonisolated static func read(_ forge: Forge) throws -> Snapshot {
-            try Snapshot(exercises: forge.exercises(), routines: forge.routines(), guides: forge.guides(),
+            try Snapshot(exercises: forge.exercises(), routines: forge.routines(), guides: forge.guides(), goals: forge.goals(),
                          guideDays: forge.guideDays(),   // every day, so History can colour any month (one short row per marked day)
                          workouts: forge.workouts(limit: 1000), bodyweights: forge.bodyweights())
         }
@@ -143,6 +145,7 @@ public final class AppModel {
             exercises = snapshot.exercises
             routines = snapshot.routines
             guides = snapshot.guides
+            goals = snapshot.goals
             guideDays = snapshot.guideDays
             workouts = snapshot.workouts
             bodyweights = snapshot.bodyweights
@@ -468,6 +471,17 @@ public final class AppModel {
         var next = subset.makeIterator()
         return all.map { members.contains($0) ? (next.next() ?? $0) : $0 }
     }
+
+    // MARK: goals
+
+    /// The goals with these ids, in the goals' own order; an id whose goal was deleted is left out.
+    public func goals(_ ids: [String]?) -> [Goal] {
+        guard let ids, !ids.isEmpty else { return [] }
+        return goals.filter { ids.contains($0.id) }
+    }
+
+    public func saveGoal(_ input: GoalInput) async { await act { try forge.putGoal(input, author: .me) } }
+    public func deleteGoal(id: String) async { await act { try forge.perform([.deleteGoal(id: id)], author: .me) } }
 
     // MARK: guides
 

@@ -136,6 +136,12 @@ class McpTests(unittest.TestCase):
         again = self.ok("put_routine", routine={"id": r["id"], "title": "Leg Day", "exercises": got["exercises"]})   # sections left out: kept
         self.assertEqual(again["before"]["note"], "Keep it easy")
 
+    def test_goals_round_trip(self):
+        goal = self.ok("put_goal", goal={"name": "Climbing", "icon": "trophy.fill"})
+        self.assertEqual([g["name"] for g in self.ok("list_goals")], ["Climbing"])
+        self.ok("delete_goal", id=goal["id"])
+        self.assertEqual(self.ok("list_goals"), [])
+
     def test_plan_round_trip(self):
         g = self.ok("put_guide", guide={"title": "Mobility", "sections": []})
         line = self.ok("put_plan_item", item={"title": "Mobility", "daysPerWeek": 7, "partOfDay": "morning", "guideIDs": [g["id"]]})

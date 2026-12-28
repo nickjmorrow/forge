@@ -188,6 +188,23 @@ enum Schema {
             ALTER TABLE guides ADD COLUMN kind TEXT;
             """)
         }
+        m.registerMigration("v19") { db in
+            // Goals (what the training is for), and the goals each exercise of a routine or workout carries (a JSON
+            // array of goal ids). A guide step's goals live in the guide's sections JSON.
+            try db.execute(sql: """
+            CREATE TABLE goals (
+              id TEXT PRIMARY KEY,
+              name TEXT NOT NULL,
+              icon TEXT NOT NULL,
+              note TEXT,
+              position INTEGER NOT NULL,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            );
+            ALTER TABLE routine_exercises ADD COLUMN goals TEXT;
+            ALTER TABLE workout_exercises ADD COLUMN goals TEXT;
+            """)
+        }
     }
 
     /// The tables of the first version (v1).

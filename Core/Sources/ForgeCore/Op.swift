@@ -20,6 +20,9 @@ public indirect enum Op: Codable, Sendable, Equatable {
     case deletePlanItem(id: String)
     case putGuideDone(GuideDone)
     case deleteGuideDone(guideID: String, date: String)
+    case putGoal(Goal)
+    /// Also takes the goal off every routine exercise and guide step that carried it.
+    case deleteGoal(id: String)
     case batch([Op])
 
     var kind: String { Mirror(reflecting: self).children.first?.label ?? "\(self)" }
@@ -44,6 +47,8 @@ public indirect enum Op: Codable, Sendable, Equatable {
         case .deletePlanItem: return "Deleted a plan line"
         case let .putGuideDone(d): return "Marked a routine done on \(d.date)"
         case let .deleteGuideDone(_, date): return "Unmarked a routine on \(date)"
+        case let .putGoal(g): return "Saved goal “\(g.name)”"
+        case .deleteGoal: return "Deleted a goal"
         case let .batch(ops):
             let kinds = Set(ops.map(\.kind))
             if ops.count > 1, kinds.count == 1, let noun = ops[0].plural {
@@ -55,8 +60,8 @@ public indirect enum Op: Codable, Sendable, Equatable {
 
     private var verb: String {
         switch self {
-        case .putExercise, .putRoutine, .putWorkout, .putBodyweight, .putRecovery, .putGuide, .putPlanItem, .putGuideDone: return "Saved"
-        case .deleteExercise, .deleteRoutine, .deleteWorkout, .deleteBodyweight, .deleteRecovery, .deleteGuide, .deletePlanItem, .deleteGuideDone: return "Deleted"
+        case .putExercise, .putRoutine, .putWorkout, .putBodyweight, .putRecovery, .putGuide, .putPlanItem, .putGuideDone, .putGoal: return "Saved"
+        case .deleteExercise, .deleteRoutine, .deleteWorkout, .deleteBodyweight, .deleteRecovery, .deleteGuide, .deletePlanItem, .deleteGuideDone, .deleteGoal: return "Deleted"
         default: return "Changed"
         }
     }
@@ -71,6 +76,7 @@ public indirect enum Op: Codable, Sendable, Equatable {
         case .putGuide, .deleteGuide: return "guides"
         case .putPlanItem, .deletePlanItem: return "plan lines"
         case .putGuideDone, .deleteGuideDone: return "routine days"
+        case .putGoal, .deleteGoal: return "goals"
         default: return nil
         }
     }
@@ -95,6 +101,8 @@ public indirect enum Op: Codable, Sendable, Equatable {
         case let .deletePlanItem(id): return ["plan:\(id)"]
         case let .putGuideDone(d): return ["guidedone:\(d.guideID)|\(d.date)"]
         case let .deleteGuideDone(guideID, date): return ["guidedone:\(guideID)|\(date)"]
+        case let .putGoal(g): return ["goal:\(g.id)"]
+        case let .deleteGoal(id): return ["goal:\(id)"]
         case let .batch(ops): return ops.reduce(into: Set<String>()) { $0.formUnion($1.entityKeys) }
         }
     }

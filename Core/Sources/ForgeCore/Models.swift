@@ -59,6 +59,8 @@ public struct ExerciseBlock: Codable, Sendable, Equatable {
     /// Other exercises that can fill this slot instead ("do this or this"): ids, in the order to offer them. Nil when none.
     public var alternatives: [String]?
     public var sets: [SetEntry]
+    /// The goals this exercise serves in the routine (ids of `Goal`s), each shown as a small icon. Nil when none.
+    public var goals: [String]?
     /// Where the exercise sits: in "Before you work out", in "After you work out", or (nil) with the lifting between them.
     public var phase: BlockPhase?
     /// How much a suggestion adds when the weight goes up, in kg. Nil uses the step learned from history for the exercise's
@@ -67,7 +69,8 @@ public struct ExerciseBlock: Codable, Sendable, Equatable {
 
     public init(exerciseID: String, notes: String? = nil, restSeconds: Int = 0, supersetID: Int? = nil,
                 repsMin: Int? = nil, repsMax: Int? = nil, alternatives: [String]? = nil, sets: [SetEntry] = [], phase: BlockPhase? = nil,
-                stepKg: Double? = nil) {
+                stepKg: Double? = nil, goals: [String]? = nil) {
+        self.goals = (goals?.isEmpty ?? true) ? nil : goals
         self.exerciseID = exerciseID; self.notes = notes; self.restSeconds = restSeconds
         self.supersetID = supersetID; self.repsMin = repsMin; self.repsMax = repsMax
         self.alternatives = (alternatives?.isEmpty ?? true) ? nil : alternatives
@@ -232,11 +235,11 @@ public struct GuideStep: Codable, Sendable, Equatable {
     public var cue: String?
     /// A looping drawing of the movement, if one has been made for it.
     public var figure: Figure?
-    /// What the step is there for, in the user's own words (a sport, a goal): shown as a small tag. Nil for most steps.
-    public var goal: String?
+    /// The goals this step serves (ids of `Goal`s), each shown as a small icon. Nil for most steps.
+    public var goals: [String]?
 
-    public init(name: String, cue: String? = nil, figure: Figure? = nil, goal: String? = nil) {
-        self.name = name; self.cue = cue; self.figure = figure; self.goal = goal
+    public init(name: String, cue: String? = nil, figure: Figure? = nil, goals: [String]? = nil) {
+        self.name = name; self.cue = cue; self.figure = figure; self.goals = (goals?.isEmpty ?? true) ? nil : goals
     }
 }
 
@@ -278,6 +281,33 @@ public enum PartOfDay: String, Codable, Sendable, CaseIterable { case morning, a
 /// One line of the training plan: how often a kind of training is meant to happen ("Strength, 4 days a week"), the
 /// routines whose workouts count toward it, and the guides that go with it. Guides are never logged, so a line made only
 /// of guides states its cadence without a tally.
+/// Something the training is for, in the user's own words (a sport season, a strength to build). Routine exercises and
+/// guide steps can each carry several; each shows as its icon, with the name (and note) as its tooltip.
+public struct Goal: Codable, Sendable, Equatable, Identifiable {
+    /// The icons a goal can have; the first is the default.
+    public static let symbols = ["flag.fill", "trophy.fill", "figure.strengthtraining.functional", "figure.core.training", "figure.run", "figure.flexibility",
+                                 "heart.fill", "bolt.fill", "star.fill", "target", "flame.fill", "sportscourt.fill"]
+
+    public var id: String
+    public var name: String
+    /// An SF Symbol from `symbols`.
+    public var icon: String
+    /// One optional line said with the name, like why it matters.
+    public var note: String?
+    public var position: Int
+    public var createdAt: Int64
+    public var updatedAt: Int64
+
+    public init(id: String = UUID().uuidString, name: String, icon: String = Goal.symbols[0], note: String? = nil, position: Int = 0,
+                createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis()) {
+        self.id = id; self.name = name; self.icon = icon; self.note = note; self.position = position
+        self.createdAt = createdAt; self.updatedAt = updatedAt
+    }
+
+    /// "Name" or "Name: note", as the tooltip says it.
+    public var tooltip: String { note.map { "\(name): \($0)" } ?? name }
+}
+
 public struct PlanItem: Codable, Sendable, Equatable, Identifiable {
     public var id: String
     public var title: String

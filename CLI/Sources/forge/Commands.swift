@@ -6,7 +6,7 @@ struct ForgeCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "forge",
         abstract: "Workout tracker data: the Library (exercises, routines, guides), the plan, workouts, stats. Prints JSON.",
-        subcommands: [ExerciseGroup.self, RoutineGroup.self, GuideGroup.self, IconsCommand.self, PlanGroup.self, WorkoutGroup.self, StatsGroup.self, BodyweightGroup.self, RecoveryGroup.self,
+        subcommands: [ExerciseGroup.self, RoutineGroup.self, GuideGroup.self, IconsCommand.self, PlanGroup.self, GoalGroup.self, WorkoutGroup.self, StatsGroup.self, BodyweightGroup.self, RecoveryGroup.self,
                       SchemaCommand.self, ExportCommand.self, SyncSetup.self, SyncCommand.self, SyncServe.self, SQLCommand.self, UndoCommand.self, ChangesCommand.self, ImportHevy.self])
 }
 
@@ -108,6 +108,8 @@ struct RoutineView: Codable {
         var alternativeNames: [String]?
         var sets: [SetEntry]
         var phase: BlockPhase?
+        /// Ids of the goals this exercise serves (see `forge goal list`).
+        var goals: [String]?
     }
     var id: String
     var title: String
@@ -134,7 +136,7 @@ struct RoutineView: Codable {
         kind = r.shownKind { tracking[$0] }; place = r.place; days = r.days; alternatives = r.alternatives; fixedOrder = r.fixedOrder
         exercises = r.exercises.map { Block(exerciseID: $0.exerciseID, name: names[$0.exerciseID] ?? $0.exerciseID, notes: $0.notes,
                                             restSeconds: $0.restSeconds, supersetID: $0.supersetID, repsMin: $0.repsMin, repsMax: $0.repsMax, alternatives: $0.alternatives,
-                                            alternativeNames: $0.alternatives?.map { names[$0] ?? $0 }, sets: $0.sets, phase: $0.phase) }
+                                            alternativeNames: $0.alternatives?.map { names[$0] ?? $0 }, sets: $0.sets, phase: $0.phase, goals: $0.goals) }
     }
 }
 
@@ -170,7 +172,7 @@ struct RoutineGroup: ParsableCommand {
     }
 
     struct Put: ParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Create a routine, or replace one by id, from JSON. Fields: title, folder, position, id, kind (strength, cardio or bodyweight), place (indoor or outdoor, for cardio), days (weekdays usually done, 1 = Monday to 7), alternatives (ids of routines that are versions of the same thing, like an indoor and an outdoor run: one done fills the day), fixedOrder (true: finishing a workout never reorders the exercises), exercises: [{exercise (name) or exerciseID, notes, restSeconds, supersetID, repsMin and repsMax (the rep range to progress in), alternatives (ids or names of exercises that can be done instead), sets: [{weightLb or weightKg, reps, type (normal|warmup|failure|drop), durationSeconds, distanceMeters, rpe}]}].")
+        static let configuration = CommandConfiguration(abstract: "Create a routine, or replace one by id, from JSON. Fields: title, folder, position, id, kind (strength, cardio or bodyweight), place (indoor or outdoor, for cardio), days (weekdays usually done, 1 = Monday to 7), alternatives (ids of routines that are versions of the same thing, like an indoor and an outdoor run: one done fills the day), fixedOrder (true: finishing a workout never reorders the exercises), exercises: [{exercise (name) or exerciseID, notes, restSeconds, supersetID, repsMin and repsMax (the rep range to progress in), alternatives (ids or names of exercises that can be done instead), goals (ids or names of goals it serves: forge goal list), sets: [{weightLb or weightKg, reps, type (normal|warmup|failure|drop), durationSeconds, distanceMeters, rpe}]}].")
         @OptionGroup var global: GlobalOptions
         @Option(help: "The routine as JSON.") var json: String
         func run() throws {
@@ -347,7 +349,7 @@ struct GuideGroup: ParsableCommand {
     }
 
     struct Put: ParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Create a guide, or replace one by id, from JSON (always the whole guide). Fields: title, id, notes (a line for the whole guide), position, kind (mobility, flexibility or other; left out keeps it), sections: [{title, steps: [{name, cue, goal (what the step is there for, shown as a small tag)}]}].")
+        static let configuration = CommandConfiguration(abstract: "Create a guide, or replace one by id, from JSON (always the whole guide). Fields: title, id, notes (a line for the whole guide), position, kind (mobility, flexibility or other; left out keeps it), sections: [{title, steps: [{name, cue, goals (ids or names of goals the step serves: forge goal list)}]}].")
         @OptionGroup var global: GlobalOptions
         @Option(help: "The guide as JSON.") var json: String
         func run() throws { try Output.json(try global.open().putGuide(try decodeJSON(GuideInput.self, json), author: global.author)) }
@@ -460,6 +462,30 @@ struct PlanGroup: ParsableCommand {
         @OptionGroup var global: GlobalOptions
         @Argument var id: String
         func run() throws { try Output.json(["changeId": try global.open().perform([.deletePlanItem(id: id)], author: global.author)]) }
+    }
+}
+
+struct GoalGroup: ParsableCommand {
+    static let configuration = CommandConfiguration(commandName: "goal", abstract: "Goals: what the training is for. A routine exercise or a guide step can carry several (its goals field); each shows in the app as its icon, with the name as the tooltip.",
+                                                    subcommands: [List.self, Put.self, Delete.self])
+
+    struct List: ParsableCommand {
+        @OptionGroup var global: GlobalOptions
+        func run() throws { try Output.json(try global.open().goals()) }
+    }
+
+    struct Put: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Create a goal, or replace one by id, from JSON. Fields: name, id, icon (one of: \(Goal.symbols.joined(separator: ", "))), note (one line said with the name; \"\" clears it), position. On a replace, a field left out keeps its value.")
+        @OptionGroup var global: GlobalOptions
+        @Option(help: "The goal as JSON.") var json: String
+        func run() throws { try Output.json(try global.open().putGoal(try decodeJSON(GoalInput.self, json), author: global.author)) }
+    }
+
+    struct Delete: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Delete a goal and take it off every exercise and step that carried it.")
+        @OptionGroup var global: GlobalOptions
+        @Argument var id: String
+        func run() throws { try Output.json(["changeId": try global.open().perform([.deleteGoal(id: id)], author: global.author)]) }
     }
 }
 
