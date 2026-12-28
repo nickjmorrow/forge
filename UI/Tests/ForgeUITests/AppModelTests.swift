@@ -464,6 +464,19 @@ final class Gate: @unchecked Sendable {
         #expect(m.opensUnfolded(warmUp))
     }
 
+    @Test func aGoalListsTheRoutinesAndMovesTaggedWithIt() async throws {
+        let m = try model()
+        await m.saveGoal(GoalInput(id: "g", name: "Stronger Core", icon: "figure.core.training"))
+        await m.saveRoutine(Routine(id: "daily", title: "Daily", exercises: [ExerciseBlock(exerciseID: "pushup"), ExerciseBlock(exerciseID: "plank", goals: ["g"])], kind: .bodyweight))
+        #expect(await m.saveGuide(Guide(id: "mob", title: "Mobility", position: 0, sections: [GuideSection(title: "", steps: [GuideStep(name: "Dead Bug", goals: ["g"]), GuideStep(name: "Arm Circles")])])))
+        let goal = try #require(m.goals.first)
+        let uses = m.uses(of: goal)
+        #expect(uses.map(\.id) == ["daily", "mob"])
+        #expect(uses.map(\.moves) == [[m.name(for: "plank")], ["Dead Bug"]])
+        #expect(m.summary(of: uses) == "2 moves in 2 routines")
+        #expect(m.summary(of: []) == "Nothing tagged yet")
+    }
+
     /// An indoor and an outdoor version of one cardio are one entry under their shared name; a tick on either is the entry done.
     @Test func cardioVersionsShowAsOneEntryAndATickOnEitherIsTheEntryDone() async throws {
         let m = try model()

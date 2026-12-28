@@ -65,6 +65,8 @@ public struct StartWorkoutView: View {
                         }
                     }.listRowBackground(ThemeColor.card.view)
                 }
+                // What the training is for, and how much of the Library serves each goal.
+                if !isReordering { GoalsHomeSection() }
                 let inToday = isReordering ? [] : Set(today.routines.map(\.id))
                 let strength = model.routines(.strength).filter { !inToday.contains($0.id) }
                 // The Library: everything kept to do again, by kind. Its name stands over the three lists.
