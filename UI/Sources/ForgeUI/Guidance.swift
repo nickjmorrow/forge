@@ -13,6 +13,29 @@ struct Guidance: Equatable {
     /// Why this suggestion, or why none.
     var note: String
     var stepsUp: Bool
+    /// Which rule decided today's target; nil when there is none.
+    var rule: Overload.Rule?
+    /// Last time's working sets against the reps each needs before the weight goes up; empty where no weight is progressed.
+    var setChecks: [SetCheck] = []
+    /// The reps every working set must reach before the weight goes up.
+    var repsToStep: Int?
+
+    /// One of last time's sets: what it was, and how many reps short of the step it is (0: there).
+    struct SetCheck: Equatable {
+        var text: String
+        var repsShort: Int
+    }
+
+    /// The rules in the order they are tried, as plain sentences (docs/progression.md).
+    static func ruleText(_ rule: Overload.Rule) -> String {
+        switch rule {
+        case .longBreak: "First time in \(Overload.gapDays / 7) weeks or more: the same as last time. \(Overload.longGapDays / 7) weeks or more: a little lighter."
+        case .stall: "\(Overload.stallSessions) sessions in a row at the same weight with no more reps: a little lighter, to build back up."
+        case .tougherDay: "Last session's best set was clearly below the one before: the same as last time."
+        case .topOfRange: "Every working set reached the top of the rep range: more weight, and the reps start again at the bottom."
+        case .addReps: "Otherwise: one more rep on each set that is under the top."
+        }
+    }
 
     /// Nil for an exercise that gets no suggestions and has no last time to show (a warm-up move, a first-time hold).
     static func make(block: ExerciseBlock, previous: [SetEntry], target: Overload.Target?, tracking: TrackingType, unit: WeightUnit,
@@ -22,7 +45,12 @@ struct Guidance: Equatable {
         if let target {
             let range = block.repRange.map { "Aim for \($0.lowerBound)–\($0.upperBound) reps. " } ?? ""
             return Guidance(lastTime: lastTime, suggested: describe(target.sets.map { SetEntry(weightKg: $0.weightKg, reps: $0.reps) }, tracking: tracking, unit: unit),
-                            change: change(from: last, to: target.sets, unit: unit), note: range + target.reason, stepsUp: target.change == .stepUp)
+                            change: change(from: last, to: target.sets, unit: unit), note: range + target.reason, stepsUp: target.change == .stepUp,
+                            rule: target.rule,
+                            setChecks: target.repsToStep.map { top in
+                                last.filter { $0.completed && ($0.reps ?? 0) > 0 }.map { SetCheck(text: SetFormat.describe($0, tracking: tracking, unit: unit), repsShort: max(0, top - ($0.reps ?? 0))) }
+                            } ?? [],
+                            repsToStep: target.repsToStep)
         }
         guard block.phase == nil, Overload.applies(to: tracking) else {
             return lastTime.map { Guidance(lastTime: $0, suggested: nil, change: nil, note: "No suggestion: this one isn't progressed by weight or reps.", stepsUp: false) }

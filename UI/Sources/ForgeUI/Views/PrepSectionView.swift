@@ -93,6 +93,8 @@ struct GuideBlock: View {
     @State private var isExpanded: Bool
     /// The move whose how-to is showing.
     @State private var shownMove: Int?
+    /// A hold on a move opens the routine on its list to drag; Save there confirms the new order.
+    @State private var reordering = false
     @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 32
 
     var body: some View {
@@ -148,6 +150,9 @@ struct GuideBlock: View {
         }
         .padding(.vertical, Space.xs)
         .animate(value: isExpanded)
+        .sheet(isPresented: $reordering) {
+            NavigationStack { GuideView(guide: guide, startsEditing: true, startsReordering: true) }.environment(model).sharedTheme(.forge)
+        }
     }
 
     init(guide: Guide, isExpanded: Bool = false, shownMove: Int? = nil) {
@@ -158,6 +163,7 @@ struct GuideBlock: View {
 
     @ViewBuilder private func moveRow(_ step: GuideStep, index: Int) -> some View {
         let shows = shownMove == index
+        let steps = guide.stepCount
         let row = HStack(spacing: Space.m) {
             Group {
                 if let figure = step.figure { FigureView(figure: figure).padding(Space.xs) } else { Color.clear }
@@ -179,8 +185,11 @@ struct GuideBlock: View {
         .contentShape(Rectangle())
         if let cue = step.cue {
             VStack(alignment: .leading, spacing: 0) {
-                Button { shownMove = shows ? nil : index } label: { row }
-                    .buttonStyle(.pressable)
+                // A tap and a hold on the one row: a button would take the hold for a slow tap.
+                row.onTapGesture { shownMove = shows ? nil : index }
+                    .reorders(steps > 1 ? { reordering = true } : nil)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isButton)
                     .accessibilityLabel(step.name)
                     .accessibilityValue(shows ? cue : "")
                     .accessibilityHint(shows ? "Hides how to do it" : "Shows how to do it")
@@ -193,7 +202,7 @@ struct GuideBlock: View {
             }
             .animate(value: shows)
         } else {
-            row.accessibilityElement(children: .combine)
+            row.reorders(steps > 1 ? { reordering = true } : nil).accessibilityElement(children: .combine)
         }
     }
 }

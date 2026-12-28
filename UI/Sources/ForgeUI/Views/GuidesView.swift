@@ -188,7 +188,7 @@ private struct GuideDetail: View {
                             IconTile(systemImage: guide.shownIcon).accessibilityHidden(true)
                             Text(guide.title).font(.largeTitle.weight(.semibold)).foregroundStyle(ThemeColor.text)
                         }
-                        GuideContent(guide: guide)
+                        GuideContent(guide: guide, onReorder: guide.stepCount > 1 ? { opensReordering = true; draft = guide; baseline = guide; editing = true } : nil)
                     }
                     .frame(maxWidth: 640, alignment: .leading)
                     .padding(Space.xxl)

@@ -5,6 +5,8 @@ import SwiftUI
 /// A guide laid out to read: its note, then each section with its steps and their cues.
 struct GuideContent: View {
     let guide: Guide
+    /// A long press on a step starts reordering; nil where the guide can't be edited or has one step.
+    var onReorder: (() -> Void)?
     /// Steps without a figure keep its space when others have one, so the names line up.
     private var hasFigures: Bool { guide.sections.contains { $0.steps.contains { $0.figure != nil } } }
 
@@ -45,6 +47,7 @@ struct GuideContent: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, Space.l).padding(.vertical, Space.m)
+                            .reorders(onReorder)
                         }
                     }
                     .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(ThemeColor.card))
@@ -52,7 +55,22 @@ struct GuideContent: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .textSelection(.enabled)
+        .selectableText(onReorder == nil)     // a hold on a step can't both select its text and move it
+    }
+}
+
+extension View {
+    @ViewBuilder fileprivate func selectableText(_ isOn: Bool) -> some View {
+        if isOn { textSelection(.enabled) } else { textSelection(.disabled) }
+    }
+
+    /// Press and hold to start reordering (and the same as a VoiceOver action); nothing when `action` is nil.
+    @ViewBuilder func reorders(_ action: (() -> Void)?) -> some View {
+        if let action {
+            longPressDims(perform: action).accessibilityAction(named: "Reorder", action)
+        } else {
+            self
+        }
     }
 }
 
@@ -122,7 +140,9 @@ struct GuideView: View {
         editorOnly = false
     }
 
-    init(guide: Guide?, allowsEditing: Bool = true, startsEditing: Bool = false) {
+    /// `startsReordering` opens the editor on its list to drag: a hold on a move elsewhere leads here, and Save confirms.
+    init(guide: Guide?, allowsEditing: Bool = true, startsEditing: Bool = false, startsReordering: Bool = false) {
+        _opensReordering = State(initialValue: startsReordering)
         id = guide?.id
         self.allowsEditing = allowsEditing
         editorOnly = guide == nil || startsEditing
@@ -146,7 +166,7 @@ struct GuideView: View {
                             Text(GuideEdits.stepsLabel(guide.stepCount))
                                 .textRole(.secondary).foregroundStyle(ThemeColor.dim)
                         }
-                        GuideContent(guide: guide)
+                        GuideContent(guide: guide, onReorder: allowsEditing && guide.stepCount > 1 ? { opensReordering = true; draft = guide; baseline = guide } : nil)
                     }
                     .padding(Space.l)
                 }
@@ -217,6 +237,8 @@ extension View {
 }
 
 struct GuidesHomeSection: View {
+    /// Puts the lists into their drag-to-reorder mode, from a row's menu.
+    var onReorder: (() -> Void)?
     @Environment(AppModel.self) private var model
     @State private var editing: EditTarget?
     @State private var deleting: Guide?
@@ -230,6 +252,7 @@ struct GuidesHomeSection: View {
             let bodyweight = model.routines(.bodyweight)
             ForEach(bodyweight) { r in
                 NavigationLink(value: DailySetsRoute(id: r.id)) { DailySetsRow(routine: r) }
+                    .contextMenu { if let onReorder { Button("Reorder", systemImage: "arrow.up.arrow.down", action: onReorder) } }
             }
             .onMove { source, destination in Task { await model.moveRoutines(in: bodyweight.map(\.id), from: source, to: destination) } }
             let guides = model.listedGuides
@@ -239,6 +262,7 @@ struct GuidesHomeSection: View {
                     GuideDoneButton(guide: guide)
                 }
                     .contextMenu {
+                        if let onReorder { Button("Reorder", systemImage: "arrow.up.arrow.down", action: onReorder) }
                         Button("Edit", systemImage: "pencil") { editing = EditTarget(guide: guide) }
                         Button("Duplicate", systemImage: "plus.square.on.square") { Task { await model.duplicateGuide(id: guide.id) } }
                         Button("Delete", systemImage: "trash", role: .destructive) { deleting = guide }

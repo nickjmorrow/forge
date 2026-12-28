@@ -275,6 +275,7 @@ struct ExerciseCard: View, Equatable {
     // Not private, so tests can build a card (the memberwise init).
     @State var customRest = false
     @State var showProgress = false
+    @State private var showWhy = false
 
     /// Everything the card shows; the session and the closure are how it acts, not what it displays.
     static func == (a: ExerciseCard, b: ExerciseCard) -> Bool {
@@ -305,6 +306,8 @@ struct ExerciseCard: View, Equatable {
                 .help(guidance?.note ?? "Progress")
                 Menu {
                     Button("Progress", systemImage: "chart.line.uptrend.xyaxis") { showProgress = true }
+                    // Why today's numbers are what they are, or why there are none.
+                    if guidance != nil { Button(guidance?.suggested == nil ? "Why No Target" : "Why This Target", systemImage: "questionmark.circle") { showWhy = true } }
                     if Overload.applies(to: tracking) {
                         // The range the targets climb in, changeable here as in the routine; it is kept for next time.
                         Picker(selection: Binding(get: { block.repRange }, set: { range in if let i = session.blockIndex(blockID) { session.setRepRange(exercise: i, range) } })) {
@@ -355,6 +358,16 @@ struct ExerciseCard: View, Equatable {
                 .padding(.top, Space.s)
         }
         .cardSurface()
+        .sheet(isPresented: $showWhy) {
+            if let guidance {
+                TargetWhyView(name: name, guidance: guidance, range: block.repRange) { showWhy = false }
+                    .sharedTheme(.forge)
+                    #if os(iOS)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+                    #endif
+            }
+        }
         .sheet(isPresented: $showProgress) {
             NavigationStack {
                 ExerciseDetailView(exerciseID: block.exerciseID)

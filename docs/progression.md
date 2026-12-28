@@ -1,9 +1,9 @@
 # How Forge suggests targets
 
 An exercise in a routine can have a rep range (for example 8–12). When you start that routine, each working set shows a
-target as ghost numbers: tick the set to take them, or type your own. The line under the exercise's name says the range and
-today's kind of target ("8–12 reps · step up today"); tap it for the reason in one line. An up arrow beside a set means
-the target asks for more weight than that set had last time. A set that meets its target gets a small mark, and the
+target as ghost numbers: tick the set to take them, or type your own. "Why This Target" in the exercise's menu says the
+rule that decided today's numbers and how far each of last time's sets is from a step up ("Why No Target" when there
+are none). The corner of an input says how much more than last time its number is. A set that meets its target gets a small mark, and the
 summary counts the exercises that met theirs ("3 of 5 targets hit"). Nothing is said about a target not met. History
 shows each set's target beside what was done. The engine is `Overload` in ForgeCore, so the Watch can use it too.
 

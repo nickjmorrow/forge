@@ -85,7 +85,7 @@ public struct StartWorkoutView: View {
                     Button { editing = EditTarget(routine: nil, kind: .cardio) } label: { Label("New Session", systemImage: "plus") }
                 }.listRowBackground(ThemeColor.card.view)
                 // Every routine to check off or log through the day, Today's included, below the sessions to start.
-                GuidesHomeSection()
+                GuidesHomeSection(onReorder: reorder)
                 if !model.workouts.isEmpty {
                     Section {
                         WeeklyActivityView()
@@ -113,6 +113,15 @@ public struct StartWorkoutView: View {
                 Button("Cancel", role: .cancel) {}
             } message: { Text("Past sessions from it are kept.") }
         }
+    }
+
+    /// Turns on the lists' drag handles, as Edit does; Done in the top bar confirms. Nil on the Mac, which drags at any time.
+    private var reorder: (() -> Void)? {
+        #if os(iOS)
+        isReordering ? nil : { withAnimation { editMode = .active } }
+        #else
+        nil
+        #endif
     }
 
     private func start(_ r: Routine) {
@@ -204,6 +213,7 @@ public struct StartWorkoutView: View {
         }
         .contextMenu {
             cardioDoneButton(r)
+            if let reorder { Button("Reorder", systemImage: "arrow.up.arrow.down", action: reorder) }
             Button("Edit", systemImage: "pencil") { editing = EditTarget(routine: r) }
             Button("Duplicate", systemImage: "plus.square.on.square") { Task { await model.duplicateRoutine(id: r.id) } }
             Button("Delete", systemImage: "trash", role: .destructive) { deleting = r }

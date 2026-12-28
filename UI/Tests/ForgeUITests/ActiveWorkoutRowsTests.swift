@@ -175,4 +175,17 @@ import Testing
         _ = try session.finish(now: now.addingTimeInterval(600))
         #expect(try forge.routine(id: "r")?.exercises[0].repRange == 8...12)
     }
+
+    /// The working behind a target: the rule that decided, and each of last time's sets against the reps it needs.
+    @Test func guidanceSaysWhichRuleDecidedAndHowFarEachSetIsFromAStepUp() throws {
+        let done = last.map { set in var s = set; s.completed = true; return s }
+        let session = ExerciseSession(workoutID: "w", startedAt: 1_000, sets: done, offDay: false)
+        let target = try #require(Overload.target(history: [session], range: 6...8, tracking: .weightReps, stepKg: 2.5, now: 2_000))
+        #expect(target.rule == .addReps && target.repsToStep == 8)
+        let g = try #require(Guidance.make(block: ranged, previous: done, target: target, tracking: .weightReps, unit: .kg, offDay: false, targetsOn: true))
+        #expect(g.rule == .addReps && g.repsToStep == 8)
+        #expect(g.setChecks.map(\.repsShort) == [0, 0, 1])              // the warm-up is left out; the last set is one rep short
+        let none = try #require(Guidance.make(block: ExerciseBlock(exerciseID: "a"), previous: done, target: nil, tracking: .weightReps, unit: .kg, offDay: false, targetsOn: true))
+        #expect(none.rule == nil && none.note == "No suggestion: give it a rep range in the routine to get one.")
+    }
 }
