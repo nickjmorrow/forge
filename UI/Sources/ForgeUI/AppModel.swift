@@ -14,6 +14,8 @@ public final class AppModel {
     public private(set) var guides: [Guide] = []
     /// What the training is for; exercises and steps carry their ids.
     public private(set) var goals: [Goal] = []
+    /// Goes up each time the look is changed in Settings, so the screens are drawn again in the new look at once.
+    public var lookRevision = 0
     /// Every done mark, newest first: a guide, or a cardio routine ticked off without being started.
     public private(set) var guideDays: [GuideDone] = []
     public private(set) var workouts: [Workout] = []

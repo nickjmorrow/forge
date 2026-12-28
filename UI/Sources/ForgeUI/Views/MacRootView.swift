@@ -7,6 +7,7 @@ public struct MacRootView: View {
     @AppStorage("macSection") private var section: Section = .dashboard
 
     /// True while the open routine or guide has unsaved edits; switching sections then asks first.
+    @Environment(AppModel.self) private var model
     @State private var routineHasUnsavedEdits = false
     @State private var guideHasUnsavedEdits = false
     @State private var pendingSection: Section?
@@ -65,7 +66,7 @@ public struct MacRootView: View {
             }
         }
         .holdsLiveReload(routineHasUnsavedEdits || guideHasUnsavedEdits)   // a new build waits while a draft is open
-        .sharedTheme(.forge)
+        .sharedTheme(model.theme)   // drawn again when the look changes in Settings
         .frame(minWidth: 900, minHeight: 600)
         .confirmationDialog("Discard your changes?", isPresented: Binding(get: { pendingSection != nil }, set: { if !$0 { pendingSection = nil } }),
                             titleVisibility: .visible) {

@@ -152,6 +152,17 @@ import Testing
     }
 
     /// The range set from the exercise card: targets follow it at once, ticked sets are left alone, and the routine keeps it.
+    @Test func aBracketThatOnlyRepeatsTheEquipmentIsLeftOffTheCardsTitle() {
+        let shown: [(name: String, equipment: String?)] = [("Chest Fly (Machine)", "machine"), ("Row (Cable)", "machine"), ("Squat (Barbell)", "barbell"),
+                                                           ("Squat (Dumbbell)", "dumbbell"), ("Band Pull Apart (Resistance Band)", "resistance_band")]
+        #expect(ExerciseNaming.short("Chest Fly (Machine)", equipment: "machine", among: shown) == "Chest Fly")
+        #expect(ExerciseNaming.short("Row (Cable)", equipment: "machine", among: shown) == "Row (Cable)")           // the bracket says more than the caption
+        #expect(ExerciseNaming.short("Squat (Barbell)", equipment: "barbell", among: shown) == "Squat (Barbell)")   // two squats on screen: kept apart
+        #expect(ExerciseNaming.short("Band Pull Apart (Resistance Band)", equipment: "resistance_band", among: shown) == "Band Pull Apart")
+        #expect(ExerciseNaming.short("Plank", equipment: nil, among: shown) == "Plank")
+        #expect(ExerciseNaming.symbol(for: "dumbbell") == "dumbbell.fill" && ExerciseNaming.symbol(for: "machine") == nil)
+    }
+
     /// A step up can be asked for by hand when the rules only added a rep: one step above last time on every open set.
     @MainActor @Test func aStepUpAskedForByHandRaisesEveryOpenSetAndCanBeTakenBack() throws {
         let forge = try Forge.inMemory()

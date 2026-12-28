@@ -158,8 +158,12 @@ public struct ActiveWorkoutView: View {
                      alternatives: (block.alternatives ?? []).compactMap { id in model.exercise(for: id).map { Alternative(id: id, name: $0.name) } },
                      guidance: guidance, canStepUp: canStepUp,
                      stopwatch: session.stopwatch?.blockID == row.id ? session.stopwatch : nil,
-                     name: model.name(for: block.exerciseID), isMainLift: model.isMainLift(block.exerciseID),
+                     // The card states the equipment under the name, so a bracket that only repeats it is left off.
+                     name: ExerciseNaming.short(model.name(for: block.exerciseID), equipment: exercise?.equipment,
+                                                among: session.workout.exercises.map { b in (model.name(for: b.exerciseID), model.exercise(for: b.exerciseID)?.equipment) }),
+                     isMainLift: model.isMainLift(block.exerciseID),
                      caption: [exercise?.primaryMuscle.map(Muscles.title), exercise?.equipment.map(Muscles.title)].compactMap { $0 }.joined(separator: " · "),
+                     equipmentSymbol: exercise?.primaryMuscle == nil ? nil : ExerciseNaming.symbol(for: exercise?.equipment),
                      tracking: exercise?.tracking ?? .weightReps, unit: model.unit, defaultRest: model.defaultRestSeconds,
                      onSwap: { swapIndex = session.blockIndex(row.id) },
                      onReorder: session.blockIDs.count > 1 ? { reordering = true } : nil)
@@ -285,6 +289,8 @@ struct ExerciseCard: View, Equatable {
     /// A main lift stands out: its name a size up under a quiet label.
     var isMainLift = false
     let caption: String
+    /// A symbol for the equipment, drawn before its word in the caption; nil where none reads well.
+    var equipmentSymbol: String?
     let tracking: TrackingType
     let unit: WeightUnit
     let defaultRest: Int
@@ -299,7 +305,7 @@ struct ExerciseCard: View, Equatable {
     /// Everything the card shows; the session and the closure are how it acts, not what it displays.
     static func == (a: ExerciseCard, b: ExerciseCard) -> Bool {
         a.blockID == b.blockID && (a.onReorder == nil) == (b.onReorder == nil) && a.block == b.block && a.setIDs == b.setIDs && a.previous == b.previous
-            && a.alternatives == b.alternatives && a.guidance == b.guidance && a.canStepUp == b.canStepUp && a.stopwatch == b.stopwatch && a.name == b.name && a.isMainLift == b.isMainLift && a.caption == b.caption && a.tracking == b.tracking && a.unit == b.unit && a.defaultRest == b.defaultRest
+            && a.alternatives == b.alternatives && a.guidance == b.guidance && a.canStepUp == b.canStepUp && a.stopwatch == b.stopwatch && a.name == b.name && a.isMainLift == b.isMainLift && a.equipmentSymbol == b.equipmentSymbol && a.caption == b.caption && a.tracking == b.tracking && a.unit == b.unit && a.defaultRest == b.defaultRest
     }
 
     private func stepUp(_ isOn: Bool) {
@@ -312,7 +318,7 @@ struct ExerciseCard: View, Equatable {
             HStack(alignment: .top, spacing: Space.xs) {
                 VStack(alignment: .leading, spacing: Space.xxs) {
                     ExerciseTitle(name: name, isMainLift: isMainLift)
-                    if !caption.isEmpty { Text(caption).textRole(.caption).foregroundStyle(ThemeColor.dim) }
+                    if !caption.isEmpty { captionLine.textRole(.caption).foregroundStyle(ThemeColor.dim).accessibilityLabel(caption) }
                 }
                 .longPressDims { onReorder?() }
                 GoalTags(ids: block.goals)
@@ -357,8 +363,10 @@ struct ExerciseCard: View, Equatable {
                 .accessibilityLabel("Exercise options")
             }
             if !alternatives.isEmpty, !block.sets.contains(where: \.completed) { alternativesRow }
+            // The whole note shows, on as many lines as it needs: it holds the cues read between sets.
             TextField("", text: Binding(get: { block.notes ?? "" }, set: { text in if let i = session.blockIndex(blockID) { session.setNotes(exercise: i, text) } }),
-                      prompt: Text("Notes").foregroundStyle(ThemeColor.dim))
+                      prompt: Text("Notes").foregroundStyle(ThemeColor.dim), axis: .vertical)
+                .lineLimit(1...20)
                 .textRole(.secondary)
                 .padding(.bottom, Space.s)
             // Column names sit over the leading edge of their inputs, as the inputs' numbers do.
@@ -410,6 +418,12 @@ struct ExerciseCard: View, Equatable {
     }
 
     /// "or …": tap one to do it instead. Offered until a set is ticked.
+    /// "Lats · Barbell", with the equipment's symbol before its word where one reads well.
+    private var captionLine: Text {
+        guard let equipmentSymbol, let cut = caption.range(of: " · ", options: .backwards) else { return Text(caption) }
+        return Text("\(caption[..<cut.upperBound])\(Image(systemName: equipmentSymbol)) \(caption[cut.upperBound...])")
+    }
+
     private var alternativesRow: some View {
         FilterBar {
             Text("or").textRole(.columnHeader).foregroundStyle(ThemeColor.dim)

@@ -26,7 +26,7 @@ public struct PhoneRootView: View {
             Tab("History", systemImage: "clock") { HistoryView() }
             Tab("Settings", systemImage: "gearshape") { SettingsView() }
         }
-        .sharedTheme(.forge)
+        .sharedTheme(model.theme)   // drawn again when the look changes in Settings
         .sheet(item: $model.lastSummary) { FinishSummaryView(summary: $0).sharedTheme(.forge) }
         .sheet(item: $model.lastCardio) { CardioSummaryView(workout: $0).sharedTheme(.forge) }
         .sheet(item: $model.runEntry) { RunEntryView(routine: $0) }
