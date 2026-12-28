@@ -36,6 +36,49 @@ public enum SetColumn: Hashable, Sendable {
     }
 }
 
+extension SetColumn {
+    /// The word VoiceOver says for this input.
+    var spokenName: String {
+        switch self {
+        case .weight: "Weight"
+        case .reps: "Reps"
+        case .duration: "Time"
+        case .distance: "Distance"
+        }
+    }
+
+    func number(of set: SetEntry) -> Double? {
+        switch self {
+        case .weight: set.weightKg
+        case .reps: set.reps.map(Double.init)
+        case .duration: set.durationSeconds.map(Double.init)
+        case .distance: set.distanceMeters
+        }
+    }
+}
+
+/// What one input of a set says besides the number typed in it: the suggested value as its ghost number (last time's
+/// when there is no suggestion), whether that is a step up on last time, and both said aloud. This is all the card
+/// shows of last time and the suggestion; there are no lines for them above the sets.
+struct SetFieldHint: Equatable {
+    /// Shown dimmed while the input is empty; ticking the set untouched takes it.
+    var placeholder: String
+    /// The suggestion asks for more than last time in this column.
+    var stepsUp: Bool
+    /// "Weight, suggested 62.5, last time 60".
+    var spoken: String
+
+    static func make(column: SetColumn, entry: SetEntry, previous: SetEntry?, unit: WeightUnit) -> SetFieldHint {
+        let suggested = entry.target.map { SetEntry(weightKg: $0.weightKg, reps: $0.reps) }
+        let suggestedText = suggested.map { column.text(of: $0, unit: unit) }.flatMap { $0.isEmpty ? nil : $0 }
+        let lastText = previous.map { column.text(of: $0, unit: unit) }.flatMap { $0.isEmpty ? nil : $0 }
+        var stepsUp = false
+        if let suggested, let previous, let now = column.number(of: suggested), let before = column.number(of: previous) { stepsUp = now > before }
+        let spoken = [column.spokenName, suggestedText.map { "suggested \($0)" }, lastText.map { "last time \($0)" }].compactMap(\.self).joined(separator: ", ")
+        return SetFieldHint(placeholder: suggestedText ?? lastText ?? "", stepsUp: stepsUp, spoken: spoken)
+    }
+}
+
 extension TrackingType {
     public var columns: [SetColumn] {
         switch self {

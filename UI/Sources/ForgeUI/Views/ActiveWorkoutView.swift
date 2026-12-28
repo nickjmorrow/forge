@@ -211,19 +211,6 @@ struct Alternative: Equatable, Identifiable {
     let name: String
 }
 
-/// The change beside a suggestion: its words, with the arrow only on a step up.
-private struct ChangeLabelStyle: LabelStyle {
-    let showsIcon: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: Space.xxs) {
-            if showsIcon { configuration.icon.accessibilityHidden(true) }
-            configuration.title
-        }
-    }
-}
-
-/// An exercise as one line, for the reorder lists: its name and how many sets it has.
 struct ReorderRow: View {
     let name: String
     let setCount: Int
@@ -314,7 +301,6 @@ struct ExerciseCard: View, Equatable {
                 }
                 .accessibilityLabel("Exercise options")
             }
-            if let guidance { guidanceRows(guidance) }
             if !alternatives.isEmpty, !block.sets.contains(where: \.completed) { alternativesRow }
             TextField("", text: Binding(get: { block.notes ?? "" }, set: { text in if let i = session.blockIndex(blockID) { session.setNotes(exercise: i, text) } }),
                       prompt: Text("Notes").foregroundStyle(ThemeColor.dim))
@@ -322,9 +308,17 @@ struct ExerciseCard: View, Equatable {
                 .padding(.bottom, Space.s)
             HStack(spacing: Space.s) {
                 Text("SET").frame(width: 32)
-                Text("PREVIOUS").frame(maxWidth: .infinity)
+                Text("LAST TIME").frame(maxWidth: .infinity)
                 ForEach(tracking.columns, id: \.self) { Text($0.title(unit: unit, tracking: tracking)).frame(width: 64) }
-                Spacer().frame(width: Target.minimum)
+                // How the exercise has gone, one tap away, in the slot over the ticks. It also says why today's numbers.
+                Button { showProgress = true } label: {
+                    Image(systemName: "chart.line.uptrend.xyaxis").font(.footnote)
+                        .frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Progress")
+                .accessibilityHint(guidance?.note ?? "Shows how this exercise has gone over time")
+                .help(guidance?.note ?? "Progress")
             }
             .font(.caption2.weight(.semibold))
             .foregroundStyle(ThemeColor.dim)
@@ -394,48 +388,6 @@ struct ExerciseCard: View, Equatable {
         }
     }
 
-    /// Two labelled lines, read without a tap: what was done last time, and what is suggested today with how it differs
-    /// (in the accent, with an arrow, on a step up). Under them, why. The chart button opens how the exercise has gone.
-    private func guidanceRows(_ guidance: Guidance) -> some View {
-        HStack(alignment: .top, spacing: Space.s) {
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.s, verticalSpacing: Space.xxs) {
-                    if let lastTime = guidance.lastTime {
-                        GridRow {
-                            Text("Last time").textRole(.caption).foregroundStyle(ThemeColor.dim)
-                            Text(lastTime).textRole(.figureFootnote).foregroundStyle(ThemeColor.text)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                    GridRow {
-                        Text("Suggested").textRole(.caption).foregroundStyle(ThemeColor.dim)
-                        HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-                            Text(guidance.suggested ?? "None").textRole(.figureFootnote, weight: .semibold)
-                                .foregroundStyle(guidance.suggested == nil ? ThemeColor.dim : ThemeColor.text)
-                            if let change = guidance.change {
-                                Label(change, systemImage: guidance.stepsUp ? "arrow.up" : "equal")
-                                    .labelStyle(ChangeLabelStyle(showsIcon: guidance.stepsUp))
-                                    .textRole(.figureFootnote, weight: .semibold)
-                                    .foregroundStyle(guidance.stepsUp ? ThemeColor.accent : ThemeColor.dim)
-                            }
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                Text(guidance.note).textRole(.footnote).foregroundStyle(ThemeColor.dim).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            Button { showProgress = true } label: {
-                Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(ThemeColor.dim)
-                    .frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle())
-            }
-            .buttonStyle(.pressable)
-            .accessibilityLabel("Progress")
-            .accessibilityHint("Shows how this exercise has gone over time")
-        }
-        .padding(.bottom, Space.xs)
-    }
-
     /// The rest after this exercise's sets, adjustable per exercise: Off, the app default, or a fixed time.
     private var restChip: some View {
         let isOff = block.restSeconds == ExerciseBlock.restOff
@@ -466,11 +418,6 @@ private struct SetRow: View, Equatable {
     let label: String
     let tracking: TrackingType
     let unit: WeightUnit
-
-    /// The set's target as ghost numbers, else last time's.
-    private var ghost: SetEntry? {
-        entry.target.map { SetEntry(weightKg: $0.weightKg, reps: $0.reps) } ?? previous
-    }
 
     static func == (a: SetRow, b: SetRow) -> Bool {
         a.blockID == b.blockID && a.setID == b.setID && a.entry == b.entry && a.previous == b.previous && a.label == b.label
@@ -515,8 +462,17 @@ private struct SetRow: View, Equatable {
             }
             .frame(maxWidth: .infinity)
             ForEach(tracking.columns, id: \.self) { column in
-                ValueField(placeholder: ghost.map { column.text(of: $0, unit: unit) } ?? "", initial: column.text(of: entry, unit: unit)) { text in
+                // The suggestion is the input's ghost number (last time's when there is none); an arrow marks a step up.
+                let hint = SetFieldHint.make(column: column, entry: entry, previous: previous, unit: unit)
+                ValueField(placeholder: hint.placeholder, initial: column.text(of: entry, unit: unit)) { text in
                     edit { s, b, j in s.update(exercise: b, set: j) { column.apply(text, to: &$0, unit: unit) } }
+                }
+                .accessibilityLabel(hint.spoken)
+                .overlay(alignment: .topTrailing) {
+                    if hint.stepsUp, !entry.completed {
+                        Image(systemName: "arrow.up").textRole(.caption).fontWeight(.bold).imageScale(.small).foregroundStyle(ThemeColor.accent)
+                            .padding(Space.xxs).accessibilityHidden(true)
+                    }
                 }
                 .frame(width: 64)
             }

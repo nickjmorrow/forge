@@ -55,6 +55,44 @@ import Testing
         #expect(Guidance.change(from: last, to: [SetTarget(weightKg: 55, reps: 8)], unit: .kg) == "−5 kg")
     }
 
+    @Test func anInputShowsTheSuggestionAsItsGhostNumberAndSaysLastTimeToo() {
+        let before = SetEntry(weightKg: 60, reps: 8)
+        let stepUp = SetEntry(target: SetTarget(weightKg: 62.5, reps: 6))
+        let weight = SetFieldHint.make(column: .weight, entry: stepUp, previous: before, unit: .kg)
+        #expect(weight.placeholder == "62.5" && weight.stepsUp)
+        #expect(weight.spoken == "Weight, suggested 62.5, last time 60")
+        let reps = SetFieldHint.make(column: .reps, entry: stepUp, previous: before, unit: .kg)
+        #expect(reps.placeholder == "6" && !reps.stepsUp)                  // fewer reps at the new weight is not a step up
+        // With no suggestion the ghost number is last time's; with neither, the input is plain.
+        let plain = SetFieldHint.make(column: .reps, entry: SetEntry(), previous: before, unit: .kg)
+        #expect(plain.placeholder == "8" && !plain.stepsUp && plain.spoken == "Reps, last time 8")
+        #expect(SetFieldHint.make(column: .reps, entry: SetEntry(), previous: nil, unit: .kg) == SetFieldHint(placeholder: "", stepsUp: false, spoken: "Reps"))
+    }
+
+    @MainActor @Test func tickingAnUntouchedSetTakesTheSuggestedNumbersAndTypingWins() throws {
+        let f = try lib()
+        var routine = chestRoutine()
+        routine.exercises[0].repsMin = 6
+        routine.exercises[0].repsMax = 8
+        try f.perform([.putRoutine(routine)], author: .me)
+        let first = try WorkoutSession.start(routine: routine, forge: f, store: nil, now: t0)
+        for j in first.workout.exercises[0].sets.indices { first.toggleComplete(exercise: 0, set: j, now: t0) }
+        _ = try first.finish(now: t0.addingTimeInterval(60))
+
+        let saved = try #require(try f.routine(id: "r1"))
+        let s = try WorkoutSession.start(routine: saved, forge: f, store: nil, now: t0.addingTimeInterval(86400))
+        let j = try #require(s.workout.exercises[0].sets.firstIndex { $0.target != nil })
+        let target = try #require(s.workout.exercises[0].sets[j].target)
+        #expect(s.workout.exercises[0].sets[j].weightKg == nil && s.workout.exercises[0].sets[j].reps == nil)    // a ghost number, not a typed one
+        s.toggleComplete(exercise: 0, set: j, now: t0)
+        #expect(s.workout.exercises[0].sets[j].weightKg == target.weightKg && s.workout.exercises[0].sets[j].reps == target.reps)
+        let k = try #require(s.workout.exercises[0].sets.lastIndex { $0.target != nil })
+        s.update(exercise: 0, set: k) { $0.reps = 3 }
+        s.toggleComplete(exercise: 0, set: k, now: t0)
+        #expect(s.workout.exercises[0].sets[k].reps == 3)                   // what was typed stays
+        #expect(s.workout.exercises[0].sets[k].weightKg == s.workout.exercises[0].sets[k].target?.weightKg)
+    }
+
     @Test func withNoSuggestionTheCardSaysWhy() {
         func note(_ block: ExerciseBlock, previous: [SetEntry] = [], tracking: TrackingType = .weightReps, offDay: Bool = false, targetsOn: Bool = true) -> String? {
             let g = Guidance.make(block: block, previous: previous, target: nil, tracking: tracking, unit: .kg, offDay: offDay, targetsOn: targetsOn)
