@@ -316,6 +316,7 @@ private struct ExerciseSummaryRow: View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.m) {
                 ExerciseTitle(name: model.name(for: block.exerciseID), isMainLift: model.isMainLift(block.exerciseID)).lineLimit(1)
+                GoalTags(ids: block.goals)
                 Spacer(minLength: 8)
                 if let range = block.repRange, Overload.applies(to: tracking) {
                     Label(RepRangeOptions.label(for: range), systemImage: "arrow.up.right")
@@ -356,7 +357,9 @@ private struct ExerciseRow: View {
             VStack(alignment: .leading, spacing: Space.m) {
                 HStack(spacing: Space.m) {
                     ExerciseTitle(name: model.name(for: block.exerciseID), isMainLift: model.isMainLift(block.exerciseID)).lineLimit(1)
+                    GoalTags(ids: block.goals)
                     Spacer(minLength: 8)
+                    GoalPicker(ids: $block.goals, isCompact: true)
                     if Overload.applies(to: tracking) {
                         MenuChip("No targets", systemImage: "arrow.up.right", selection: $block.progression,
                                  options: RepRangeOptions.choices(including: block.progression).compactMap { $0 }, noneLabel: RepRangeOptions.label(for: nil)) { RepRangeOptions.label(for: $0) }

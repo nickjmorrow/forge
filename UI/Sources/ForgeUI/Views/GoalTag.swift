@@ -44,6 +44,8 @@ struct GoalTag: View {
 struct GoalPicker: View {
     @Environment(AppModel.self) private var model
     @Binding var ids: [String]?
+    /// Just a flag button, for a toolbar-like row; otherwise a form row that names the chosen goals.
+    var isCompact = false
 
     var body: some View {
         if !model.goals.isEmpty {
@@ -56,13 +58,19 @@ struct GoalPicker: View {
                     })) { Label(goal.name, systemImage: goal.icon) }
                 }
             } label: {
-                HStack {
-                    Text("Goals").foregroundStyle(ThemeColor.text)
-                    Spacer()
-                    let chosen = model.goals(ids)
-                    Text(chosen.isEmpty ? "None" : chosen.map(\.name).joined(separator: ", ")).foregroundStyle(ThemeColor.dim).lineLimit(1)
+                if isCompact {
+                    Label("Goals", systemImage: "flag").labelStyle(.iconOnly).foregroundStyle(ThemeColor.dim)
+                } else {
+                    HStack {
+                        Text("Goals").foregroundStyle(ThemeColor.text)
+                        Spacer()
+                        let chosen = model.goals(ids)
+                        Text(chosen.isEmpty ? "None" : chosen.map(\.name).joined(separator: ", ")).foregroundStyle(ThemeColor.dim).lineLimit(1)
+                    }
                 }
             }
+            .fixedSize(horizontal: isCompact, vertical: false)
+            .help("Goals this exercise serves")
             #if os(iOS)
             .menuActionDismissBehavior(.disabled)
             #endif
