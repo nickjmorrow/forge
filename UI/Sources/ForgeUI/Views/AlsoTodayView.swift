@@ -74,29 +74,43 @@ private struct BodyweightOpen: View {
 private struct CardioCheck: View {
     let routine: Routine
     @Environment(AppModel.self) private var model
+    @State private var typingRun = false
 
     var body: some View {
         let done = model.isCardioDone(routine)
-        Button { Task { await model.toggleCardioDone(routine) } } label: {
-            HStack(spacing: Space.xs) {
-                CheckCircle(isDone: done).frame(width: Target.minimum, height: Target.minimum)
-                Text(model.entryName(routine)).textRole(.headline)
-                    .foregroundStyle(done ? ThemeColor.dim : ThemeColor.text)
-                    .strikethrough(done)
-                    .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
+        HStack(spacing: Space.xs) {
+            Button { Task { await model.toggleCardioDone(routine) } } label: {
+                HStack(spacing: Space.xs) {
+                    CheckCircle(isDone: done).frame(width: Target.minimum, height: Target.minimum)
+                    Text(model.entryName(routine)).textRole(.headline)
+                        .foregroundStyle(done ? ThemeColor.dim : ThemeColor.text)
+                        .strikethrough(done)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: Target.minimum)
+                .contentShape(Rectangle())
             }
-            .frame(minHeight: Target.minimum)
-            .contentShape(Rectangle())
+            .buttonStyle(.pressable)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(done ? "\(model.entryName(routine)), done today" : "Mark \(model.entryName(routine)) done today")
+            .accessibilityHint(model.isGuideDone(routine.id) ? "Takes the mark away" : "")
+            .accessibilityAddTraits(.isButton)
+            #if os(iOS)
+                .sensoryFeedback(.success, trigger: done) { _, now in now }
+            #endif
+            // An indoor run can be typed in with its distance and time while the workout carries on.
+            if routine.place == .indoor {
+                Button { typingRun = true } label: {
+                    Image(systemName: "square.and.pencil").foregroundStyle(ThemeColor.accent)
+                        .frame(width: Target.minimum, height: Target.minimum).contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Type in \(model.entryName(routine))")
+                .accessibilityHint("Distance and time, in sections")
+                .sheet(isPresented: $typingRun) { RunEntryView(routine: routine) }
+            }
         }
-        .buttonStyle(.pressable)
         .padding(.vertical, Space.xs)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(done ? "\(model.entryName(routine)), done today" : "Mark \(model.entryName(routine)) done today")
-        .accessibilityHint(model.isGuideDone(routine.id) ? "Takes the mark away" : "")
-        .accessibilityAddTraits(.isButton)
-        #if os(iOS)
-            .sensoryFeedback(.success, trigger: done) { _, now in now }
-        #endif
     }
 }

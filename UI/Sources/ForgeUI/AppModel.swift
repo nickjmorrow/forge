@@ -26,6 +26,8 @@ public final class AppModel {
     /// Makes the location feed for an outdoor session; nil where there is no GPS (the Mac, tests).
     @ObservationIgnored public var makeLocationFeed: (@MainActor () -> LocationFeed)?
     public var lastSummary: FinishSummary?
+    /// The indoor cardio routine whose run is being typed in; nil when none is.
+    public var runEntry: Routine?
     public var lastError: String?
     public private(set) var healthEnabled: Bool
     public private(set) var syncStatus = "Not set up"
@@ -234,8 +236,14 @@ public final class AppModel {
 
     // MARK: cardio
 
-    /// Starts a session for this cardio routine at once, indoors or outdoors as the routine says (outdoors when it doesn't).
+    /// Opens a cardio routine. Outdoors a session starts at once, timed and tracked. Indoors nothing starts: the run is
+    /// typed in (`runEntry`), in sections, over whatever is open, an open workout included.
     public func startCardio(_ routine: Routine) {
+        if routine.place == .indoor { runEntry = routine } else { startCardioTimer(routine) }
+    }
+
+    /// Starts a timed session for this cardio routine, indoors or outdoors as the routine says (outdoors when it doesn't).
+    public func startCardioTimer(_ routine: Routine) {
         guard session == nil, cardio == nil else { return }
         let place = routine.place ?? .outdoor
         cardio = CardioSession(routine: routine, place: place, feed: place == .outdoor ? makeLocationFeed?() : nil)
@@ -258,6 +266,23 @@ public final class AppModel {
                 do { try await health.exportWorkout(workout) } catch { self?.lastError = "Apple Health: \((error as? ForgeError)?.message ?? "\(error)")" }
             }
         }
+    }
+
+    /// Today's indoor run from this routine, to open again and add a section to; nil when there is none yet.
+    public func runToday(of routine: Routine, now: Date = Date(), calendar: Calendar = .current) -> Workout? {
+        workouts.first {
+            $0.routineID == routine.id && $0.place == .indoor && $0.endedAt != nil && calendar.isDate(Format.date($0.startedAt), inSameDayAs: now)
+        }
+    }
+
+    /// Saves a typed-in indoor run: a new one, or today's with its sections replaced. False when nothing was typed.
+    /// Only a new run goes to Apple Health; adding a section later does not send it again.
+    @discardableResult
+    public func saveRun(routine: Routine, sections: [RunSection], now: Date = Date(), calendar: Calendar = .current) async -> Bool {
+        let editing = runToday(of: routine, now: now, calendar: calendar)
+        guard let run = IndoorRun.workout(routine: routine, sections: sections, editing: editing, now: now) else { return false }
+        if editing == nil { await saveCardio(run) } else { await saveWatchRun(run) }
+        return true
     }
 
     /// Saves a run recorded on the Watch and syncs it. The Watch already saved it to Apple Health, so it isn't exported again.

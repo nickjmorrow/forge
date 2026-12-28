@@ -29,5 +29,6 @@ public struct PhoneRootView: View {
         .sharedTheme(.forge)
         .sheet(item: $model.lastSummary) { FinishSummaryView(summary: $0).sharedTheme(.forge) }
         .sheet(item: $model.lastCardio) { CardioSummaryView(workout: $0).sharedTheme(.forge) }
+        .sheet(item: $model.runEntry) { RunEntryView(routine: $0) }
     }
 }
