@@ -112,6 +112,8 @@ struct GuideView: View {
     @State private var baseline: Guide?
     @State private var confirmDiscard = false
     @State private var conflict: GuideEdits.SaveAction?
+    /// Editing was opened with Reorder, so the editor starts on its list to drag.
+    @State private var opensReordering = false
 
     /// A guide to read, found by id each time so it follows changes made elsewhere and outlives its row in a list.
     init(id: String, allowsEditing: Bool) {
@@ -135,7 +137,7 @@ struct GuideView: View {
     var body: some View {
         Group {
             if draft != nil {
-                GuideEditor(draft: Binding(get: { draft ?? .blank(position: 0) }, set: { draft = $0 }))
+                GuideEditor(draft: Binding(get: { draft ?? .blank(position: 0) }, set: { draft = $0 }), startsReordering: opensReordering)
             } else if let guide = current {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.l) {
@@ -163,7 +165,14 @@ struct GuideView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save(draft, force: false) }.disabled(!GuideEdits.canSave(draft)) }
             } else if let guide = current {
                 ToolbarItem(placement: .primaryAction) { GuideDoneToolbarButton(guide: guide) }
-                if allowsEditing { ToolbarItem(placement: .primaryAction) { Button("Edit") { draft = guide; baseline = guide } } }
+                if allowsEditing {
+                    if guide.stepCount > 1 {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Reorder", systemImage: "arrow.up.arrow.down") { opensReordering = true; draft = guide; baseline = guide }
+                        }
+                    }
+                    ToolbarItem(placement: .primaryAction) { Button("Edit") { opensReordering = false; draft = guide; baseline = guide } }
+                }
             }
         }
         .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {

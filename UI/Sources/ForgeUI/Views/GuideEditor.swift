@@ -6,9 +6,15 @@ import SwiftUI
 /// single draggable lines, so a step can move between sections and a section can move with its steps.
 struct GuideEditor: View {
     @Binding var draft: Guide
-    @State private var reordering = false
+    @State private var reordering: Bool
     @State private var deletingSection: Int?
     @FocusState private var focus: GuideEdits.Row?
+
+    /// `startsReordering` opens straight on the list to drag, as the Reorder button on a routine's page does.
+    init(draft: Binding<Guide>, startsReordering: Bool = false) {
+        _draft = draft
+        _reordering = State(initialValue: startsReordering)
+    }
 
     var body: some View {
         container {

@@ -157,6 +157,8 @@ private struct GuideDetail: View {
     /// The guide as it was when editing began, to tell his edits from changes made elsewhere meanwhile.
     @State private var baseline: Guide
     @State private var editing: Bool
+    /// Editing was opened with Reorder, so the editor starts on its list to drag.
+    @State private var opensReordering = false
     @State private var conflict: GuideEdits.SaveAction?
     @State private var confirmDiscard = false
 
@@ -178,7 +180,7 @@ private struct GuideDetail: View {
     var body: some View {
         Group {
             if editing {
-                GuideEditor(draft: $draft).frame(maxWidth: 640)
+                GuideEditor(draft: $draft, startsReordering: opensReordering).frame(maxWidth: 640)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.xl) {
@@ -202,7 +204,13 @@ private struct GuideDetail: View {
             } else {
                 ToolbarItem(placement: .primaryAction) { GuideDoneToolbarButton(guide: guide) }
                 ToolbarItem(placement: .primaryAction) { Button("Delete", systemImage: "trash", action: onDelete).help("Delete Routine") }
-                ToolbarItem(placement: .primaryAction) { Button("Edit") { draft = guide; baseline = guide; editing = true } }
+                if guide.stepCount > 1 {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Reorder", systemImage: "arrow.up.arrow.down") { opensReordering = true; draft = guide; baseline = guide; editing = true }
+                            .help("Drag the steps into a new order")
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) { Button("Edit") { opensReordering = false; draft = guide; baseline = guide; editing = true } }
                 ToolbarItem(placement: .primaryAction) { Button("New Routine", systemImage: "plus", action: onNew).help("New Routine") }
             }
         }
