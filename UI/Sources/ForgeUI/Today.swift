@@ -41,8 +41,8 @@ extension AppModel {
             }
         }
 
-        /// "Strength: Lower A".
-        var label: String { kind.named(name) }
+        /// "Strength: Lower A", as `AppModel.entryName` gives it.
+        let label: String
 
         var icon: String {
             switch source {
@@ -85,8 +85,8 @@ extension AppModel {
         let bodyweight = routines(.bodyweight).filter { $0.days?.contains(weekday) ?? true }
         for r in bodyweight where isBodyweightDone(r, on: now, calendar: calendar) { doneIDs.insert(r.id) }
         let sessions = (planned + swapped + bodyweight).filter { r in doneIDs.contains(r.id) || !isSlotFilled(r, by: doneIDs) }
-        let items = sessions.map { TodayItem(source: .routine($0), kind: EntryKind(kind(of: $0)), isDone: doneIDs.contains($0.id)) }
-            + listedGuides.map { TodayItem(source: .guide($0), kind: EntryKind($0.shownKind), isDone: doneIDs.contains($0.id)) }
+        let items = sessions.map { TodayItem(source: .routine($0), kind: EntryKind(kind(of: $0)), isDone: doneIDs.contains($0.id), label: entryName($0)) }
+            + listedGuides.map { TodayItem(source: .guide($0), kind: EntryKind($0.shownKind), isDone: doneIDs.contains($0.id), label: entryName($0)) }
         return Today(items: Self.inDayOrder(items), doneIDs: doneIDs,
                      otherWorkoutDone: done.contains { w in !routines.contains { $0.id == w.routineID } })
     }
@@ -116,12 +116,17 @@ extension AppModel {
         var items = today.items.filter { $0.kind != .strength && $0.kind != .bodyweight }
         let listed = Set(items.map(\.id))
         items += routines(.cardio).filter { !listed.contains($0.id) && !isSlotFilled($0, by: today.doneIDs) }
-            .map { TodayItem(source: .routine($0), kind: .cardio, isDone: today.doneIDs.contains($0.id)) }
+            .map { TodayItem(source: .routine($0), kind: .cardio, isDone: today.doneIDs.contains($0.id), label: entryName($0)) }
         return Self.inDayOrder(items)
     }
 
     /// "Strength: Lower A": a routine, guide or workout named under its kind, as it reads everywhere it is listed.
-    public func entryName(_ routine: Routine) -> String { EntryKind(kind(of: routine)).named(routine.title) }
+    /// The one bodyweight list is just "Bodyweight"; with several, each keeps its name so they can be told apart.
+    public func entryName(_ routine: Routine) -> String {
+        let kind = EntryKind(kind(of: routine))
+        if kind == .bodyweight, routines(.bodyweight).count == 1 { return kind.title }
+        return kind.named(routine.title)
+    }
     public func entryName(_ guide: Guide) -> String { EntryKind(guide.shownKind).named(guide.title) }
     public func entryName(_ workout: Workout) -> String { EntryKind(kind(of: workout)).named(workout.title) }
 

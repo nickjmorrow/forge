@@ -411,11 +411,11 @@ final class Gate: @unchecked Sendable {
         await m.saveRoutine(Routine(id: "daily", title: "Daily", position: 1, exercises: [ExerciseBlock(exerciseID: "pushup")], kind: .bodyweight))
         await m.saveRoutine(Routine(id: "legs", title: "Lower A", position: 2, kind: .strength, days: [5]))
         let today = m.today(now: day, calendar: c)
-        #expect(today.items.map(\.label) == ["Mobility", "Strength: Lower A", "Bodyweight: Daily", "Flexibility: Hips"])
+        #expect(today.items.map(\.label) == ["Mobility", "Strength: Lower A", "Bodyweight", "Flexibility: Hips"])
         #expect(!today.allDone)
         // A cardio day lists the run between bodyweight and flexibility.
         let saturday = c.date(byAdding: .day, value: 1, to: day)!
-        #expect(m.today(now: saturday, calendar: c).items.map(\.label) == ["Mobility", "Bodyweight: Daily", "Cardio: Easy Run", "Flexibility: Hips"])
+        #expect(m.today(now: saturday, calendar: c).items.map(\.label) == ["Mobility", "Bodyweight", "Cardio: Easy Run", "Flexibility: Hips"])
     }
 
     @Test func aBodyweightListIsDueOnItsDaysAndDoneOnceEveryExerciseHasASet() async throws {

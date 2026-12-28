@@ -120,21 +120,32 @@ public struct StartWorkoutView: View {
     }
 
     /// A Today row reads like the routines to check off under it: the name, then a circle that fills once the session is
-    /// logged today. The circle is no shortcut to logging: tapping it, like the row, starts the session.
+    /// logged today. Tapping the row starts the session. A strength circle is no shortcut to logging; a cardio circle is
+    /// its own button, since cardio can simply be ticked done (and unticked) without a session.
     private func todayRow(_ r: Routine, label: String, done: Bool) -> some View {
-        Button { start(r) } label: {
-            HStack(spacing: Space.m) {
-                IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
-                Text(label).textRole(.headline).foregroundStyle(ThemeColor.text)
-                Spacer(minLength: 0)
-                CheckCircle(isDone: done)
-                    .frame(minWidth: Target.minimum, minHeight: Target.minimum)
+        // A session finished today is its own entry in History: its circle is not a tick to take back.
+        let ticks = model.kind(of: r) == .cardio && (!done || model.isGuideDone(r.id))
+        return HStack(spacing: Space.m) {
+            Button { start(r) } label: {
+                HStack(spacing: Space.m) {
+                    IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
+                    Text(label).textRole(.headline).foregroundStyle(ThemeColor.text)
+                    Spacer(minLength: 0)
+                    if !ticks { CheckCircle(isDone: done).frame(minWidth: Target.minimum, minHeight: Target.minimum) }
+                }
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
+            .buttonStyle(.pressable)
+            .accessibilityLabel(done ? "\(label), done today" : label)
+            .accessibilityHint("Starts this session")
+            if ticks {
+                Button { Task { await model.toggleCardioDone(r) } } label: {
+                    CheckCircle(isDone: done).frame(minWidth: Target.minimum, minHeight: Target.minimum).contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(done ? "Unmark \(label)" : "Mark \(label) done today")
+            }
         }
-        .buttonStyle(.pressable)
-        .accessibilityLabel(done ? "\(label), done today" : label)
-        .accessibilityHint("Starts this session")
         .contextMenu {
             cardioDoneButton(r)
             Button("Edit", systemImage: "pencil") { editing = EditTarget(routine: r) }
@@ -143,17 +154,20 @@ public struct StartWorkoutView: View {
     }
 
     /// A bodyweight list due today: the row opens the list to log sets; its circle fills once every exercise has one.
+    /// The circle sits last, after the arrow, so every circle in Today is in one column.
     private func bodyweightRow(_ r: Routine, _ item: AppModel.TodayItem) -> some View {
-        NavigationLink(value: DailySetsRoute(id: r.id)) {
-            HStack(spacing: Space.m) {
-                IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
-                Text(item.label).textRole(.headline).foregroundStyle(ThemeColor.text)
-                Spacer(minLength: 0)
-                CheckCircle(isDone: item.isDone).frame(minWidth: Target.minimum, minHeight: Target.minimum)
+        HStack(spacing: Space.s) {
+            NavigationLink(value: DailySetsRoute(id: r.id)) {
+                HStack(spacing: Space.m) {
+                    IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
+                    Text(item.label).textRole(.headline).foregroundStyle(ThemeColor.text)
+                    Spacer(minLength: 0)
+                }
             }
+            .accessibilityLabel(item.isDone ? "\(item.label), done today" : item.label)
+            .accessibilityHint("Opens the list to log sets")
+            CheckCircle(isDone: item.isDone).frame(minWidth: Target.minimum, minHeight: Target.minimum).accessibilityHidden(true)
         }
-        .accessibilityLabel(item.isDone ? "\(item.label), done today" : item.label)
-        .accessibilityHint("Opens the list to log sets")
     }
 
     /// For a cardio routine: tick it done today without starting a session, or take that tick away. Not offered once a
