@@ -2,8 +2,8 @@ import Foundation
 
 /// The tending server's HTTP API, and the only place that knows it.
 ///
-///     POST /workouts/{workoutId}/tend   {}     → WorkoutTend, at once (the tend runs on)
-///     GET  /workouts/{workoutId}/tend          → WorkoutTend, or 404 when never asked for
+///     POST /workouts/{workoutId}/tend[?dry=1] {} → WorkoutTend, at once (the tend runs on)
+///     GET  /workouts/{workoutId}/tend[?dry=1]  → WorkoutTend, or 404 when never asked for
 ///     GET  /playlists                          → [TendPlaylist] or {"playlists": [TendPlaylist]}
 ///     POST /playlists/{id}/tend[?dry=1]        → TendRun, when the run has finished
 public struct HTTPPlaylistTending: PlaylistTending {
@@ -18,15 +18,24 @@ public struct HTTPPlaylistTending: PlaylistTending {
 
     private struct Wrapped: Decodable { var playlists: [TendPlaylist] }
 
-    public func startTend(workoutID: String) async throws -> WorkoutTend {
-        try decode(WorkoutTend.self, from: try await send("POST", url("workouts", workoutID, "tend"), body: Data("{}".utf8), timeout: 30))
+    public func startTend(workoutID: String) async throws -> WorkoutTend { try await startTend(workoutID: workoutID, dry: false) }
+
+    public func tendStatus(workoutID: String) async throws -> WorkoutTend? { try await tendStatus(workoutID: workoutID, dry: false) }
+
+    /// A dry tend reports what a real one would do now, changes nothing, and doesn't use up the workout's one tend.
+    public func startTend(workoutID: String, dry: Bool) async throws -> WorkoutTend {
+        try decode(WorkoutTend.self, from: try await send("POST", url("workouts", workoutID, "tend"), query: Self.query(dry: dry), body: Data("{}".utf8), timeout: 30))
     }
 
-    public func tendStatus(workoutID: String) async throws -> WorkoutTend? {
-        do { return try decode(WorkoutTend.self, from: try await send("GET", url("workouts", workoutID, "tend"), timeout: 30)) } catch TendingError.server(404, _) {
+    public func tendStatus(workoutID: String, dry: Bool) async throws -> WorkoutTend? {
+        do {
+            return try decode(WorkoutTend.self, from: try await send("GET", url("workouts", workoutID, "tend"), query: Self.query(dry: dry), timeout: 30))
+        } catch TendingError.server(404, _) {
             return nil
         }
     }
+
+    private static func query(dry: Bool) -> [URLQueryItem] { dry ? [URLQueryItem(name: "dry", value: "1")] : [] }
 
     public func playlists() async throws -> [TendPlaylist] {
         let data = try await send("GET", url("playlists"), timeout: 60)
@@ -35,9 +44,8 @@ public struct HTTPPlaylistTending: PlaylistTending {
     }
 
     public func tend(playlistID: String, dry: Bool) async throws -> TendRun {
-        // A run can take minutes.
-        let query = dry ? [URLQueryItem(name: "dry", value: "1")] : []
-        return try decode(TendRun.self, from: try await send("POST", url("playlists", playlistID, "tend"), query: query, timeout: 300))
+        // A run can take minutes. It has no once-only key, so it is never sent twice.
+        try decode(TendRun.self, from: try await send("POST", url("playlists", playlistID, "tend"), query: Self.query(dry: dry), body: Data("{}".utf8), timeout: 240))
     }
 
     /// The base address followed by these path components, each encoded so an id stays one component.

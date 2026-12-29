@@ -150,10 +150,20 @@ private final class TendStub: URLProtocol, @unchecked Sendable {
         var request = try #require(TendStub.requests.last)
         #expect(request.httpMethod == "POST" && request.url?.path == "/api/playlists/p1/tend")
         #expect(request.url?.query == "dry=1")
-        #expect(request.timeoutInterval == 300)
+        #expect(request.timeoutInterval == 240 && TendStub.sent.last == "{}")
         _ = try await client().tend(playlistID: "p1", dry: false)
         request = try #require(TendStub.requests.last)
         #expect(request.url?.query == nil)
+    }
+
+    @Test func aDryTendAddsTheDryQueryItemToBothWorkoutCalls() async throws {
+        TendStub.reset(body: #"{"workoutId":"w1","status":"running","dry":true,"playlists":[]}"#)
+        _ = try await client().startTend(workoutID: "w1", dry: true)
+        #expect(TendStub.requests.last?.httpMethod == "POST" && TendStub.requests.last?.url?.absoluteString == "https://tend.example/api/workouts/w1/tend?dry=1")
+        _ = try await client().tendStatus(workoutID: "w1", dry: true)
+        #expect(TendStub.requests.last?.httpMethod == "GET" && TendStub.requests.last?.url?.query == "dry=1")
+        _ = try await client().startTend(workoutID: "w1")
+        #expect(TendStub.requests.last?.url?.query == nil)
     }
 
     @Test func aRefusalIsAServerErrorAndNoNetworkIsUnreachable() async {
@@ -180,5 +190,26 @@ private final class TendStub: URLProtocol, @unchecked Sendable {
         #expect(try decode(#"{"status":"paused","playlists":[{"status":"waiting-room"}]}"#).status == .running)
         #expect(try decode(#"{"status":"paused","playlists":[{"status":"failed"}]}"#).status == .failed)
         #expect(try decode("{}").status == .running)
+    }
+}
+
+/// A dry tend against a real server, run only when asked for:
+/// `FORGE_TEND_LIVE=<file with {"url", "token"}> swift test --filter LiveTend`. It changes nothing there and prints counts only.
+@Suite struct LiveTend {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["FORGE_TEND_LIVE"] != nil), .timeLimit(.minutes(6)))
+    func aDryTendOfAnInventedWorkoutRunsToAnEnd() async throws {
+        let file = URL(fileURLWithPath: ProcessInfo.processInfo.environment["FORGE_TEND_LIVE"] ?? "")
+        let config = try JSONDecoder().decode(TendingConfig.self, from: Data(contentsOf: file))
+        let client = HTTPPlaylistTending(baseURL: config.url, token: config.token, hostHeader: config.hostHeader)
+        let id = "forge-dry-check-\(Int(Date().timeIntervalSince1970))"
+        var tend = try await client.startTend(workoutID: id, dry: true)
+        var polls = 0
+        while tend.status == .running, polls < 100 {
+            try await Task.sleep(for: .seconds(3))
+            tend = try #require(try await client.tendStatus(workoutID: id, dry: true))
+            polls += 1
+        }
+        print("live dry tend: status \(tend.status), \(tend.playlists.count) playlist(s) \(tend.playlists.map(\.status)), \(polls) polls, line: \(tend.line)")
+        #expect(tend.status == .done || tend.status == .nothing)
     }
 }

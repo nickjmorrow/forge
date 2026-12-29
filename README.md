@@ -104,10 +104,10 @@ The server's endpoints, all JSON with `Authorization: Bearer <token>`, for examp
 
 | Request | Purpose |
 | --- | --- |
-| `POST /workouts/{workoutId}/tend` with body `{}` | start the tend for a finished workout; answers at once with its status |
+| `POST /workouts/{workoutId}/tend` with body `{}` | start the tend for a finished workout; answers at once with its status. `?dry=1` on this and the next reports what it would do and changes nothing (no screen uses it) |
 | `GET /workouts/{workoutId}/tend` | the status now (`running`, `done`, `failed` or `nothing`, and each playlist's); 404 if never asked for |
 | `GET /playlists` | the playlists, and which are marked `tendAfterWorkout` ("Tend Now") |
-| `POST /playlists/{id}/tend` | tend one now and answer with what changed ("Tend Now"); `?dry=1` changes nothing (no screen uses it yet) |
+| `POST /playlists/{id}/tend` | tend one now and answer with what changed ("Tend Now"); sent once, never retried |
 
 ## The command line
 
