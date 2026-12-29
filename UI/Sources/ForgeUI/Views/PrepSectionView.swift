@@ -27,6 +27,9 @@ struct PrepSectionView: View {
     let prep: RoutinePrep?
     /// During a workout a step that names a guide shows the guide itself (each move with its drawing) and one check for it.
     var embedsGuides = false
+    /// Routines offered first in the section, each a folded row with its own check (the day's mobility at the start
+    /// of a workout). An invitation like the rest: left unticked, nothing is marked.
+    var guides: [Guide] = []
     @Environment(AppModel.self) private var model
     @State private var openGuide: GuideTarget?
 
@@ -44,6 +47,7 @@ struct PrepSectionView: View {
                 if phase == .after { Text("· optional").textRole(.secondary).foregroundStyle(ThemeColor.dim) }
                 Spacer(minLength: 0)
             }
+            ForEach(guides) { GuideBlock(guide: $0, isExpanded: false) }
             if let prep {
                 ForEach(Array(prep.steps.enumerated()), id: \.offset) { _, step in stepRow(step) }
                 if let note = prep.note {

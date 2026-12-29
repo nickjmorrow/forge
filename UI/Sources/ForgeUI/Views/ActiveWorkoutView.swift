@@ -109,7 +109,7 @@ public struct ActiveWorkoutView: View {
                         .buttonStyle(.secondary)
                         .padding(.top, Space.xs)
                     part(.after, BlockRowItem.items(workout: session.workout, ids: session.blockIDs, setIDs: session.setIDs))
-                    AlsoTodayView().padding(.top, Space.l)
+                    AlsoTodayView(excluding: Set(startGuides.map(\.id))).padding(.top, Space.l)
                     // Finishing is also here, where the thumb already is after the last set; it lights up once every set is ticked.
                     if loggedCount > 0 {
                         if loggedCount == allSets.count {
@@ -130,11 +130,18 @@ public struct ActiveWorkoutView: View {
     private var routine: Routine? { session.workout.routineID.flatMap { id in model.routines.first { $0.id == id } } }
 
     /// "Before you work out" or "After you work out": the routine's steps, then the exercises that sit there.
+    /// The day's mobility, offered at the start of the workout unless the routine's own steps already name it.
+    private var startGuides: [Guide] {
+        let named = Set(routine?.prep(.before)?.steps.compactMap(\.guideID) ?? [])
+        return model.startGuides().filter { !named.contains($0.id) }
+    }
+
     @ViewBuilder private func part(_ phase: BlockPhase, _ items: [BlockRowItem]) -> some View {
         let inPart = items.filter { $0.block.phase == phase }
         let prep = routine?.prep(phase)
-        if prep != nil || !inPart.isEmpty {
-            PrepSectionView(phase: phase, prep: prep, embedsGuides: phase == .before && routine.map(model.kind(of:)) == .strength)
+        let guides = phase == .before ? startGuides : []
+        if prep != nil || !inPart.isEmpty || !guides.isEmpty {
+            PrepSectionView(phase: phase, prep: prep, embedsGuides: phase == .before && routine.map(model.kind(of:)) == .strength, guides: guides)
                 .padding(.top, phase == .after ? Space.l : 0)
             ForEach(inPart) { card($0) }
         }

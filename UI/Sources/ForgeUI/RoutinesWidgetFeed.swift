@@ -10,7 +10,7 @@ public extension AppModel {
         for weekday in 1...7 {
             guard let r = Self.todaysRoutines(strength: routines(.strength), cardio: routines(.cardio), weekday: weekday).first else { continue }
             let alternatives = r.slot(in: routines).subtracting([r.id]).sorted()
-            sessions[weekday] = .init(id: r.id, title: entryName(r), detail: sessionDetail(r), alternatives: alternatives.isEmpty ? nil : alternatives)
+            sessions[weekday] = .init(id: r.id, title: dayLabel(r, doneIDs: []), detail: sessionDetail(r), alternatives: alternatives.isEmpty ? nil : alternatives)
         }
         let day = RoutinesWidget.dayString(now, calendar: calendar)
         let checksDone = guideDays.filter { $0.date == day }.map(\.guideID)

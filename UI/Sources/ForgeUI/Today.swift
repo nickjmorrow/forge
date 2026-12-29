@@ -84,8 +84,8 @@ extension AppModel {
         let swapped = routines.filter { doneIDs.contains($0.id) && !planned.contains($0) && kind(of: $0) != .bodyweight }
         let bodyweight = routines(.bodyweight).filter { $0.days?.contains(weekday) ?? true }
         for r in bodyweight where isBodyweightDone(r, on: now, calendar: calendar) { doneIDs.insert(r.id) }
-        let sessions = oneEntryPerCardio((planned + swapped + bodyweight).filter { r in doneIDs.contains(r.id) || !isSlotFilled(r, by: doneIDs) }, doneIDs: doneIDs)
-        let items = sessions.map { TodayItem(source: .routine($0), kind: EntryKind(kind(of: $0)), isDone: doneIDs.contains($0.id), label: entryName($0)) }
+        let sessions = oneEntryPerCardioSlot((planned + swapped + bodyweight).filter { r in doneIDs.contains(r.id) || !isSlotFilled(r, by: doneIDs) }, doneIDs: doneIDs)
+        let items = sessions.map { TodayItem(source: .routine($0), kind: EntryKind(kind(of: $0)), isDone: doneIDs.contains($0.id), label: dayLabel($0, doneIDs: doneIDs)) }
             + listedGuides.map { TodayItem(source: .guide($0), kind: EntryKind($0.shownKind), isDone: doneIDs.contains($0.id), label: entryName($0)) }
         return Today(items: Self.inDayOrder(items), doneIDs: doneIDs,
                      otherWorkoutDone: done.contains { w in !routines.contains { $0.id == w.routineID } })
@@ -140,6 +140,46 @@ extension AppModel {
         }
     }
 
+    // MARK: one Cardio entry for the day
+
+    /// The different cardio one of which fills the day (running, cycling, a stair machine, linked as alternatives), in
+    /// the Library's order, versions of one thing counted once; the routine alone when it is linked to no other.
+    func cardioChoices(_ routine: Routine) -> [Routine] {
+        let ids = routine.slot(in: routines)
+        let choices = oneEntryPerCardio(routines(.cardio).filter { ids.contains($0.id) })
+        return choices.count > 1 ? choices : [routine]
+    }
+
+    /// `list` with linked cardio shown once: the one done today, else the first. Which one is chosen on opening it.
+    func oneEntryPerCardioSlot(_ list: [Routine], doneIDs: Set<String> = []) -> [Routine] {
+        var seen = Set<String>()
+        return oneEntryPerCardio(list, doneIDs: doneIDs).compactMap { routine in
+            guard kind(of: routine) == .cardio else { return routine }
+            let ids = routine.slot(in: routines)
+            guard seen.isDisjoint(with: ids) else { return nil }
+            seen.formUnion(ids)
+            return list.first { ids.contains($0.id) && doneIDs.contains($0.id) && kind(of: $0) == .cardio } ?? routine
+        }
+    }
+
+    /// True while the day's cardio is still a choice: several are linked and none is done.
+    func isCardioChoice(_ routine: Routine, doneIDs: Set<String>) -> Bool {
+        kind(of: routine) == .cardio && cardioChoices(routine).count > 1 && routine.slot(in: routines).isDisjoint(with: doneIDs)
+    }
+
+    /// How a routine reads in a day's list: "Cardio" while which cardio is still open, then the one done ("Cardio: Cycling").
+    func dayLabel(_ routine: Routine, doneIDs: Set<String>) -> String {
+        isCardioChoice(routine, doneIDs: doneIDs) ? EntryKind.cardio.title : entryName(routine)
+    }
+
+    /// "Running, Cycling or Stair Stepper · ~30 min" while the choice is open; "~30 min" for one cardio.
+    func cardioSummary(_ routine: Routine, doneIDs: Set<String>) -> String {
+        let time = "~\(Routine.cardioMinutes) min"
+        guard isCardioChoice(routine, doneIDs: doneIDs) else { return time }
+        let names = cardioChoices(routine).map(cardioTitle)
+        return "\(names.dropLast().joined(separator: ", ")) or \(names.last ?? "") · \(time)"
+    }
+
     /// The name a group of versions shares: "Running" for "Running (Indoor)" and "Running (Outdoor)". The first title
     /// when they share nothing.
     nonisolated static func sharedTitle(_ titles: [String]) -> String {
@@ -160,15 +200,23 @@ extension AppModel {
     /// What an open workout offers beside its own exercises: the day's items that aren't strength sessions (a
     /// bodyweight list is there to open, since it is done by logging sets, not by a tick), and every cardio routine
     /// (a run can follow any workout), less any whose slot is already filled.
+    /// The mobility routines due today, offered at the start of an open workout (and so left off the list at its foot).
+    func startGuides(now: Date = Date(), calendar: Calendar = .current) -> [Guide] {
+        today(now: now, calendar: calendar).items.compactMap { item in
+            guard item.kind == .mobility, case let .guide(guide) = item.source else { return nil }
+            return guide
+        }
+    }
+
     func alsoToday(now: Date = Date(), calendar: Calendar = .current) -> [TodayItem] {
         let today = today(now: now, calendar: calendar)
         var items = today.items.filter { $0.kind != .strength }
         let listed = Set(items.flatMap { item -> [String] in
             guard case let .routine(r) = item.source, item.kind == .cardio else { return [item.id] }
-            return cardioGroup(r).map(\.id)
+            return Array(r.slot(in: routines)) + cardioGroup(r).map(\.id)
         })
-        items += oneEntryPerCardio(routines(.cardio).filter { !listed.contains($0.id) && !isSlotFilled($0, by: today.doneIDs) }, doneIDs: today.doneIDs)
-            .map { TodayItem(source: .routine($0), kind: .cardio, isDone: today.doneIDs.contains($0.id), label: entryName($0)) }
+        items += oneEntryPerCardioSlot(routines(.cardio).filter { !listed.contains($0.id) && !isSlotFilled($0, by: today.doneIDs) }, doneIDs: today.doneIDs)
+            .map { TodayItem(source: .routine($0), kind: .cardio, isDone: today.doneIDs.contains($0.id), label: dayLabel($0, doneIDs: today.doneIDs)) }
         return Self.inDayOrder(items)
     }
 

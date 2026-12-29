@@ -9,8 +9,20 @@ import SwiftUI
 struct RunEntryView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    /// The entry opened. Where it has an indoor and an outdoor version, each side of the choice uses its own.
-    let entry: Routine
+    /// The entry opened. Where several cardio are linked (running, cycling, …) it is a choice among them.
+    let opened: Routine
+    @State private var picked: Routine?
+    private var choices: [Routine] { model.cardioChoices(opened) }
+    /// The cardio being logged: the one picked, else the one already done today, else the last one done, else the one
+    /// opened. Where it has an indoor and an outdoor version, each side of the choice uses its own.
+    private var entry: Routine {
+        if let picked { return picked }
+        guard choices.count > 1 else { return opened }
+        if let done = choices.first(where: { model.isCardioDone($0) || model.runToday(of: model.cardioMember(of: $0, place: .indoor)) != nil }) { return done }
+        let last = model.workouts.lazy.compactMap { w in choices.first { c in model.cardioGroup(c).contains { $0.id == w.routineID } } }.first
+        return last ?? choices.first { c in model.cardioGroup(c).contains { $0.id == opened.id } } ?? opened
+    }
+
     @State private var place: CardioPlace?
     private var routine: Routine { model.cardioMember(of: entry, place: .indoor) }
     private var outdoor: Routine { model.cardioMember(of: entry, place: .outdoor) }
@@ -22,7 +34,7 @@ struct RunEntryView: View {
         return model.workouts.first { $0.routineID.map(ids.contains) == true }?.place ?? entry.place ?? .indoor
     }
 
-    init(routine: Routine) { entry = routine }
+    init(routine: Routine) { opened = routine }
 
     @State private var rows: [Row] = [Row()]
     @State private var loaded = false
@@ -55,6 +67,14 @@ struct RunEntryView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Space.m) {
+                    if choices.count > 1 {
+                        // Which cardio: one tap, the last one done already chosen.
+                        FilterBar {
+                            ForEach(choices) { choice in
+                                FilterChip(model.cardioTitle(choice), isOn: model.cardioGroup(choice).contains { $0.id == entry.id }) { pick(choice) }
+                            }
+                        }
+                    }
                     Picker("Where", selection: Binding(get: { shownPlace }, set: { place = $0; focus = nil })) {
                         Text("Indoor").tag(CardioPlace.indoor)
                         Text("Outdoor").tag(CardioPlace.outdoor)
@@ -68,7 +88,7 @@ struct RunEntryView: View {
                 .animate(value: shownPlace)
             }
             .screenSurface()
-            .navigationTitle(model.cardioTitle(entry))
+            .navigationTitle(choices.count > 1 ? EntryKind.cardio.title : model.cardioTitle(entry))
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -83,6 +103,21 @@ struct RunEntryView: View {
         .onAppear {
             guard !loaded else { return }
             loaded = true
+            load()
+        }
+    }
+
+    /// Another cardio chosen: its own run of today, if one was typed in, takes the rows.
+    private func pick(_ choice: Routine) {
+        picked = choice
+        place = nil
+        rows = [Row()]
+        focus = nil
+        load()
+    }
+
+    private func load() {
+        do {
             if let run = model.runToday(of: routine) {
                 let saved = IndoorRun.sections(of: run).map {
                     Row(distance: Units.distanceText(meters: $0.meters, unit: model.unit), time: $0.seconds.map { Units.clock(seconds: $0) } ?? "")

@@ -413,6 +413,8 @@ final class Gate: @unchecked Sendable {
         let today = m.today(now: day, calendar: c)
         #expect(today.items.map(\.label) == ["Mobility", "Strength: Lower A", "Bodyweight", "Flexibility: Hips"])
         #expect(!today.allDone)
+        // An open workout offers the day's mobility at its start, and nothing else there.
+        #expect(m.startGuides(now: day, calendar: c).map(\.id) == ["mob"])
         // A cardio day lists the run between bodyweight and flexibility.
         let saturday = c.date(byAdding: .day, value: 1, to: day)!
         #expect(m.today(now: saturday, calendar: c).items.map(\.label) == ["Mobility", "Bodyweight", "Cardio: Easy Run", "Flexibility: Hips"])
@@ -505,18 +507,27 @@ final class Gate: @unchecked Sendable {
         #expect(m.summary(of: []) == "Nothing tagged yet")
     }
 
-    /// Another cardio in the same slot (cycling beside running) is its own entry, and one of them done fills the day.
-    @Test func aDifferentCardioInTheSameSlotStaysItsOwnEntry() async throws {
+    /// Different cardio linked as alternatives (cycling beside running) is one "Cardio" entry until one is done; then
+    /// the entry is that one. An unlinked cardio keeps its own entry.
+    @Test func linkedCardioIsOneEntryUntilOneIsDone() async throws {
         let m = try model()
         let (day, c) = friday()
         await m.saveRoutine(Routine(id: "legs", title: "Lower A", position: 0, kind: .strength, days: [1]))
         await m.saveRoutine(Routine(id: "out", title: "Run (Outdoor)", position: 1, kind: .cardio, place: .outdoor))
         await m.saveRoutine(Routine(id: "in", title: "Run (Indoor)", position: 2, kind: .cardio, place: .indoor, alternatives: ["out"]))
         await m.saveRoutine(Routine(id: "bike", title: "Cycling", position: 3, kind: .cardio, alternatives: ["out", "in"]))
-        #expect(m.today(now: day, calendar: c).items.map(\.label) == ["Cardio: Run", "Cardio: Cycling"])
-        await m.toggleCardioDone(m.routines.first { $0.id == "bike" }!, on: day)
-        #expect(m.today(now: day, calendar: c).items.map(\.label) == ["Cardio: Cycling"])
-        #expect(m.today(now: day, calendar: c).allDone)
+        await m.saveRoutine(Routine(id: "swim", title: "Swim", position: 4, kind: .cardio))
+        let run = try #require(m.routines.first { $0.id == "out" }), bike = try #require(m.routines.first { $0.id == "bike" })
+        #expect(m.today(now: day, calendar: c).items.map(\.label) == ["Cardio", "Cardio: Swim"])
+        #expect(m.cardioChoices(run).map(\.id) == ["out", "bike"])
+        #expect(m.cardioSummary(run, doneIDs: []) == "Run or Cycling · ~30 min")
+        // In an open workout on a strength day the foot of the screen offers the same one entry.
+        let monday = try #require(c.date(byAdding: .day, value: 3, to: day))
+        #expect(m.alsoToday(now: monday, calendar: c).map(\.label) == ["Cardio", "Cardio: Swim"])
+        await m.toggleCardioDone(bike, on: day)
+        #expect(m.today(now: day, calendar: c).items.map(\.label) == ["Cardio: Cycling", "Cardio: Swim"])
+        #expect(m.today(now: day, calendar: c).items.first?.isDone == true)
+        #expect(m.cardioSummary(bike, doneIDs: ["bike"]) == "~30 min")
     }
 
     /// An indoor and an outdoor version of one cardio are one entry under their shared name; a tick on either is the entry done.

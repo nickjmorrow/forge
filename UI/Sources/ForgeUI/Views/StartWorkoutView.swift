@@ -80,7 +80,8 @@ public struct StartWorkoutView: View {
                     Button { editing = EditTarget(routine: nil) } label: { Label("New Workout", systemImage: "plus") }
                 }.listRowBackground(ThemeColor.card.view)
                 // An indoor and an outdoor version of one thing are one entry; while reordering each shows, to be dragged.
-                let inTodayCardio = Set(today.routines.flatMap { model.cardioGroup($0).map(\.id) })
+                // A Today row that is still a choice of several hides none of them: each stays here to open or edit.
+                let inTodayCardio = Set(today.routines.filter { !model.isCardioChoice($0, doneIDs: today.doneIDs) }.flatMap { model.cardioGroup($0).map(\.id) })
                 let allCardio = model.routines(.cardio).filter { isReordering || !inTodayCardio.contains($0.id) }
                 let cardio = isReordering ? allCardio : model.oneEntryPerCardio(allCardio)
                 Section("Cardio") {
@@ -140,11 +141,16 @@ public struct StartWorkoutView: View {
     private func todayRow(_ r: Routine, label: String, done: Bool) -> some View {
         // A session finished today is its own entry in History: its circle is not a tick to take back.
         let ticks = model.kind(of: r) == .cardio && (!done || model.cardioGroup(r).contains { model.isGuideDone($0.id) })
+        let isChoice = !done && model.isCardioChoice(r, doneIDs: model.today().doneIDs)
         return HStack(spacing: Space.m) {
             Button { start(r) } label: {
                 HStack(spacing: Space.m) {
-                    IconTile(systemImage: r.shownIcon).accessibilityHidden(true)
-                    Text(label).textRole(.headline).foregroundStyle(ThemeColor.text)
+                    IconTile(systemImage: isChoice ? "figure.run" : r.shownIcon).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text(label).textRole(.headline).foregroundStyle(ThemeColor.text)
+                        // Which cardio is chosen on opening it; the row names what there is to choose from.
+                        if isChoice { Text(model.cardioChoices(r).map(model.cardioTitle).joined(separator: " · ")).textRole(.caption).foregroundStyle(ThemeColor.dim) }
+                    }
                     Spacer(minLength: 0)
                     if !ticks { CheckCircle(isDone: done).frame(minWidth: Target.minimum, minHeight: Target.minimum) }
                 }
@@ -153,13 +159,7 @@ public struct StartWorkoutView: View {
             .buttonStyle(.pressable)
             .accessibilityLabel(done ? "\(label), done today" : label)
             .accessibilityHint("Starts this session")
-            if ticks {
-                Button { Task { await model.toggleCardioDone(r) } } label: {
-                    CheckCircle(isDone: done).frame(minWidth: Target.minimum, minHeight: Target.minimum).contentShape(Rectangle())
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(done ? "Unmark \(label)" : "Mark \(label) done today")
-            }
+            if ticks { CardioDoneCircle(routine: r, name: label, done: done) }
         }
         .contextMenu {
             cardioDoneButton(r)
