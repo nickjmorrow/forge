@@ -102,6 +102,7 @@ public struct ActiveWorkoutView: View {
             ScrollView {
                 LazyVStack(spacing: Space.m) {
                     ElapsedHeader(startedAt: session.workout.startedAt, offDay: session.workout.isOffDay) { session.setOffDay(!session.workout.isOffDay) }
+                    if model.tendingConfigured { TendingRow() }
                     let items = BlockRowItem.items(workout: session.workout, ids: session.blockIDs, setIDs: session.setIDs)
                     part(.before, items)
                     ForEach(items.filter { $0.block.phase == nil }) { card($0) }

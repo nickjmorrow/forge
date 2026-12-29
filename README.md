@@ -92,6 +92,23 @@ The database defaults to `~/Library/Application Support/Forge/forge.sqlite`, the
 | `FORGE_BIN` | MCP server | Path to the `forge` binary |
 | `FORGE_AUTOSYNC` | MCP server | `0` turns off syncing around tool calls |
 
+## Playlist tending (optional)
+
+A separate server you run can "tend" a music playlist (cut, rest and add songs). With one set up, finishing a workout asks it to tend the playlists marked for that, and the finish screen shows what changed. The open workout has a switch to skip it for that session, and a "Tend Now" button.
+
+The app starts the tend and then asks how it is going every 3 seconds, for up to 5 minutes; a longer one carries on at the server and its result shows the next time the app opens. If the server can't be reached the request is kept and tried again then, up to 5 times, and a tend that fails is asked for again, up to 3 times.
+
+It is off, and nothing about it shows, unless an address and token are saved in Settings → Playlist tending. Both are kept in a private file (`tending.json`, mode 600) beside the database, never in the repo.
+
+The server's endpoints, all JSON with `Authorization: Bearer <token>`, for example at `https://tend.example`:
+
+| Request | Purpose |
+| --- | --- |
+| `POST /workouts/{workoutId}/tend` with body `{}` | start the tend for a finished workout; answers at once with its status |
+| `GET /workouts/{workoutId}/tend` | the status now (`running`, `done`, `failed` or `nothing`, and each playlist's); 404 if never asked for |
+| `GET /playlists` | the playlists, and which are marked `tendAfterWorkout` ("Tend Now") |
+| `POST /playlists/{id}/tend` | tend one now and answer with what changed ("Tend Now"); `?dry=1` changes nothing (no screen uses it yet) |
+
 ## The command line
 
 Everything prints JSON; errors are `{"error": "..."}` on stderr with exit code 1. A database created by the CLI starts with no exercises: the apps offer a one-tap starter library, `forge exercise put` adds one, and `forge import-hevy` brings a full library. Routines and workouts refer to exercises by name or id.

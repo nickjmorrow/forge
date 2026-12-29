@@ -63,6 +63,14 @@ struct FinishSummaryView: View {
                     }
                     .listRowBackground(ThemeColor.card.view)
                 }
+                if model.tendingConfigured, let status = model.tendStatus[summary.workoutID] {
+                    Section {
+                        TendStatusLine(status: status).textRole(.body)
+                    } header: {
+                        SectionLabel("Playlist")
+                    }
+                    .listRowBackground(ThemeColor.card.view)
+                }
                 if !summary.newRecords.isEmpty {
                     Section {
                         ForEach(Array(summary.newRecords.enumerated()), id: \.offset) { _, record in

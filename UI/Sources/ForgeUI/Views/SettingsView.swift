@@ -82,6 +82,7 @@ public struct SettingsView: View {
                 } header: { Text("Sync") } footer: {
                     Text("Keeps your phone, Mac and Claude on the same workouts. The token comes from the hub's tokens file.")
                 }.listRowBackground(ThemeColor.card.view)
+                TendingSection()
                 Section {
                     SecureField("Hevy API key", text: $apiKey)
                     Button { runImport() } label: {
@@ -131,6 +132,51 @@ public struct SettingsView: View {
             }
             importing = false
         }
+    }
+}
+
+/// The optional playlist tending server: its status once set up, else the fields to set it up.
+private struct TendingSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var address = ""
+    @State private var token = ""
+    @State private var host = ""
+    @State private var setupError: String?
+
+    var body: some View {
+        Section {
+            if model.tendingConfigured {
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text("Status").textRole(.caption).foregroundStyle(ThemeColor.dim)
+                    if let status = model.tendNowStatus { TendStatusLine(status: status) } else { Text("Ready") }
+                }
+                Button("Tend now") { Task { await model.tendNow() } }
+                    .disabled(working)
+                Button("Remove tending setup", role: .destructive) { model.clearTendingConfig() }
+            } else {
+                TextField("Server address (https://…)", text: $address)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                    #endif
+                SecureField("Token", text: $token)
+                TextField("Host header (only if you connect by IP)", text: $host)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    #endif
+                Button("Save") {
+                    do { try model.saveTendingConfig(url: address, token: token, hostHeader: host); token = ""; setupError = nil }
+                    catch { setupError = (error as? ForgeError)?.message ?? "\(error)" }
+                }
+                .disabled(address.isEmpty || token.isEmpty)
+                if let setupError { Text(setupError).textRole(.footnote).foregroundStyle(ThemeColor.danger) }
+            }
+        } header: { Text("Playlist tending") } footer: {
+            Text("Optional. After a workout, asks your playlist server to tend the playlists marked for it.")
+        }.listRowBackground(ThemeColor.card.view)
+    }
+
+    private var working: Bool {
+        if case .working = model.tendNowStatus { true } else { false }
     }
 }
 

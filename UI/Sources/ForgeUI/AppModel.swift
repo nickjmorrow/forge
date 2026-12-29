@@ -34,6 +34,14 @@ public final class AppModel {
     /// The whole error behind a failed sync (it can name the hub's address), shown only when asked for.
     public private(set) var syncErrorDetail: String?
     public private(set) var syncing = false
+    /// The playlist tending server; nil when none is set up (see Tending.swift).
+    var tendingClient: (any PlaylistTending)?
+    /// Whether finishing the open workout tends the playlist; on for every new workout.
+    public var tendAfterThisWorkout = true { didSet { defaults.set(!tendAfterThisWorkout, forKey: "tendOffThisWorkout") } }
+    /// Tends asked for after workouts, by workout id.
+    public internal(set) var tendStatus: [String: TendStatus] = [:]
+    /// The latest "Tend Now".
+    public internal(set) var tendNowStatus: TendStatus?
     public var unit: WeightUnit { didSet { defaults.set(unit.rawValue, forKey: "weightUnit") } }
     /// Rest between sets when an exercise has no rest time of its own.
     public var defaultRestSeconds: Int { didSet { defaults.set(defaultRestSeconds, forKey: "defaultRestSeconds") } }
@@ -50,7 +58,12 @@ public final class AppModel {
     @ObservationIgnored private let health: HealthService?
     @ObservationIgnored private var healthExport: Task<Void, Never>?
     @ObservationIgnored private var syncTransport: SyncTransport?
-    @ObservationIgnored private let databasePath: String?
+    @ObservationIgnored let databasePath: String?
+    @ObservationIgnored var tendQueue: TendQueue
+    @ObservationIgnored var tendDrain: Task<Void, Never>?
+    /// How often a running tend is asked about, and how long before its progress stops being shown; tests shorten both.
+    @ObservationIgnored var tendPollInterval: Duration = .seconds(3)
+    @ObservationIgnored var tendDeadline: Duration = .seconds(300)
     @ObservationIgnored private var syncTask: Task<Void, Never>?
     @ObservationIgnored private var autoSync: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults
@@ -59,8 +72,11 @@ public final class AppModel {
     @ObservationIgnored private var exerciseByID: [String: Exercise] = [:]
 
     public init(forge: Forge, draftStore: DraftStore?, defaults: UserDefaults = .standard, restAlerts: RestAlerting? = nil,
-                health: HealthService? = nil, databasePath: String? = nil, syncTransport: SyncTransport? = nil) {
+                health: HealthService? = nil, databasePath: String? = nil, syncTransport: SyncTransport? = nil,
+                tending: (any PlaylistTending)? = nil) {
         self.databasePath = databasePath
+        tendingClient = tending ?? databasePath.flatMap { TendingConfig.load(besideDatabaseAt: $0)?.client() }
+        tendQueue = TendQueue(file: databasePath.map { TendQueue.file(besideDatabaseAt: $0) })
         self.syncTransport = syncTransport ?? databasePath.flatMap { SyncConfig.load(besideDatabaseAt: $0)?.transport() }
         self.restAlerts = restAlerts
         self.health = health
@@ -73,6 +89,8 @@ public final class AppModel {
         defaultRestSeconds = savedRest > 0 ? savedRest : 90
         targetsOn = !defaults.bool(forKey: "targetsOff")
         if let draftStore { session = WorkoutSession.restore(forge: forge, store: draftStore, defaultRestSeconds: defaultRestSeconds, restAlerts: restAlerts, weightStepKg: weightStepKg, targetsOn: targetsOn) }
+        // The switch belongs to the open workout, so it outlasts the app being closed mid-workout.
+        if session != nil { tendAfterThisWorkout = !defaults.bool(forKey: "tendOffThisWorkout") }
         if self.syncTransport != nil { syncStatus = "Ready" }
         loadNow()
     }
@@ -308,6 +326,8 @@ public final class AppModel {
         do {
             session = try WorkoutSession.start(routine: routine, forge: forge, store: draftStore, defaultRestSeconds: defaultRestSeconds, restAlerts: restAlerts,
                                                weightStepKg: weightStepKg, kind: routine.map(kind(of:)), place: place, targetsOn: targetsOn)
+            tendAfterThisWorkout = true
+            if case .working = tendNowStatus {} else { tendNowStatus = nil }
         } catch {
             AppLog.store.failed("starting a workout from routine", id: routine?.id ?? "none", error)
             lastError = (error as? ForgeError)?.message ?? "\(error)"
@@ -325,6 +345,8 @@ public final class AppModel {
             throw error
         }
         self.session = nil
+        if tendAfterThisWorkout { askToTend(workoutID: summary.workoutID) }   // queued and started, never waited for
+        tendAfterThisWorkout = true
         await reload()
         lastSummary = summary   // after the reload, so the summary opens on the saved workout
         if syncConfigured { syncTask = Task { [weak self] in await self?.syncNow() } }
@@ -363,6 +385,7 @@ public final class AppModel {
     public func discardWorkout() {
         session?.discard()
         session = nil
+        tendAfterThisWorkout = true
     }
 
     /// Make sure an in-progress workout is safely on disk (the app is going to the background).
@@ -674,6 +697,7 @@ public final class AppModel {
 
     /// Syncs now and then every `interval` seconds while the app is open.
     public func startAutoSync(interval: TimeInterval = 30) {
+        resumeTending()   // a tend that couldn't run before is tried again when the app opens
         autoSync?.cancel()
         autoSync = Task { [weak self] in
             while !Task.isCancelled {
