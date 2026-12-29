@@ -502,9 +502,38 @@ final class Gate: @unchecked Sendable {
         let goal = try #require(m.goals.first)
         let uses = m.uses(of: goal)
         #expect(uses.map(\.id) == ["daily", "mob"])
-        #expect(uses.map(\.moves) == [[m.name(for: "plank")], ["Dead Bug"]])
+        #expect(uses.map { $0.moves.map(\.name) } == [[m.name(for: "plank")], ["Dead Bug"]])
         #expect(m.summary(of: uses) == "2 moves in 2 routines")
         #expect(m.summary(of: []) == "Nothing tagged yet")
+    }
+
+    /// From a goal, each move carries what its detail page shows: which exercise or step it is, how to do it, and the
+    /// goal's own line about it once one is written. With no line there is none: nothing is made up.
+    @Test func aMoveUnderAGoalOpensWithItsCueAndTheGoalsLineAboutIt() async throws {
+        let m = try model()
+        await m.saveGoal(GoalInput(id: "g", name: "Stronger Core", icon: "figure.core.training"))
+        try m.forge.perform([.putExercise(Exercise(id: "plank", name: "Plank"))], author: .me)
+        await m.saveGoal(GoalInput(id: "other", name: "Balance"))
+        await m.saveRoutine(Routine(id: "daily", title: "Daily", exercises: [ExerciseBlock(exerciseID: "plank", notes: "Ribs down", goals: ["g", "other"])], kind: .bodyweight))
+        await m.saveRoutine(Routine(id: "legs", title: "Legs", exercises: [ExerciseBlock(exerciseID: "plank", goals: ["g"])]))
+        let figure = Figure(duration: 2, parts: [.init(kind: .line, points: ["a", "b"])], frames: [.init(points: ["a": [10, 10], "b": [90, 90]])])
+        #expect(await m.saveGuide(Guide(id: "mob", title: "Mobility", position: 0, sections: [GuideSection(title: "", steps: [GuideStep(name: "Dead Bug", cue: "Slow", figure: figure, goals: ["g"])])])))
+
+        var moves = m.uses(of: try #require(m.goals.first { $0.id == "g" })).flatMap(\.moves)
+        #expect(moves.map(\.exerciseID) == ["plank", "plank", nil] && moves.map(\.cue) == ["Ribs down", nil, "Slow"])
+        #expect(moves[2].figure == figure && moves.allSatisfy { $0.goalNote == nil })
+        #expect(Set(moves.map(\.id)).count == 3)   // each row opens its own page
+
+        // The line is written once per move and goal: it shows wherever the exercise is used, and only under that goal.
+        await m.saveGoal(GoalInput(id: "g", moveNotes: [moves[0].key: " Holds the trunk still under load. ", moves[2].key: "Teaches the ribs to stay down."]))
+        #expect(m.lastError == nil)
+        moves = m.uses(of: try #require(m.goals.first { $0.id == "g" })).flatMap(\.moves)
+        #expect(moves.map(\.goalNote) == ["Holds the trunk still under load.", "Holds the trunk still under load.", "Teaches the ribs to stay down."])
+        #expect(m.uses(of: try #require(m.goals.first { $0.id == "other" })).flatMap(\.moves).map(\.goalNote) == [nil])
+        #expect(m.goals.first { $0.id == "g" }?.name == "Stronger Core")   // saving a line leaves the rest of the goal alone
+
+        await m.saveGoal(GoalInput(id: "g", moveNotes: [moves[0].key: ""]))   // cleared
+        #expect(m.uses(of: try #require(m.goals.first { $0.id == "g" })).flatMap(\.moves).map(\.goalNote) == [nil, nil, "Teaches the ribs to stay down."])
     }
 
     /// Different cardio linked as alternatives (cycling beside running) is one "Cardio" entry until one is done; then

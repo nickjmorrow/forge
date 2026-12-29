@@ -10,9 +10,13 @@ public struct GoalInput: Codable, Sendable {
     /// "" clears it.
     public var note: String?
     public var position: Int?
+    /// How a move serves the goal, by move: an exercise's id or exact name, or "step:" and a guide step's name.
+    /// Moves left out keep their line; "" clears one.
+    public var moveNotes: [String: String]?
 
-    public init(id: String? = nil, name: String? = nil, icon: String? = nil, note: String? = nil, position: Int? = nil) {
-        self.id = id; self.name = name; self.icon = icon; self.note = note; self.position = position
+    public init(id: String? = nil, name: String? = nil, icon: String? = nil, note: String? = nil, position: Int? = nil,
+                moveNotes: [String: String]? = nil) {
+        self.id = id; self.name = name; self.icon = icon; self.note = note; self.position = position; self.moveNotes = moveNotes
     }
 }
 
@@ -37,10 +41,32 @@ extension Forge {
         let icon = input.icon ?? existing?.icon ?? Goal.symbols[0]
         guard Goal.symbols.contains(icon) else { throw ForgeError.invalid("icon is one of: \(Goal.symbols.joined(separator: ", "))") }
         let note = input.note.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? existing?.note
+        var moveNotes = existing?.moveNotes ?? [:]
+        for (move, text) in input.moveNotes ?? [:] {
+            let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            moveNotes[try moveKey(move)] = line.isEmpty ? nil : line
+        }
         let goal = Goal(id: input.id ?? UUID().uuidString, name: name, icon: icon, note: (note?.isEmpty ?? true) ? nil : note,
-                        position: input.position ?? existing?.position ?? all.count, createdAt: existing?.createdAt ?? now, updatedAt: now)
+                        position: input.position ?? existing?.position ?? all.count, createdAt: existing?.createdAt ?? now, updatedAt: now,
+                        moveNotes: moveNotes)
         try perform([.putGoal(goal)], author: author)
         return goal
+    }
+
+    /// The `Goal.moveNotes` key for what was given: an exercise's id or exact name (case ignored), or "step:" and a
+    /// guide step's name. Anything else is refused.
+    func moveKey(_ given: String) throws -> String {
+        let text = given.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.lowercased().hasPrefix("step:") {
+            let name = String(text.dropFirst(5))
+            guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { throw ForgeError.invalid("a step key is step: and the step's name") }
+            return Goal.key(step: name)
+        }
+        let all = try exercises()
+        guard let exercise = all.first(where: { $0.id == text }) ?? all.first(where: { $0.name.caseInsensitiveCompare(text) == .orderedSame }) else {
+            throw ForgeError.notFound("exercise \(text) (a move is an exercise's id or name, or step: and a step's name)")
+        }
+        return Goal.key(exerciseID: exercise.id)
     }
 
     /// Goal ids from ids or exact names (case ignored), without repeats; none is nil. An unknown one is refused.

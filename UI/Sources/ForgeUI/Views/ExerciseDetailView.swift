@@ -6,6 +6,10 @@ struct ExerciseDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let exerciseID: String
+    /// Set when the page is opened from a goal: the goal's line about this exercise comes first.
+    var goalID: String?
+    /// The routine's note on the exercise, shown with the goal's line.
+    var cue: String?
     @State private var sessions: [ExerciseSession] = []
     @State private var records = PersonalRecords()
     @State private var showEdit = false
@@ -20,6 +24,11 @@ struct ExerciseDetailView: View {
         Group {
             if let exercise {
                 List {
+                    if let goalID {
+                        GoalLineSection(goalID: goalID, moveKey: Goal.key(exerciseID: exerciseID))
+                        MoveHowSection(cue: cue, caption: [exercise.primaryMuscle.map(Muscles.title), exercise.equipment.map(Muscles.title)]
+                            .compactMap { $0 }.joined(separator: " · ").nonEmpty)
+                    }
                     Section("Records") {
                         LabeledContent("Heaviest", value: Units.format(kg: records.heaviestKg, unit: model.unit).nonEmpty.map { "\($0) \(model.unit.rawValue)" } ?? "–")
                         LabeledContent("Estimated 1-rep max", value: Units.format(kg: records.bestE1RMKg, unit: model.unit).nonEmpty.map { "\($0) \(model.unit.rawValue)" } ?? "–")

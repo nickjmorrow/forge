@@ -137,6 +137,26 @@ private func workout(_ routine: String, on date: Date) -> Workout {
         #expect(try f.routine(id: routine.id)?.exercises[0].goals == [climbing.id, grip.id])
     }
 
+    @Test func aGoalKeepsOneLinePerMoveByExerciseOrStep() throws {
+        let f = try Forge.inMemory()
+        try f.perform([.putExercise(Exercise(id: "bridge", name: "Bridge"))], author: .me)
+        var goal = try f.putGoal(GoalInput(name: "Climbing", moveNotes: ["bridge": " Hips drive the high step. ", "Step: Dead Hang": "Grip endurance."]), author: .me)
+        #expect(goal.moveNotes == [Goal.key(exerciseID: "bridge"): "Hips drive the high step.", Goal.key(step: "dead hang "): "Grip endurance."])
+        // By exercise name too; a move left out keeps its line, "" clears one, and the rest of the goal is untouched.
+        goal = try f.putGoal(GoalInput(id: goal.id, moveNotes: ["BRIDGE": "Hip drive.", "step:dead hang": ""]), author: .claude)
+        #expect(goal.moveNotes == ["bridge": "Hip drive."] && goal.name == "Climbing")
+        #expect(try f.goals().first?.moveNotes == ["bridge": "Hip drive."])   // stored and read back
+        #expect(throws: ForgeError.self) { try f.putGoal(GoalInput(id: goal.id, moveNotes: ["No Such Move": "x"]), author: .me) }
+        #expect(throws: ForgeError.self) { try f.putGoal(GoalInput(id: goal.id, moveNotes: ["step: ": "x"]), author: .me) }
+        _ = try f.undo(author: .claude)   // Claude's line comes off with one undo
+        #expect(try f.goals().first?.moveNotes?["bridge"] == "Hips drive the high step.")
+        #expect(try f.putGoal(GoalInput(id: goal.id, note: "Spring"), author: .me).moveNotes?["bridge"] == "Hips drive the high step.")
+        // A copy that doesn't know the field still reads the goal, and a goal without it reads as none.
+        struct OldGoal: Codable { var id: String; var name: String }
+        #expect(try JSONDecoder().decode(OldGoal.self, from: JSONEncoder().encode(goal)).name == "Climbing")
+        #expect(try JSONDecoder().decode(Goal.self, from: Data(#"{"id":"a","name":"A","icon":"flag.fill","position":0,"createdAt":0,"updatedAt":0}"#.utf8)).moveNotes == nil)
+    }
+
     @Test func aWeekThatCanNoLongerReachItsCountIsStillJustOpen() {
         let item = PlanItem(title: "Strength", daysPerWeek: 4, routineIDs: ["r"])
         let p = item.progress(workouts: [workout("r", on: day(7))], now: day(12), calendar: calendar)   // Saturday, 1 done, 3 to go, 2 days left

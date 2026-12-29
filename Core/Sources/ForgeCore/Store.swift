@@ -86,13 +86,17 @@ enum Store {
         try Row.fetchOne(db, sql: "SELECT * FROM goals WHERE id = ?", arguments: [id]).map(decodeGoal)
     }
 
+    private static var sortedEncoder: JSONEncoder { let e = JSONEncoder(); e.outputFormatting = .sortedKeys; return e }
+
     static func decodeGoal(_ r: Row) -> Goal {
-        Goal(id: r["id"], name: r["name"], icon: r["icon"], note: r["note"], position: r["position"], createdAt: r["created_at"], updatedAt: r["updated_at"])
+        Goal(id: r["id"], name: r["name"], icon: r["icon"], note: r["note"], position: r["position"], createdAt: r["created_at"], updatedAt: r["updated_at"],
+             moveNotes: (r["move_notes"] as String?).flatMap { try? JSONDecoder().decode([String: String].self, from: Data($0.utf8)) })
     }
 
     static func writeGoal(_ g: Goal, _ db: Database) throws {
-        try db.execute(sql: "INSERT OR REPLACE INTO goals (id, name, icon, note, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                       arguments: [g.id, g.name, g.icon, g.note, g.position, g.createdAt, g.updatedAt])
+        try db.execute(sql: "INSERT OR REPLACE INTO goals (id, name, icon, note, position, created_at, updated_at, move_notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                       arguments: [g.id, g.name, g.icon, g.note, g.position, g.createdAt, g.updatedAt,
+                                   try g.moveNotes.map { String(decoding: try sortedEncoder.encode($0), as: UTF8.self) }])
     }
 
     static func planItem(_ id: String, _ db: Database) throws -> PlanItem? {

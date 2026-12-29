@@ -205,6 +205,10 @@ enum Schema {
             ALTER TABLE workout_exercises ADD COLUMN goals TEXT;
             """)
         }
+        m.registerMigration("v20") { db in
+            // How each move serves a goal: a JSON object on the goal, move key to one or two short lines.
+            try db.execute(sql: "ALTER TABLE goals ADD COLUMN move_notes TEXT")
+        }
     }
 
     /// The tables of the first version (v1).

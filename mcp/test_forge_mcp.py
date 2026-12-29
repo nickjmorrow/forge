@@ -139,6 +139,8 @@ class McpTests(unittest.TestCase):
     def test_goals_round_trip(self):
         goal = self.ok("put_goal", goal={"name": "Climbing", "icon": "trophy.fill"})
         self.assertEqual([g["name"] for g in self.ok("list_goals")], ["Climbing"])
+        noted = self.ok("put_goal", goal={"id": goal["id"], "moveNotes": {"step:Dead Hang": "Grip endurance."}})
+        self.assertEqual(noted["moveNotes"], {"step:dead hang": "Grip endurance."})
         self.ok("delete_goal", id=goal["id"])
         self.assertEqual(self.ok("list_goals"), [])
 

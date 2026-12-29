@@ -297,12 +297,24 @@ public struct Goal: Codable, Sendable, Equatable, Identifiable {
     public var position: Int
     public var createdAt: Int64
     public var updatedAt: Int64
+    /// How a move serves this goal, one or two short lines each, by move key (`Goal.key(exerciseID:)`,
+    /// `Goal.key(step:)`): written once per move and goal, wherever the move is used. Nil when none. Optional so
+    /// older copies, which don't know it, still read a goal that has it.
+    public var moveNotes: [String: String]?
 
     public init(id: String = UUID().uuidString, name: String, icon: String = Goal.symbols[0], note: String? = nil, position: Int = 0,
-                createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis()) {
+                createdAt: Int64 = Forge.nowMillis(), updatedAt: Int64 = Forge.nowMillis(), moveNotes: [String: String]? = nil) {
         self.id = id; self.name = name; self.icon = icon; self.note = note; self.position = position
         self.createdAt = createdAt; self.updatedAt = updatedAt
+        self.moveNotes = (moveNotes?.isEmpty ?? true) ? nil : moveNotes
     }
+
+    /// The key of an exercise in `moveNotes`: its id.
+    public static func key(exerciseID: String) -> String { exerciseID }
+
+    /// The key of a guide step in `moveNotes`: "step:" and its name in lower case, so the same step in two step
+    /// lists shares one line.
+    public static func key(step name: String) -> String { "step:" + name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
 
     /// "Name" or "Name: note", as the tooltip says it.
     public var tooltip: String { note.map { "\(name): \($0)" } ?? name }

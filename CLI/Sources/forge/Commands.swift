@@ -475,7 +475,7 @@ struct GoalGroup: ParsableCommand {
     }
 
     struct Put: ParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Create a goal, or replace one by id, from JSON. Fields: name, id, icon (one of: \(Goal.symbols.joined(separator: ", "))), note (one line said with the name; \"\" clears it), position. On a replace, a field left out keeps its value.")
+        static let configuration = CommandConfiguration(abstract: "Create a goal, or replace one by id, from JSON. Fields: name, id, icon (one of: \(Goal.symbols.joined(separator: ", "))), note (one line said with the name; \"\" clears it), position, moveNotes (how a move serves the goal, one or two short lines each: an object from a move to its line, where a move is an exercise's id or name, or step: and a guide step's name; moves left out keep their line, \"\" clears one). On a replace, a field left out keeps its value.")
         @OptionGroup var global: GlobalOptions
         @Option(help: "The goal as JSON.") var json: String
         func run() throws { try Output.json(try global.open().putGoal(try decodeJSON(GoalInput.self, json), author: global.author)) }
