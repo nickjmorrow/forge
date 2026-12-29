@@ -13,9 +13,9 @@ extension AppModel {
     }
 }
 
-/// Settings: which of SharedUI's looks the app wears. A look restyles the home-screen widget's plate and moves the
-/// screens' grounds, lines and text to its hue; on Forge's near-black theme that is too small to see, and the warm
-/// glow and accent stay (a winter theme for Forge is asked of SharedUI). Both are drawn again at once.
+/// Settings: which of SharedUI's looks the home-screen widget wears. Forge's screens are meant to stay as they are
+/// in every look (decided 2026-12-29): the pin stays below the SharedUI release that gives Forge cold winter
+/// screens, and a look's small hue shift cannot be seen on the near-black theme.
 struct LookSection: View {
     @Environment(AppModel.self) private var model
     @State private var chosen = SharedLook.current.id
@@ -28,7 +28,7 @@ struct LookSection: View {
                     looks.first { $0.id == id }?.name ?? id.rawValue
                 }
             } header: { Text("Appearance") } footer: {
-                Text("Changes the home-screen widget. The app's screens are dark in every theme, so they barely change yet.")
+                Text("Changes the home-screen widget. The app's screens stay as they are.")
             }
             .listRowBackground(ThemeColor.card.view)
         }
