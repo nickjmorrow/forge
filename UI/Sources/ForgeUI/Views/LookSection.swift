@@ -5,20 +5,26 @@ import SwiftUI
 import WidgetKit
 #endif
 
-extension AppModel {
-    /// Forge's theme in the look chosen now; reading the revision draws the screens again when the look changes.
-    var theme: SharedTheme {
-        _ = lookRevision
-        return .forge
+/// Where the chosen look goes. Forge's screens stay as they are in every look (decided 2026-12-29), whatever any
+/// SharedUI version puts in a look: the app itself always draws in the standard look, and the look picked in
+/// Settings is only stored where the home-screen widget and the rest timer's Live Activity read it.
+public enum ForgeLook {
+    /// Called once when the app starts, before any view is drawn.
+    public static func startApp() {
+        SharedLook.current = .standard
+        SharedTheme.appDefault = .forge
     }
+
+    /// The look stored for the widgets.
+    public static func chosen(appGroup: String) -> SharedLook.ID { SharedLook(appGroup: appGroup).id }
+
+    /// Stores a look for the widgets. The app's own look is left alone.
+    public static func choose(_ id: SharedLook.ID, appGroup: String) { SharedLook.save(id, appGroup: appGroup) }
 }
 
-/// Settings: which of SharedUI's looks the home-screen widget wears. Forge's screens are meant to stay as they are
-/// in every look (decided 2026-12-29): the pin stays below the SharedUI release that gives Forge cold winter
-/// screens, and a look's small hue shift cannot be seen on the near-black theme.
+/// Settings: which of SharedUI's looks the home-screen widget wears.
 struct LookSection: View {
-    @Environment(AppModel.self) private var model
-    @State private var chosen = SharedLook.current.id
+    @State private var chosen = ForgeLook.chosen(appGroup: RoutinesWidget.appGroup)
 
     var body: some View {
         let looks = SharedLook.all
@@ -36,9 +42,7 @@ struct LookSection: View {
 
     private func choose(_ id: SharedLook.ID) {
         chosen = id
-        SharedLook.save(id, appGroup: RoutinesWidget.appGroup)
-        if let look = SharedLook.named(id) { SharedLook.current = look }
-        model.lookRevision += 1
+        ForgeLook.choose(id, appGroup: RoutinesWidget.appGroup)
         #if canImport(WidgetKit)
         WidgetCenter.shared.reloadAllTimelines()
         #endif

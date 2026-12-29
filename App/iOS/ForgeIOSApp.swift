@@ -10,8 +10,7 @@ struct ForgeIOSApp: App {
     @State private var watch: PhoneWatchLink
 
     init() {
-        SharedLook.current = SharedLook(appGroup: RoutinesWidget.appGroup)   // the look chosen in Settings
-        SharedTheme.appDefault = .forge
+        ForgeLook.startApp()   // the screens draw in the standard look whatever look the widget wears
         do {
             let model = try AppModel.openDefault(restAlerts: CombinedRestAlerts([LocalNotificationRestAlerts(), RestLiveActivity()]), health: HealthKitBridge())
             model.makeLocationFeed = { PhoneLocationFeed() }   // outdoor cardio sessions use the phone's GPS
