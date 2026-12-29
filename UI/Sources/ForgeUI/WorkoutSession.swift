@@ -304,6 +304,7 @@ public final class WorkoutSession {
         } else if !workout.exercises.contains(where: { $0.exerciseID == id && $0.sets.contains(where: \.completed) }) {
             doneOrder.removeAll { $0 == id }       // its last tick was taken back, so it hasn't been done yet
         }
+        persist()       // saved before anything outside the app is told, so a slow alert never holds up the tick
         if becomesCompleted {
             let seconds = workout.exercises[exercise].restSeconds
             if seconds >= 0 {                                   // -1 is "no rest timer for this exercise"
@@ -311,7 +312,6 @@ public final class WorkoutSession {
                 restAlerts?.update(rest: rest)
             }
         }
-        persist()
     }
 
     /// An untouched set takes its target's numbers (ticking accepts the target), else the numbers from the same set last

@@ -45,7 +45,7 @@ public struct HTTPPlaylistTending: PlaylistTending {
 
     public func tend(playlistID: String, dry: Bool) async throws -> TendRun {
         // A run can take minutes. It has no once-only key, so it is never sent twice.
-        try decode(TendRun.self, from: try await send("POST", url("playlists", playlistID, "tend"), query: Self.query(dry: dry), body: Data("{}".utf8), timeout: 240))
+        try decode(TendRun.self, from: try await send("POST", url("playlists", playlistID, "tend"), query: Self.query(dry: dry), body: Data("{}".utf8), timeout: 240, once: true))
     }
 
     /// The base address followed by these path components, each encoded so an id stays one component.
@@ -65,7 +65,8 @@ public struct HTTPPlaylistTending: PlaylistTending {
         }
     }
 
-    private func send(_ method: String, _ url: URL, query: [URLQueryItem] = [], body: Data? = nil, timeout: TimeInterval) async throws -> Data {
+    /// `once` marks a request that must not be repeated: when it may have arrived and no answer came, that is `unanswered`.
+    private func send(_ method: String, _ url: URL, query: [URLQueryItem] = [], body: Data? = nil, timeout: TimeInterval, once: Bool = false) async throws -> Data {
         var comps = URLComponents(url: url, resolvingAgainstBaseURL: false)!
         if !query.isEmpty { comps.queryItems = query }
         var req = URLRequest(url: comps.url!)
@@ -79,6 +80,7 @@ public struct HTTPPlaylistTending: PlaylistTending {
         req.timeoutInterval = timeout
         let data: Data, response: URLResponse
         do { (data, response) = try await session.data(for: req) } catch let error as URLError {
+            if once, error.code == .timedOut || error.code == .networkConnectionLost { throw TendingError.unanswered }
             switch error.code {
             case .notConnectedToInternet, .timedOut, .cannotFindHost, .cannotConnectToHost, .networkConnectionLost,
                  .dnsLookupFailed, .dataNotAllowed, .cancelled:

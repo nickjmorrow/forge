@@ -289,7 +289,26 @@ private final class SpyAlerts: RestAlerting {
     func update(rest: RestTimer) { updates.append(rest.endsAt) }
 }
 
+private final class CallbackAlerts: RestAlerting {
+    var onUpdate: () -> Void = {}
+    func update(rest _: RestTimer) { onUpdate() }
+}
+
 @MainActor @Suite struct RestAlertsTests {
+    /// The tick is handed to the saver before the alerts hear of it, so an alert that stalls can't hold the save back.
+    @Test func aTickedSetIsSavedBeforeTheAlertsAreTold() throws {
+        let store = FileDraftStore(url: URL(fileURLWithPath: NSTemporaryDirectory() + "draft-\(UUID().uuidString).json"))
+        let alerts = CallbackAlerts()
+        let s = try WorkoutSession.start(routine: chestRoutine(), forge: try lib(), store: store, now: t0, restAlerts: alerts)
+        var savedWhenTold: Bool?
+        alerts.onUpdate = {
+            MainActor.assumeIsolated { s.flushDraft() }
+            savedWhenTold = store.load()?.workout.exercises[0].sets[1].completed
+        }
+        s.toggleComplete(exercise: 0, set: 1, now: t0)
+        #expect(savedWhenTold == true)
+    }
+
     private func session(_ spy: SpyAlerts) throws -> WorkoutSession {
         let s = try WorkoutSession.start(routine: chestRoutine(), forge: try lib(), store: nil, now: t0, restAlerts: spy)
         spy.updates.removeAll()

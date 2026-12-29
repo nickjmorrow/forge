@@ -136,7 +136,7 @@ private final class TendStub: URLProtocol, @unchecked Sendable {
         """)
         let tend = try #require(try await client().tendStatus(workoutID: "w1"))
         #expect(tend.status == .done && tend.playlists.map(\.status) == [.done, .skipped])
-        #expect(tend.line == "3 cut · 2 rested · 4 added")
+        #expect(tend.line == "3 cut · 2 rested · 4 added\ntended recently")
         #expect(TendStub.requests.last?.httpMethod == "GET" && TendStub.requests.last?.url?.path == "/api/workouts/w1/tend")
         TendStub.reset(status: 404, body: "not found")
         #expect(try await client().tendStatus(workoutID: "w1") == nil)
@@ -166,6 +166,23 @@ private final class TendStub: URLProtocol, @unchecked Sendable {
         #expect(TendStub.requests.last?.url?.query == nil)
     }
 
+    /// A Tend Now that timed out may have arrived, so it is "no answer", never "can't reach" (which invites a second try).
+    @Test func aTendNowThatTimesOutIsUnansweredAndAWorkoutCallIsUnreachable() async {
+        TendStub.reset(failure: .timedOut)
+        await #expect(throws: TendingError.unanswered) { try await client().tend(playlistID: "p1", dry: false) }
+        await #expect(throws: TendingError.unreachable) { try await client().startTend(workoutID: "w1") }
+        TendStub.reset(failure: .cannotConnectToHost)
+        await #expect(throws: TendingError.unreachable) { try await client().tend(playlistID: "p1", dry: false) }
+    }
+
+    @Test func aSkipReasonIsShownAsSentAndKeptBesideTheCounts() {
+        let tended = WorkoutTend.Playlist(playlistID: "p1", name: "Gym Mix", status: .done, run: .init(id: "r", summary: TendRun.Summary(cut: 3, added: 4)))
+        let skipped = WorkoutTend.Playlist(playlistID: "p2", name: "Quiet", status: .skipped, reason: "Tended 2 days ago.")
+        #expect(WorkoutTend(workoutID: "w", status: .done, playlists: [tended, skipped]).line == "3 cut · 4 added\nTended 2 days ago.")
+        #expect(WorkoutTend(workoutID: "w", status: .done, playlists: [skipped]).line == "Tended 2 days ago.")
+        #expect(WorkoutTend(workoutID: "w", status: .done, playlists: [.init(playlistID: "p3", name: "X", status: .skipped)]).line == "Skipped")
+    }
+
     @Test func aRefusalIsAServerErrorAndNoNetworkIsUnreachable() async {
         TendStub.reset(status: 401, body: "unauthorized")
         await #expect(throws: TendingError.server(status: 401, message: "unauthorized")) { try await client().playlists() }
@@ -180,7 +197,7 @@ private final class TendStub: URLProtocol, @unchecked Sendable {
     @Test func theLineSaysWhatCameOfIt() throws {
         #expect(try decode(#"{"status":"nothing"}"#).line == "No playlist is marked to tend after a workout")
         #expect(try decode(#"{"status":"done","playlists":[{"status":"done","run":{"id":"r"}}]}"#).line == "Nothing to change")
-        #expect(try decode(#"{"status":"done","playlists":[{"status":"skipped","reason":"tended recently"}]}"#).line == "Skipped: tended recently")
+        #expect(try decode(#"{"status":"done","playlists":[{"status":"skipped","reason":"tended recently"}]}"#).line == "tended recently")
         #expect(try decode(#"{"status":"done","playlists":[{"status":"skipped"}]}"#).line == "Skipped")
         #expect(try decode(#"{"status":"failed","playlists":[{"status":"failed","reason":"no access"}]}"#).line == "no access")
         #expect(try decode(#"{"status":"failed"}"#).line == "The tend failed")

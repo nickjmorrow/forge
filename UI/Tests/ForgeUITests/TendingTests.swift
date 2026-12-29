@@ -17,6 +17,7 @@ private actor FakeTending: PlaylistTending {
     private var started: WorkoutTend
     private var polls: [WorkoutTend?]
     private var failure: TendingError?
+    private var statusFailures = 0
     private let lists: [TendPlaylist]
 
     init(started: WorkoutTend = running, polls: [WorkoutTend?] = [done],
@@ -26,6 +27,7 @@ private actor FakeTending: PlaylistTending {
 
     var starts: [Call] { calls.filter { if case .start = $0 { true } else { false } } }
     func fail(_ error: TendingError?) { failure = error }
+    func failNextStatus(times: Int) { statusFailures = times }
     func answer(started: WorkoutTend = running, polls: [WorkoutTend?]) { self.started = started; self.polls = polls }
 
     private func record(_ call: Call) throws {
@@ -37,6 +39,7 @@ private actor FakeTending: PlaylistTending {
 
     func tendStatus(workoutID: String) async throws -> WorkoutTend? {
         try record(.status(workoutID))
+        if statusFailures > 0 { statusFailures -= 1; throw TendingError.unreachable }
         return polls.count > 1 ? polls.removeFirst() : polls.first ?? nil
     }
 
@@ -102,7 +105,39 @@ private func defaults() -> UserDefaults { UserDefaults(suiteName: "forge-test-\(
         let m = try await model(FakeTending(started: skipped))
         m.tendQueue.enqueue("w")
         await m.runQueuedTends()
-        #expect(m.tendStatus["w"] == .done("Skipped: tended recently"))
+        #expect(m.tendStatus["w"] == .done("tended recently"))   // the server's sentence, as sent
+    }
+
+    @Test func aQuestionThatFailsDoesNotEndTheWatch() async throws {
+        let fake = FakeTending(polls: [running, done])
+        await fake.failNextStatus(times: 2)
+        let m = try await model(fake)
+        m.tendQueue.enqueue("w")
+        await m.runQueuedTends()
+        #expect(await fake.calls == [.start("w"), .status("w"), .status("w"), .status("w"), .status("w")])
+        #expect(m.tendStatus["w"] == .done("3 cut · 4 added"))
+    }
+
+    @Test func aTendThatKeepsFailingIsAskedForUntilTheWorkoutIsADayOldThenSaidPlainly() async throws {
+        let fake = FakeTending()
+        await fake.fail(.server(status: 500, message: "boom"))
+        let m = try await model(fake)
+        m.tendQueue.enqueue("w", at: Date().addingTimeInterval(-3600))
+        for _ in 0..<6 { await m.runQueuedTends() }
+        #expect(await fake.starts.count == 6)   // never dropped while it is under a day old
+        #expect(m.tendStatus["w"] == .failed("The tending server answered with an error (500)"))
+        #expect(m.tendQueue.entry("w")?.state == .pending)
+
+        m.tendQueue.enqueue("old", at: Date().addingTimeInterval(-AppModel.tendMaxAge - 60))
+        m.resumeTending()
+        await m.runQueuedTends()
+        #expect(m.tendStatus["old"] == .failed(AppModel.tendGaveUp))
+        #expect(await !fake.calls.contains(.start("old")))
+    }
+
+    @Test func theWatchAsksEveryThreeSecondsForFiveMinutes() throws {
+        let m = AppModel(forge: try Forge.inMemory(), draftStore: nil, defaults: defaults())
+        #expect(m.tendPollInterval == .seconds(3) && m.tendDeadline == .seconds(300))
     }
 
     @Test func nothingHappensWithoutASetup() async throws {
@@ -177,16 +212,6 @@ private func defaults() -> UserDefaults { UserDefaults(suiteName: "forge-test-\(
         #expect(m.tendStatus[id] == .done("3 cut · 4 added"))
     }
 
-    @Test func itGivesUpAfterThreeFailures() async throws {
-        let fake = FakeTending()
-        await fake.fail(.server(status: 500, message: "boom"))
-        let m = try await model(fake)
-        m.tendQueue.enqueue("w")
-        for _ in 0..<5 { await m.runQueuedTends() }
-        #expect(m.tendStatus["w"] == .failed("The tending server answered with an error (500)"))
-        #expect(await fake.starts.count == 3)
-    }
-
     @Test func anUnreachableServerIsTriedAgainLater() async throws {
         let fake = FakeTending()
         await fake.fail(.unreachable)
@@ -200,18 +225,8 @@ private func defaults() -> UserDefaults { UserDefaults(suiteName: "forge-test-\(
         m.resumeTending()
         await m.runQueuedTends()
         await m.runQueuedTends()
-        #expect(await fake.starts == [.start(id), .start(id)])   // the first never arrived
+        #expect(await fake.calls == [.start(id), .start(id), .status(id)])   // the first never arrived
         #expect(m.tendStatus[id] == .done("3 cut · 4 added"))
-    }
-
-    @Test func itGivesUpAfterFiveTimesOutOfReach() async throws {
-        let fake = FakeTending()
-        await fake.fail(.unreachable)
-        let m = try await model(fake)
-        m.tendQueue.enqueue("w")
-        for _ in 0..<7 { await m.runQueuedTends() }
-        #expect(m.tendStatus["w"] == .failed("Can't reach the tending server"))
-        #expect(await fake.starts.count == 5)
     }
 
     @Test func aLongTendIsPickedUpLaterWithoutASecondStart() async throws {
@@ -260,6 +275,21 @@ private func defaults() -> UserDefaults { UserDefaults(suiteName: "forge-test-\(
         await fake.fail(.unreachable)
         await m.tendNow()
         #expect(m.tendNowStatus == .failed("Can't reach the tending server"))
+    }
+
+    /// Tend Now has no once-only key at the server: when no answer comes it may be running, so it is not sent again.
+    @Test func aTendNowWithNoAnswerIsNotOfferedOrSentAgain() async throws {
+        let fake = FakeTending()
+        await fake.fail(.unanswered)
+        let m = try await model(fake)
+        await m.tendNow()   // the list itself is safe to fail; here the answer to the tend never came
+        #expect(m.tendNowStatus == .unanswered && m.tendNowBusy)
+        let sent = await fake.calls.count
+        await fake.fail(nil)
+        await m.tendNow()
+        await m.tendNow()
+        #expect(await fake.calls.count == sent)
+        #expect(m.tendNowStatus == .unanswered)
     }
 
     @Test func theSetupIsSavedBesideTheDatabaseAndAWaitingTendIsRestored() async throws {

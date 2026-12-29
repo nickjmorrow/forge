@@ -17,15 +17,11 @@ struct TendingRow: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.pressable)
-                .disabled(working)
+                .disabled(model.tendNowBusy)
             }
             if let status = model.tendNowStatus { TendStatusLine(status: status).textRole(.caption) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var working: Bool {
-        if case .working = model.tendNowStatus { true } else { false }
     }
 }
 
@@ -47,6 +43,8 @@ struct TendStatusLine: View {
                 Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(ThemeColor.danger)
             case .stillRunning:
                 Label("Still tending. The result shows next time you open the app.", systemImage: "clock").foregroundStyle(ThemeColor.dim)
+            case .unanswered:
+                Label("No answer yet. It may still be running: look at the playlist before tending again.", systemImage: "clock").foregroundStyle(ThemeColor.dim)
             case .waiting:
                 Label("Will tend when the server can be reached", systemImage: "clock").foregroundStyle(ThemeColor.dim)
             }

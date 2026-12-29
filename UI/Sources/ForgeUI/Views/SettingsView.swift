@@ -151,7 +151,7 @@ private struct TendingSection: View {
                     if let status = model.tendNowStatus { TendStatusLine(status: status) } else { Text("Ready") }
                 }
                 Button("Tend now") { Task { await model.tendNow() } }
-                    .disabled(working)
+                    .disabled(model.tendNowBusy)
                 Button("Remove tending setup", role: .destructive) { model.clearTendingConfig() }
             } else {
                 TextField("Server address (https://…)", text: $address)
@@ -173,10 +173,6 @@ private struct TendingSection: View {
         } header: { Text("Playlist tending") } footer: {
             Text("Optional. After a workout, asks your playlist server to tend the playlists marked for it.")
         }.listRowBackground(ThemeColor.card.view)
-    }
-
-    private var working: Bool {
-        if case .working = model.tendNowStatus { true } else { false }
     }
 }
 

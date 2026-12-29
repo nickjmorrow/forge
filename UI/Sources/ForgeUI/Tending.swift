@@ -12,15 +12,25 @@ public enum TendStatus: Equatable, Sendable {
     case waiting
     /// Taking longer than the app watches for; the server carries on.
     case stillRunning
+    /// A Tend Now was sent and no answer came: it may be running, so it isn't offered again.
+    case unanswered
 }
 
 /// Playlist tending: optional, and nothing happens or shows unless a server is set up.
 extension AppModel {
-    /// Failed tends before a workout is given up on, and times the server can be out of reach before that.
-    static let tendFailureLimit = 3
-    static let tendUnreachableLimit = 5
+    /// How long a workout's tend is kept trying (on each app open and after each workout) before it is given up on.
+    static let tendMaxAge: TimeInterval = 86400
+    static let tendGaveUp = "The playlist was not tended: it could not be done within a day"
 
     public var tendingConfigured: Bool { tendingClient != nil }
+
+    /// Tend Now is running, or was sent and may be: it isn't offered again until then.
+    public var tendNowBusy: Bool {
+        switch tendNowStatus {
+        case .working, .unanswered: true
+        default: false
+        }
+    }
 
     public func saveTendingConfig(url: String, token: String, hostHeader: String? = nil) throws {
         guard let parsed = URL(string: url.trimmingCharacters(in: .whitespaces)), parsed.scheme != nil, parsed.host != nil else {
@@ -56,7 +66,11 @@ extension AppModel {
     /// Shows the last day's tends again and tries any still waiting.
     public func resumeTending(now: Date = Date()) {
         guard tendingConfigured else { return }
-        for entry in tendQueue.entries where now.timeIntervalSince(entry.askedAt) < 86_400 && tendStatus[entry.workoutID] == nil {
+        for entry in tendQueue.entries where entry.state == .pending && now.timeIntervalSince(entry.askedAt) >= Self.tendMaxAge {
+            tendQueue.update(entry.workoutID) { $0.state = .failed(Self.tendGaveUp) }
+        }
+        // A day and a bit, so a tend given up on is still said so once.
+        for entry in tendQueue.entries where now.timeIntervalSince(entry.askedAt) < Self.tendMaxAge * 2 && tendStatus[entry.workoutID] == nil {
             switch entry.state {
             case .pending: tendStatus[entry.workoutID] = entry.started ? .stillRunning : .waiting
             case let .done(line): tendStatus[entry.workoutID] = .done(line)
@@ -112,10 +126,8 @@ extension AppModel {
             if ContinuousClock.now >= end { break }
             try await Task.sleep(for: interval)
             guard progress(tend) else { return nil }
-            guard let next = try await client.tendStatus(workoutID: entry.workoutID) else {
-                throw TendingError.server(status: 404, message: "the tend is gone")
-            }
-            tend = next
+            // One question that fails or finds nothing doesn't end the watch: the tend runs on, so keep asking until the deadline.
+            if let next = try? await client.tendStatus(workoutID: entry.workoutID) { tend = next }
         }
         return tend
     }
@@ -142,8 +154,7 @@ extension AppModel {
         case .failed:
             tendQueue.update(workoutID) {
                 $0.attempts += 1
-                $0.started = false   // a failed tend is asked for again
-                if $0.attempts >= Self.tendFailureLimit { $0.state = .failed(line) }
+                $0.started = false   // a failed tend is asked for again, until the workout is a day old
             }
             tendStatus[workoutID] = .failed(line)
         }
@@ -154,22 +165,15 @@ extension AppModel {
         guard tendQueue.entry(workoutID) != nil else { return }
         let message = Self.tendFailureReason(error)
         let unreachable = error as? TendingError == .unreachable
-        tendQueue.update(workoutID) {
-            if unreachable {
-                $0.unreachable += 1
-                if $0.unreachable >= Self.tendUnreachableLimit { $0.state = .failed(message) }
-            } else {
-                $0.attempts += 1
-                if $0.attempts >= Self.tendFailureLimit { $0.state = .failed(message) }
-            }
-        }
-        let waiting = unreachable && tendQueue.entry(workoutID)?.state == .pending
-        tendStatus[workoutID] = waiting ? .waiting : .failed(message)
+        tendQueue.update(workoutID) { if unreachable { $0.unreachable += 1 } else { $0.attempts += 1 } }
+        tendStatus[workoutID] = unreachable ? .waiting : .failed(message)
     }
 
     /// Tends the marked playlists now, for no particular workout.
     public func tendNow() async {
         guard let client = tendingClient else { return }
+        // Never while one is running or may be: a second request is a second tend.
+        if tendNowStatus == .unanswered { return }
         if case .working = tendNowStatus { return }
         tendNowStatus = .working(nil)
         do {
@@ -185,7 +189,7 @@ extension AppModel {
         } catch {
             AppLog.network.failed("tending now", error)
             guard tendingConfigured else { return }
-            tendNowStatus = .failed(Self.tendFailureReason(error))
+            tendNowStatus = error as? TendingError == .unanswered ? .unanswered : .failed(Self.tendFailureReason(error))
         }
     }
 
@@ -193,6 +197,7 @@ extension AppModel {
     nonisolated static func tendFailureReason(_ error: Error) -> String {
         switch error as? TendingError {
         case .unreachable: "Can't reach the tending server"
+        case .unanswered: "No answer yet. It may still be running."
         case let .server(status, _) where status == 401 || status == 403: "The tending server didn't accept the token (\(status))"
         case let .server(status, _) where status >= 300: "The tending server answered with an error (\(status))"
         default: "The tending server's answer couldn't be used"

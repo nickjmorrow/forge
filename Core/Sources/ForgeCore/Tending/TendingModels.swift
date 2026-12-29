@@ -134,10 +134,14 @@ public struct WorkoutTend: Decodable, Sendable, Equatable {
         case .nothing: return Self.noPlaylistMarked
         case .failed: return playlists.first { $0.status == .failed }?.reason ?? "The tend failed"
         case .done:
-            if !playlists.isEmpty, playlists.allSatisfy({ $0.status == .skipped }) {
-                return playlists.compactMap(\.reason).first.map { "Skipped: \($0)" } ?? "Skipped"
+            // What was tended as counts, then each skipped playlist's reason in the server's own words.
+            let tended = playlists.filter { $0.status == .done }
+            var lines = tended.isEmpty ? [] : [tended.compactMap(\.run?.summary).reduce(TendRun.Summary(), +).line]
+            for skipped in playlists where skipped.status == .skipped {
+                let reason = skipped.reason ?? "Skipped"
+                if !lines.contains(reason) { lines.append(reason) }
             }
-            return playlists.compactMap(\.run?.summary).reduce(TendRun.Summary(), +).line
+            return lines.isEmpty ? TendRun.Summary().line : lines.joined(separator: "\n")
         }
     }
 }
@@ -149,13 +153,16 @@ public protocol PlaylistTending: Sendable {
     /// How that tend is going; nil when this workout was never asked for.
     func tendStatus(workoutID: String) async throws -> WorkoutTend?
     func playlists() async throws -> [TendPlaylist]
-    /// Tends one playlist now, answering only when it has finished.
+    /// Tends one playlist now, answering only when it has finished. It has no once-only key, so it is never sent again
+    /// by itself: `TendingError.unanswered` means it may be running.
     func tend(playlistID: String, dry: Bool) async throws -> TendRun
 }
 
 public enum TendingError: Error, Equatable {
     /// The server couldn't be reached, so trying again later is worth it.
     case unreachable
+    /// A tend was sent and no answer came in time: it may be running, so it must not be sent again blindly.
+    case unanswered
     /// It was reached and something went wrong; `status` is 0 when there was no HTTP reply.
     case server(status: Int, message: String)
 }
@@ -165,6 +172,7 @@ extension TendingError: LogKind {
     public var logKind: String {
         switch self {
         case .unreachable: "tending server unreachable"
+        case .unanswered: "tending server gave no answer in time"
         case let .server(status, _): "tending server status \(status)"
         }
     }

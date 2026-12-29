@@ -10,18 +10,21 @@ public protocol RestAlerting {
 /// Rings the ring bell (`RestBell.wav` in the app bundle) when a rest ends, whatever the phone is doing.
 /// While a rest runs the app plays inaudible audio so iOS keeps it awake (the `audio` background mode), then rings the bell
 /// itself, which sounds with the screen locked and on the silent switch. A silent local notification covers the lock screen.
+/// Every call to the notification centre is made on its own queue: those calls wait on a system service, and a stalled
+/// one must never hold up the main thread (ticking a set, finishing a workout).
 public final class LocalNotificationRestAlerts: NSObject, RestAlerting, UNUserNotificationCenterDelegate, AVAudioPlayerDelegate {
     private let center = UNUserNotificationCenter.current()
     private let identifier = "forge.rest.end"
     private var bellPlayer: AVAudioPlayer?
     private var keepAlive: AVAudioPlayer?
     private var ringTask: Task<Void, Never>?
+    private let notifications = DispatchQueue(label: "forge.rest-notifications", qos: .userInitiated)
 
     override public init() {
         super.init()
         center.delegate = self
         // Ask up front so the prompt isn't left unanswered behind a workout screen.
-        center.requestAuthorization(options: [.alert]) { _, _ in }
+        notifications.async { [center] in center.requestAuthorization(options: [.alert]) { _, _ in } }
     }
 
     public func userNotificationCenter(_: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
@@ -29,7 +32,7 @@ public final class LocalNotificationRestAlerts: NSObject, RestAlerting, UNUserNo
     }
 
     public func update(rest: RestTimer) {
-        center.removePendingNotificationRequests(withIdentifiers: [identifier])
+        scheduleNotification(endingAt: rest.endsAt)
         ringTask?.cancel()
         guard let end = rest.endsAt, end.timeIntervalSinceNow > 0 else {
             Task { @MainActor [weak self] in self?.stopKeepAlive(); self?.releaseSession() }
@@ -41,14 +44,21 @@ public final class LocalNotificationRestAlerts: NSObject, RestAlerting, UNUserNo
             guard !Task.isCancelled else { return }
             self?.ring()
         }
-        guard end.timeIntervalSinceNow > 1 else { return }
-        center.requestAuthorization(options: [.alert]) { [center, identifier] granted, _ in
-            guard granted else { return }
-            let content = UNMutableNotificationContent()
-            content.title = "Rest over"
-            content.body = "Time for your next set."
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)
-            center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+    }
+
+    /// Replaces the pending "rest over" notification, in the order asked, off the main thread.
+    private func scheduleNotification(endingAt end: Date?) {
+        notifications.async { [center, identifier] in
+            center.removePendingNotificationRequests(withIdentifiers: [identifier])
+            guard let end, end.timeIntervalSinceNow > 1 else { return }
+            center.requestAuthorization(options: [.alert]) { granted, _ in
+                guard granted else { return }
+                let content = UNMutableNotificationContent()
+                content.title = "Rest over"
+                content.body = "Time for your next set."
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)
+                center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+            }
         }
     }
 
@@ -82,7 +92,7 @@ public final class LocalNotificationRestAlerts: NSObject, RestAlerting, UNUserNo
     }
 
     public func audioPlayerDidFinishPlaying(_: AVAudioPlayer, successfully _: Bool) {
-        center.removeDeliveredNotifications(withIdentifiers: [identifier])     // the banner has done its job once the bell has rung
+        notifications.async { [center, identifier] in center.removeDeliveredNotifications(withIdentifiers: [identifier]) }     // the banner has done its job once the bell has rung
         Task { @MainActor [weak self] in self?.bellPlayer = nil; self?.releaseSession() }
     }
 

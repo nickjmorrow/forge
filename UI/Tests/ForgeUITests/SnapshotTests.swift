@@ -183,6 +183,38 @@ import Testing
         try png(swap.padding(16).frame(maxHeight: .infinity, alignment: .top), width: 402, height: 560, name: "swap.png")
     }
 
+    /// The page a move under a goal opens: the goal's line about the move on top, then how to do it; where no line is
+    /// written, a row to add one. Lists don't draw through `ImageRenderer`, so this one is drawn by a hosting view.
+    @Test func aMoveUnderAGoalOpensItsPage() async throws {
+        let model = AppModel(forge: try Forge.inMemory(), draftStore: nil, defaults: UserDefaults(suiteName: "snap-\(UUID().uuidString)")!)
+        await model.saveGoal(GoalInput(id: "g", name: "Climbing", icon: "trophy.fill"))
+        let steps = [GuideStep(name: "Dead Hang", cue: "Hang with straight arms and let the shoulders settle. Breathe slowly.", goals: ["g"]),
+                     GuideStep(name: "Wrist Circles", cue: "Slow circles both ways.", goals: ["g"])]
+        #expect(await model.saveGuide(Guide(id: "mob", title: "Mobility", position: 0, sections: [GuideSection(title: "", steps: steps)])))
+        var goal = try #require(model.goals.first)
+        var moves = model.uses(of: goal).flatMap(\.moves)
+        #expect(moves.map(\.name) == ["Dead Hang", "Wrist Circles"])
+        await model.saveGoal(GoalInput(id: "g", moveNotes: [moves[0].key: "Builds the grip endurance long routes ask for."]))
+        goal = try #require(model.goals.first)
+        moves = model.uses(of: goal).flatMap(\.moves)
+        #expect(moves.map(\.goalNote) == ["Builds the grip endurance long routes ask for.", nil])
+        for (move, name) in zip(moves, ["goal-move.png", "goal-move-no-line.png"]) {
+            let page = NavigationStack { GoalMoveDetail(goalID: "g", move: move) }
+                .environment(model).environment(\.colorScheme, .dark).sharedTheme(.forge)
+            let host = NSHostingView(rootView: page)
+            host.frame = CGRect(x: 0, y: 0, width: 402, height: 420)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)   // never shown
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(300))
+            let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            if let dir = ProcessInfo.processInfo.environment["FORGE_SNAPSHOT_DIR"] {
+                try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name))
+            }
+        }
+    }
+
     @Test func guideRendersToAnImage() throws {
         try png(GuideContent(guide: sampleGuide).padding(16), width: 390, height: 700, name: "guide.png")
     }
