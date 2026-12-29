@@ -530,6 +530,37 @@ final class Gate: @unchecked Sendable {
         #expect(m.cardioSummary(bike, doneIDs: ["bike"]) == "~30 min")
     }
 
+    /// A tick with no session still counts as the last cardio done, so it is the one chosen next time; and the
+    /// widget's session for today reads as the one done.
+    @Test func aTickedCardioIsTheLastOneDoneAndNamesTheWidgetsSession() async throws {
+        let m = try model()
+        let (day, c) = friday()
+        await m.saveRoutine(Routine(id: "legs", title: "Lower A", position: 0, kind: .strength, days: [1]))
+        await m.saveRoutine(Routine(id: "out", title: "Run (Outdoor)", position: 1, kind: .cardio, place: .outdoor))
+        await m.saveRoutine(Routine(id: "in", title: "Run (Indoor)", position: 2, kind: .cardio, place: .indoor, alternatives: ["out"]))
+        await m.saveRoutine(Routine(id: "bike", title: "Cycling", position: 3, kind: .cardio, alternatives: ["out", "in"]))
+        let run = try #require(m.routines.first { $0.id == "out" }), bike = try #require(m.routines.first { $0.id == "bike" })
+        let choices = m.cardioChoices(run)
+        #expect(m.lastCardio(among: choices) == nil)
+        let weekday = AppModel.weekday(of: day, calendar: c)
+        #expect(m.routinesWidgetSnapshot(now: day, calendar: c).sessions[weekday]?.title == "Cardio")
+        await m.toggleCardioDone(bike, on: day)
+        #expect(m.lastCardio(among: choices)?.id == "bike")
+        #expect(m.routinesWidgetSnapshot(now: day, calendar: c).sessions[weekday]?.title == "Cardio: Cycling")
+    }
+
+    /// A guide that a routine's own steps name is read from inside that routine: it is not among the day's entries,
+    /// so an open workout neither offers it at the start a second time nor lists it at its foot.
+    @Test func aGuideARoutinesStepsNameIsNotOfferedAgain() async throws {
+        let m = try model()
+        let (day, c) = friday()
+        await m.saveGuide(Guide(id: "mob", title: "Mobility", position: 0, sections: [GuideSection(steps: [GuideStep(name: "Cat-cow")])]))
+        await m.saveRoutine(Routine(id: "legs", title: "Lower A", position: 0,
+                                    before: RoutinePrep(steps: [PrepStep(text: "Mobility", guideID: "mob")]), kind: .strength, days: [5]))
+        #expect(m.startGuides(now: day, calendar: c).isEmpty)
+        #expect(!m.alsoToday(now: day, calendar: c).contains { $0.id == "mob" })
+    }
+
     /// An indoor and an outdoor version of one cardio are one entry under their shared name; a tick on either is the entry done.
     @Test func cardioVersionsShowAsOneEntryAndATickOnEitherIsTheEntryDone() async throws {
         let m = try model()

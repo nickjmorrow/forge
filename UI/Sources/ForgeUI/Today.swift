@@ -162,6 +162,18 @@ extension AppModel {
         }
     }
 
+    /// Of linked cardio, the one done most recently, by a session or by a tick; nil when none ever was. It is the one
+    /// already chosen when the entry is opened.
+    func lastCardio(among choices: [Routine]) -> Routine? {
+        let lastDay = choices.map { choice -> String? in
+            let ids = Set(cardioGroup(choice).map(\.id))
+            let sessions = workouts.filter { $0.endedAt != nil && $0.routineID.map(ids.contains) == true }.map { Forge.dayString(Format.date($0.startedAt)) }
+            return (sessions + guideDays.filter { ids.contains($0.guideID) }.map(\.date)).max()
+        }
+        guard let latest = lastDay.compactMap(\.self).max() else { return nil }
+        return zip(choices, lastDay).first { $0.1 == latest }?.0
+    }
+
     /// True while the day's cardio is still a choice: several are linked and none is done.
     func isCardioChoice(_ routine: Routine, doneIDs: Set<String>) -> Bool {
         kind(of: routine) == .cardio && cardioChoices(routine).count > 1 && routine.slot(in: routines).isDisjoint(with: doneIDs)
@@ -197,9 +209,6 @@ extension AppModel {
         return group.count > 1 ? Self.sharedTitle(group.map(\.title)) : routine.title
     }
 
-    /// What an open workout offers beside its own exercises: the day's items that aren't strength sessions (a
-    /// bodyweight list is there to open, since it is done by logging sets, not by a tick), and every cardio routine
-    /// (a run can follow any workout), less any whose slot is already filled.
     /// The mobility routines due today, offered at the start of an open workout (and so left off the list at its foot).
     func startGuides(now: Date = Date(), calendar: Calendar = .current) -> [Guide] {
         today(now: now, calendar: calendar).items.compactMap { item in
@@ -208,6 +217,9 @@ extension AppModel {
         }
     }
 
+    /// What an open workout offers beside its own exercises: the day's items that aren't strength sessions (a
+    /// bodyweight list is there to open, since it is done by logging sets, not by a tick), and every cardio routine
+    /// (a run can follow any workout), less any whose slot is already filled.
     func alsoToday(now: Date = Date(), calendar: Calendar = .current) -> [TodayItem] {
         let today = today(now: now, calendar: calendar)
         var items = today.items.filter { $0.kind != .strength }

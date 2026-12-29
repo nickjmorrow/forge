@@ -191,6 +191,11 @@ public struct StartWorkoutView: View {
         if model.kind(of: r) == .cardio {
             if model.isGuideDone(r.id) {
                 Button("Unmark Done Today", systemImage: "circle") { Task { await model.toggleCardioDone(r) } }
+            } else if model.isCardioChoice(r, doneIDs: model.today().doneIDs) {
+                // Still a choice of several: the mark names which one was done.
+                ForEach(model.cardioChoices(r)) { choice in
+                    Button("Mark \(model.cardioTitle(choice)) Done Today", systemImage: "checkmark.circle") { Task { await model.toggleCardioDone(choice) } }
+                }
             } else if !model.isCardioDone(r) {
                 Button("Mark Done Today", systemImage: "checkmark.circle") { Task { await model.toggleCardioDone(r) } }
             }

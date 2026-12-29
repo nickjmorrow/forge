@@ -19,8 +19,7 @@ struct RunEntryView: View {
         if let picked { return picked }
         guard choices.count > 1 else { return opened }
         if let done = choices.first(where: { model.isCardioDone($0) || model.runToday(of: model.cardioMember(of: $0, place: .indoor)) != nil }) { return done }
-        let last = model.workouts.lazy.compactMap { w in choices.first { c in model.cardioGroup(c).contains { $0.id == w.routineID } } }.first
-        return last ?? choices.first { c in model.cardioGroup(c).contains { $0.id == opened.id } } ?? opened
+        return model.lastCardio(among: choices) ?? choices.first { c in model.cardioGroup(c).contains { $0.id == opened.id } } ?? opened
     }
 
     @State private var place: CardioPlace?

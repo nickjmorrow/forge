@@ -129,13 +129,11 @@ public struct ActiveWorkoutView: View {
     /// The routine this workout started from, for its before and after steps.
     private var routine: Routine? { session.workout.routineID.flatMap { id in model.routines.first { $0.id == id } } }
 
-    /// "Before you work out" or "After you work out": the routine's steps, then the exercises that sit there.
-    /// The day's mobility, offered at the start of the workout unless the routine's own steps already name it.
-    private var startGuides: [Guide] {
-        let named = Set(routine?.prep(.before)?.steps.compactMap(\.guideID) ?? [])
-        return model.startGuides().filter { !named.contains($0.id) }
-    }
+    /// The day's mobility, offered at the start of the workout. A guide that a routine's own steps name is never among
+    /// the day's entries (`listedGuides`), so it shows once, in those steps.
+    private var startGuides: [Guide] { model.startGuides() }
 
+    /// "Before you work out" or "After you work out": the routine's steps, then the exercises that sit there.
     @ViewBuilder private func part(_ phase: BlockPhase, _ items: [BlockRowItem]) -> some View {
         let inPart = items.filter { $0.block.phase == phase }
         let prep = routine?.prep(phase)

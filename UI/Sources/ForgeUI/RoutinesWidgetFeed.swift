@@ -7,10 +7,14 @@ public extension AppModel {
     /// Each weekday's session, the routines to check off, and what is done today.
     func routinesWidgetSnapshot(now: Date = Date(), calendar: Calendar = .current) -> RoutinesSnapshot {
         var sessions: [Int: RoutinesSnapshot.Session] = [:]
+        let doneToday = today(now: now, calendar: calendar).doneIDs, thisWeekday = Self.weekday(of: now, calendar: calendar)
         for weekday in 1...7 {
             guard let r = Self.todaysRoutines(strength: routines(.strength), cardio: routines(.cardio), weekday: weekday).first else { continue }
             let alternatives = r.slot(in: routines).subtracting([r.id]).sorted()
-            sessions[weekday] = .init(id: r.id, title: dayLabel(r, doneIDs: []), detail: sessionDetail(r), alternatives: alternatives.isEmpty ? nil : alternatives)
+            // Today's cardio reads as the one done once one is ("Cardio: Cycling"); every other day it is still a choice.
+            let done = weekday == thisWeekday ? routines.first { $0.id != r.id && alternatives.contains($0.id) && doneToday.contains($0.id) } : nil
+            let title = dayLabel(done ?? r, doneIDs: weekday == thisWeekday ? doneToday : [])
+            sessions[weekday] = .init(id: r.id, title: title, detail: sessionDetail(done ?? r), alternatives: alternatives.isEmpty ? nil : alternatives)
         }
         let day = RoutinesWidget.dayString(now, calendar: calendar)
         let checksDone = guideDays.filter { $0.date == day }.map(\.guideID)
