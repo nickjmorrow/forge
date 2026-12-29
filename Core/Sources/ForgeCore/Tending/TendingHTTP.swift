@@ -90,6 +90,8 @@ public struct HTTPPlaylistTending: PlaylistTending {
             }
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        // A gateway that gave up waiting says nothing about the server behind it: the request may be running there.
+        if once, status == 502 || status == 504 { throw TendingError.unanswered }
         guard (200..<300).contains(status) else { throw TendingError.server(status: status, message: String(decoding: data, as: UTF8.self)) }
         return data
     }

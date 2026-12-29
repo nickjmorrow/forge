@@ -64,6 +64,8 @@ public final class AppModel {
     /// How often a running tend is asked about, and how long before its progress stops being shown; tests shorten both.
     @ObservationIgnored var tendPollInterval: Duration = .seconds(3)
     @ObservationIgnored var tendDeadline: Duration = .seconds(300)
+    /// The time a waiting tend's age is measured against; tests move it.
+    @ObservationIgnored var tendClock: () -> Date = { Date() }
     @ObservationIgnored private var syncTask: Task<Void, Never>?
     @ObservationIgnored private var autoSync: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults

@@ -94,7 +94,7 @@ The database defaults to `~/Library/Application Support/Forge/forge.sqlite`, the
 
 ## Playlist tending (optional)
 
-A separate server you run can "tend" a music playlist (cut, rest and add songs). With one set up, finishing a workout asks it to tend the playlists marked for that, and the finish screen shows what changed. The open workout has a switch to skip it for that session, and a "Tend Now" button.
+A separate server you run can "tend" a music playlist (cut, rest and add songs). With one set up, finishing a workout asks it to tend the playlists marked for that, and the finish screen shows what changed; History keeps the result with each workout, so one that arrives later (or a tend that could not be done within a day) is still seen. The open workout has a switch to skip it for that session, and a "Tend Now" button.
 
 The app starts the tend and then asks how it is going every 3 seconds, for up to 5 minutes; a longer one carries on at the server and its result shows the next time the app opens. If the server can't be reached the request is kept and tried again then, up to 5 times, and a tend that fails is asked for again, up to 3 times.
 

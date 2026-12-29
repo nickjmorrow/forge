@@ -32,23 +32,32 @@ struct TendStatusLine: View {
     var body: some View {
         Group {
             switch status {
-            case let .working(name):
+            case .working:
                 HStack(spacing: Space.s) {
                     ProgressView().controlSize(.small)
-                    Text("Tending \(name ?? "your playlist")…").foregroundStyle(ThemeColor.dim)
+                    Text(status.text).foregroundStyle(ThemeColor.dim)
                 }
-            case let .done(line):
-                Label(line, systemImage: "checkmark").foregroundStyle(ThemeColor.text)
-            case let .failed(message):
-                Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(ThemeColor.danger)
-            case .stillRunning:
-                Label("Still tending. The result shows next time you open the app.", systemImage: "clock").foregroundStyle(ThemeColor.dim)
-            case .unanswered:
-                Label("No answer yet. It may still be running: look at the playlist before tending again.", systemImage: "clock").foregroundStyle(ThemeColor.dim)
-            case .waiting:
-                Label("Will tend when the server can be reached", systemImage: "clock").foregroundStyle(ThemeColor.dim)
+            case .done:
+                Label(status.text, systemImage: "checkmark").foregroundStyle(ThemeColor.text)
+            case .failed:
+                Label(status.text, systemImage: "exclamationmark.triangle").foregroundStyle(ThemeColor.danger)
+            case .stillRunning, .unanswered, .waiting:
+                Label(status.text, systemImage: "clock").foregroundStyle(ThemeColor.dim)
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A workout's tend in one small line under its row in History.
+struct TendRowLine: View {
+    let status: TendStatus
+
+    var body: some View {
+        let failed = if case .failed = status { true } else { false }
+        Label("Playlist: " + status.text.replacingOccurrences(of: "\n", with: " · "), systemImage: "music.note.list")
+            .textRole(.caption)
+            .foregroundStyle(failed ? ThemeColor.danger : ThemeColor.dim)
+            .accessibilityElement(children: .combine)
     }
 }

@@ -72,11 +72,11 @@ private final class TendStub: URLProtocol, @unchecked Sendable {
         #expect(reopened.entry("a")?.state == .done("1 cut"))
     }
 
-    @Test func onlyTheNewestFiftyAreKept() {
+    @Test func onlyTheNewestFiveHundredAreKept() {
         var queue = TendQueue(file: nil)
-        for i in 0..<60 { queue.enqueue("w\(i)") }
-        #expect(queue.entries.count == 50)
-        #expect(queue.entries.first?.workoutID == "w10" && queue.entries.last?.workoutID == "w59")
+        for i in 0..<510 { queue.enqueue("w\(i)") }
+        #expect(queue.entries.count == TendQueue.limit && TendQueue.limit == 500)
+        #expect(queue.entries.first?.workoutID == "w10" && queue.entries.last?.workoutID == "w509")
     }
 
     @Test func aCorruptFileStartsEmpty() throws {
@@ -173,6 +173,15 @@ private final class TendStub: URLProtocol, @unchecked Sendable {
         await #expect(throws: TendingError.unreachable) { try await client().startTend(workoutID: "w1") }
         TendStub.reset(failure: .cannotConnectToHost)
         await #expect(throws: TendingError.unreachable) { try await client().tend(playlistID: "p1", dry: false) }
+    }
+
+    /// A gateway's "no answer from the server behind me" is the same doubt as a timeout: the tend may be running.
+    @Test(arguments: [502, 504]) func aTendNowAGatewayGaveUpOnIsUnanswered(_ status: Int) async {
+        TendStub.reset(status: status, body: "gateway timeout")
+        await #expect(throws: TendingError.unanswered) { try await client().tend(playlistID: "p1", dry: false) }
+        await #expect(throws: TendingError.server(status: status, message: "gateway timeout")) { try await client().startTend(workoutID: "w1") }
+        TendStub.reset(status: 500, body: "boom")
+        await #expect(throws: TendingError.server(status: 500, message: "boom")) { try await client().tend(playlistID: "p1", dry: false) }
     }
 
     @Test func aSkipReasonIsShownAsSentAndKeptBesideTheCounts() {

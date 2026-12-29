@@ -280,7 +280,11 @@ struct WorkoutRow: View {
                 workout.isOffDay ? "Off day" : nil].compactMap { $0 }.joined(separator: " · ")
         let exercises = workout.exercises.map { model.name(for: $0.exerciseID) }.joined(separator: ", ")
         // The subtitle is two lines at most: the facts, then the exercises (cut short when long).
-        ListRow(model.entryName(workout), subtitle: exercises.isEmpty ? meta : meta + "\n" + exercises)
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            ListRow(model.entryName(workout), subtitle: exercises.isEmpty ? meta : meta + "\n" + exercises)
+            // How its playlist tend went, kept with the workout: a result that came after the finish screen closed shows here.
+            if let tend = model.tendStatus[workout.id] { TendRowLine(status: tend) }
+        }
     }
 }
 
@@ -310,6 +314,9 @@ struct WorkoutDetailView: View {
                     if let hr = r.restingHR { LabeledContent("Resting heart rate", value: Units.trimmed(hr, places: 0) + " bpm") }
                     Text(r.source == "eight_sleep" ? "From Eight Sleep" : "From Apple Health").textRole(.caption).foregroundStyle(ThemeColor.dim)
                 }.listRowBackground(ThemeColor.card.view)
+            }
+            if let tend = model.tendStatus[workout.id] {
+                Section("Playlist") { TendStatusLine(status: tend).textRole(.body) }.listRowBackground(ThemeColor.card.view)
             }
             if let notes = workout.notes { Section("Notes") { Text(notes) }.listRowBackground(ThemeColor.card.view) }
             ForEach(Array(workout.exercises.enumerated()), id: \.offset) { _, block in

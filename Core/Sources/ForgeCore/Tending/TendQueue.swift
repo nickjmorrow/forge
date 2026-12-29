@@ -1,7 +1,8 @@
 import Foundation
 import SharedLog
 
-/// The tends asked for after workouts, kept beside the database so one that couldn't run is tried again later.
+/// The tends asked for after workouts and how each ended, kept beside the database: one that couldn't run is tried
+/// again later, and History shows each workout's result.
 public struct TendQueue: Sendable {
     public enum State: Codable, Sendable, Equatable {
         case pending
@@ -25,7 +26,7 @@ public struct TendQueue: Sendable {
         }
     }
 
-    public static let limit = 50
+    public static let limit = 500
     /// Oldest first.
     public private(set) var entries: [Entry]
     private let file: URL?

@@ -14,6 +14,18 @@ public enum TendStatus: Equatable, Sendable {
     case stillRunning
     /// A Tend Now was sent and no answer came: it may be running, so it isn't offered again.
     case unanswered
+
+    /// The sentence shown for it, on the finish screen and in History.
+    public var text: String {
+        switch self {
+        case let .working(name): "Tending \(name ?? "your playlist")…"
+        case let .done(line): line
+        case let .failed(message): message
+        case .waiting: "Will tend when the server can be reached"
+        case .stillRunning: "Still tending. The result shows next time you open the app."
+        case .unanswered: "No answer yet. It may still be running: look at the playlist before tending again."
+        }
+    }
 }
 
 /// Playlist tending: optional, and nothing happens or shows unless a server is set up.
@@ -63,14 +75,12 @@ extension AppModel {
         startTendDrain()
     }
 
-    /// Shows the last day's tends again and tries any still waiting.
-    public func resumeTending(now: Date = Date()) {
+    /// Shows every kept tend again (a workout's line outlasts a relaunch) and tries any still waiting.
+    public func resumeTending(now: Date? = nil) {
         guard tendingConfigured else { return }
-        for entry in tendQueue.entries where entry.state == .pending && now.timeIntervalSince(entry.askedAt) >= Self.tendMaxAge {
-            tendQueue.update(entry.workoutID) { $0.state = .failed(Self.tendGaveUp) }
-        }
-        // A day and a bit, so a tend given up on is still said so once.
-        for entry in tendQueue.entries where now.timeIntervalSince(entry.askedAt) < Self.tendMaxAge * 2 && tendStatus[entry.workoutID] == nil {
+        giveUpOldTends(now: now)
+        for entry in tendQueue.entries {
+            if case .working = tendStatus[entry.workoutID] { continue }   // the runner is on it
             switch entry.state {
             case .pending: tendStatus[entry.workoutID] = entry.started ? .stillRunning : .waiting
             case let .done(line): tendStatus[entry.workoutID] = .done(line)
@@ -78,6 +88,16 @@ extension AppModel {
             }
         }
         startTendDrain()
+    }
+
+    /// A tend still waiting when its workout is a day old ends as not done, and says so. Called wherever the queue is
+    /// looked at (opening the app, picking the next tend, a tend failing), so the end is reached however the day passed.
+    private func giveUpOldTends(now: Date? = nil) {
+        let now = now ?? tendClock()
+        for entry in tendQueue.entries where entry.state == .pending && now.timeIntervalSince(entry.askedAt) >= Self.tendMaxAge {
+            tendQueue.update(entry.workoutID) { $0.state = .failed(Self.tendGaveUp) }
+            tendStatus[entry.workoutID] = .failed(Self.tendGaveUp)
+        }
     }
 
     /// Tries every waiting tend, one at a time. A second call while one is running waits for it instead of starting another.
@@ -108,6 +128,7 @@ extension AppModel {
     }
 
     private func nextTend(excluding tried: Set<String>) -> (entry: TendQueue.Entry, client: any PlaylistTending, interval: Duration, deadline: Duration)? {
+        giveUpOldTends()
         guard let client = tendingClient, let entry = tendQueue.entries.first(where: { $0.state == .pending && !tried.contains($0.workoutID) }) else { return nil }
         tendStatus[entry.workoutID] = .working(nil)
         return (entry, client, tendPollInterval, tendDeadline)
@@ -158,6 +179,7 @@ extension AppModel {
             }
             tendStatus[workoutID] = .failed(line)
         }
+        giveUpOldTends()
     }
 
     private func failTend(_ workoutID: String, _ error: Error) {
@@ -167,6 +189,7 @@ extension AppModel {
         let unreachable = error as? TendingError == .unreachable
         tendQueue.update(workoutID) { if unreachable { $0.unreachable += 1 } else { $0.attempts += 1 } }
         tendStatus[workoutID] = unreachable ? .waiting : .failed(message)
+        giveUpOldTends()
     }
 
     /// Tends the marked playlists now, for no particular workout.

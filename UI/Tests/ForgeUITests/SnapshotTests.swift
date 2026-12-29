@@ -3,6 +3,7 @@ import Foundation
 import SharedUI
 import SwiftUI
 import Testing
+import Vision
 @testable import ForgeUI
 
 /// Renders screens to PNG files in $FORGE_SNAPSHOT_DIR (when set) so layouts can be looked at without a window server session.
@@ -200,19 +201,70 @@ import Testing
         #expect(moves.map(\.goalNote) == ["Builds the grip endurance long routes ask for.", nil])
         for (move, name) in zip(moves, ["goal-move.png", "goal-move-no-line.png"]) {
             let page = NavigationStack { GoalMoveDetail(goalID: "g", move: move) }
-                .environment(model).environment(\.colorScheme, .dark).sharedTheme(.forge)
-            let host = NSHostingView(rootView: page)
-            host.frame = CGRect(x: 0, y: 0, width: 402, height: 420)
-            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)   // never shown
-            window.contentView = host
-            host.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .milliseconds(300))
-            let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: rep)
-            if let dir = ProcessInfo.processInfo.environment["FORGE_SNAPSHOT_DIR"] {
-                try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name))
-            }
+            let seen = try Self.read(try await screen(page, in: model, width: 402, height: 480, name: name))
+            #expect(seen.contains(move.name), "the move's name is the page's title: \(seen)")
+            #expect(seen.contains(move.goalNote == nil ? "Add How It Serves Climbing" : "Builds the grip endurance"), "\(seen)")
         }
+    }
+
+    /// History shows how each workout's playlist tend went, on its row and on its page: read off the drawn screen.
+    @Test func historyShowsEachWorkoutsTendLine() async throws {
+        let server = ScriptedTending()
+        let model = AppModel(forge: try Forge.inMemory(), draftStore: nil, defaults: UserDefaults(suiteName: "snap-\(UUID().uuidString)")!, tending: server)
+        try model.forge.perform([.putExercise(Exercise(id: "e", name: "Squat"))], author: .me)
+        await model.reload()
+        model.tendPollInterval = .zero
+        func finishOne() async throws -> String {
+            model.startWorkout(routine: nil)
+            let session = try #require(model.session)
+            session.addExercise("e")
+            session.update(exercise: 0, set: 0) { $0.weightKg = 100; $0.reps = 5 }
+            session.toggleComplete(exercise: 0, set: 0)
+            let id = try await model.finishWorkout().workoutID
+            await model.runQueuedTends()
+            return id
+        }
+        let tended = try await finishOne()
+        await server.answer(.done, [.init(playlistID: "p1", name: "Gym Mix", status: .skipped, reason: "Gym Mix was tended 2 days ago")])
+        _ = try await finishOne()
+        await server.answer(nil)
+        let late = try await finishOne()   // the server can't be reached, and the workout turns a day old
+        model.tendQueue.update(late) { $0.askedAt = Date().addingTimeInterval(-AppModel.tendMaxAge - 60) }
+        await model.runQueuedTends()
+
+        let list = try Self.read(try await screen(HistoryView(), in: model, width: 900, height: 620, name: "history-tend.png"))
+        for line in ["Playlist: 3 cut", "4 added", "Playlist: Gym Mix was tended 2 days ago", "Playlist: The playlist was not tended"] {
+            #expect(list.contains(line), "History's rows should say \"\(line)\": \(list)")
+        }
+        let workout = try #require(model.workouts.first { $0.id == tended })
+        let page = try Self.read(try await screen(NavigationStack { WorkoutDetailView(workout: workout) }, in: model, width: 402, height: 480, name: "history-tend-workout.png"))
+        #expect(page.contains("Playlist") && page.contains("3 cut") && page.contains("4 added"), "\(page)")
+    }
+
+    /// Draws a screen in a titled window that is never shown, title bar included, and returns the picture.
+    private func screen<V: View>(_ view: V, in model: AppModel, width: CGFloat, height: CGFloat, name: String) async throws -> NSBitmapImageRep {
+        let host = NSHostingView(rootView: view.environment(model).environment(\.colorScheme, .dark).sharedTheme(.forge))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: height), styleMask: [.titled], backing: .buffered, defer: true)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(400))
+        let frame = try #require(host.superview)   // the window's own frame, so the title is in the picture
+        let rep = try #require(frame.bitmapImageRepForCachingDisplay(in: frame.bounds))
+        frame.cacheDisplay(in: frame.bounds, to: rep)
+        if let dir = ProcessInfo.processInfo.environment["FORGE_SNAPSHOT_DIR"] {
+            try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name))
+        }
+        return rep
+    }
+
+    /// The words in a picture, as text recognition reads them, one line per line found.
+    private static func read(_ rep: NSBitmapImageRep) throws -> String {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: try #require(rep.cgImage)).perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
     }
 
     @Test func guideRendersToAnImage() throws {
@@ -222,4 +274,22 @@ import Testing
     @Test func anEmptyGuideRendersToAnImage() throws {
         try png(GuideContent(guide: Guide(title: "Empty")).padding(16), width: 390, height: 300, name: "guide-empty.png")
     }
+}
+
+/// A tending server that answers every tend at once with what it was last told to; nil is a server that can't be reached.
+private actor ScriptedTending: PlaylistTending {
+    private var next: WorkoutTend? = WorkoutTend(workoutID: "", status: .done, playlists: [
+        .init(playlistID: "p1", name: "Gym Mix", status: .done, run: .init(id: "r", summary: TendRun.Summary(cut: 3, added: 4)))])
+
+    func answer(_ status: WorkoutTend.Status, _ playlists: [WorkoutTend.Playlist]) { next = WorkoutTend(workoutID: "", status: status, playlists: playlists) }
+    func answer(_: WorkoutTend?) { next = nil }
+
+    func startTend(workoutID _: String) async throws -> WorkoutTend {
+        guard let next else { throw TendingError.unreachable }
+        return next
+    }
+
+    func tendStatus(workoutID _: String) async throws -> WorkoutTend? { next }
+    func playlists() async throws -> [TendPlaylist] { [] }
+    func tend(playlistID _: String, dry _: Bool) async throws -> TendRun { throw TendingError.unreachable }
 }
